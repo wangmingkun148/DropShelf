@@ -465,46 +465,46 @@ int shelf_model_adopt(ShelfModel *model, ShelfItem *const *items, int count, She
 void shelf_model_move(ShelfModel *model, ShelfItem *const *items, int count, int index)
 {
     if (model->released || count <= 0 || count > model->count) return;
-    // 这些项目得都在这个置物架上，并且记下 index 前面有几个会被挪走。
-    int moved_before = 0;
     for (int each = 0; each < count; each++)
-    {
-        int at = -1;
-        for (int position = 0; position < model->count; position++)
-            if (model->items[position] == items[each])
-            {
-                at = position;
-                break;
-            }
-        if (at < 0) return;
-        if (at < index) moved_before++;
-    }
-    if (index < 0 || index > model->count) index = model->count;
-    int target = index - moved_before;
+        if (!items[each]) return;
     // 挪走的按原来的先后排好，剩下的按原来的顺序留下。
     ShelfItem **moving = xalloc((size_t)count * sizeof(ShelfItem *));
     ShelfItem **rest = xalloc((size_t)model->count * sizeof(ShelfItem *));
+    for (int each = 0; each < count; each++) items[each]->marked = true;
     int moving_count = 0, rest_count = 0;
     for (int position = 0; position < model->count; position++)
     {
-        bool found = false;
-        for (int each = 0; each < count; each++)
-            if (model->items[position] == items[each])
-            {
-                found = true;
-                break;
-            }
-        if (found) moving[moving_count++] = model->items[position];
-        else rest[rest_count++] = model->items[position];
+        ShelfItem *item = model->items[position];
+        if (item->marked)
+        {
+            moving[moving_count++] = item;
+            if (position < index) item->marked = false;
+        }
+        else rest[rest_count++] = item;
     }
-    if (target < 0) target = 0;
-    if (target > rest_count) target = rest_count;
-    memcpy(model->items, rest, (size_t)target * sizeof(ShelfItem *));
-    memcpy(&model->items[target], moving, (size_t)moving_count * sizeof(ShelfItem *));
-    memcpy(&model->items[target + moving_count], &rest[target], (size_t)(rest_count - target) * sizeof(ShelfItem *));
-    model->count = rest_count + moving_count;
+    // 先数落点之前的项目（包括重复传入的引用），再清理本架上的标记。
+    int moved_before = 0;
+    for (int each = 0; each < count; each++) moved_before += !items[each]->marked;
+    for (int each = 0; each < moving_count; each++) moving[each]->marked = false;
+    bool all_here = true;
+    for (int each = 0; each < count; each++)
+    {
+        if (items[each]->marked) all_here = false;
+        items[each]->marked = false;
+    }
+    if (all_here)
+    {
+        if (index < 0 || index > model->count) index = model->count;
+        int target = index - moved_before;
+        if (target < 0) target = 0;
+        if (target > rest_count) target = rest_count;
+        memcpy(model->items, rest, (size_t)target * sizeof(ShelfItem *));
+        memcpy(&model->items[target], moving, (size_t)moving_count * sizeof(ShelfItem *));
+        memcpy(&model->items[target + moving_count], &rest[target], (size_t)(rest_count - target) * sizeof(ShelfItem *));
+    }
     free(moving);
     free(rest);
+    if (!all_here) return;
     model->has_interacted = true;
     items_changed(model);
 }

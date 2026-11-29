@@ -7,6 +7,7 @@
 #include "base.h"
 #include "drop_read.h"
 #include "file_identity.h"
+#include "folder_watch.h"
 #include "gesture.h"
 #include "gesture_linux.h"
 #include "foreground_linux.h"
@@ -378,6 +379,87 @@ static void test_attachment_cache(void)
     free(directory);
 }
 
+static StrList watched_paths;
+static bool watch_probe_seen;
+
+static void record_watched_paths(const StrList *paths)
+{
+    for (int index = 0; index < paths->count; index++)
+    {
+        const wchar_t *name = path_file_name(paths->items[index]);
+        if (wcs_is(name, L"probe.txt")) watch_probe_seen = true;
+        else strlist_add(&watched_paths, name);
+    }
+}
+
+static void test_folder_watch_rename(void)
+{
+    char *root = g_dir_make_tmp("dropshelf-watch-test-XXXXXX", NULL);
+    CHECK(root != NULL);
+    if (!root) return;
+
+    char *probe = g_build_filename(root, "probe.txt", NULL);
+    char *existing = g_build_filename(root, "existing.txt", NULL);
+    char *existing_renamed = g_build_filename(root, "existing-renamed.txt", NULL);
+    char *fresh = g_build_filename(root, "fresh.txt", NULL);
+    char *renamed = g_build_filename(root, "renamed.txt", NULL);
+    char *partial = g_build_filename(root, "download.txt.part", NULL);
+    char *download = g_build_filename(root, "download.txt", NULL);
+    CHECK(g_file_set_contents(probe, "", 0, NULL));
+    CHECK(g_file_set_contents(existing, "", 0, NULL));
+
+    wchar_t *folder = wide_from_utf8(root, strlen(root));
+    StrList folders = {0};
+    strlist_add(&folders, folder);
+    folder_watch_set(&folders, record_watched_paths);
+    strlist_clear(&folders);
+
+    // 反复打开并关闭探针文件，等观察线程开始接收 IN_CLOSE_WRITE，且不改动文件的写入时间。
+    gint64 deadline = g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
+    while (!watch_probe_seen && g_get_monotonic_time() < deadline)
+    {
+        FILE *file = fopen(probe, "ab");
+        if (file) fclose(file);
+        while (g_main_context_iteration(NULL, FALSE)) {}
+        g_usleep(20000);
+    }
+    CHECK(watch_probe_seen);
+    strlist_clear(&watched_paths);
+
+    CHECK(g_file_set_contents_full(fresh, "fresh", -1, G_FILE_SET_CONTENTS_NONE, 0600, NULL));
+    CHECK(rename(fresh, renamed) == 0);
+    CHECK(rename(existing, existing_renamed) == 0);
+    CHECK(g_file_set_contents_full(partial, "download", -1, G_FILE_SET_CONTENTS_NONE, 0600, NULL));
+    CHECK(rename(partial, download) == 0);
+
+    deadline = g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
+    while (watched_paths.count < 2 && g_get_monotonic_time() < deadline)
+    {
+        while (g_main_context_iteration(NULL, FALSE)) {}
+        g_usleep(20000);
+    }
+    // 同一次检查中的两个就绪项目按发现顺序通知，每个只出现一次。
+    CHECK(watched_paths.count == 2);
+    if (watched_paths.count == 2)
+    {
+        CHECK(wcs_is(watched_paths.items[0], L"renamed.txt"));
+        CHECK(wcs_is(watched_paths.items[1], L"download.txt"));
+    }
+    folder_watch_stop();
+    while (g_main_context_iteration(NULL, FALSE)) {}
+    strlist_clear(&watched_paths);
+    CHECK(directory_delete_tree(folder));
+    free(folder);
+    g_free(download);
+    g_free(partial);
+    g_free(renamed);
+    g_free(fresh);
+    g_free(existing_renamed);
+    g_free(existing);
+    g_free(probe);
+    g_free(root);
+}
+
 typedef struct ReadResult
 {
     bool called;
@@ -552,7 +634,7 @@ static void test_shelf_model_move(void)
         model->items[3] == fourth);
 
     // 一次拖两项：它们之间的先后不变。
-    ShelfItem *pair[2] = { second, third };
+    ShelfItem *pair[2] = { third, second };
     shelf_model_move(model, pair, 2, 4);
     CHECK(model->items[0] == first && model->items[1] == fourth && model->items[2] == second && model->items[3] == third);
 
@@ -572,9 +654,10 @@ static void test_shelf_model_move(void)
     drop_result_free(foreign_result);
     if (other->count == 1)
     {
-        ShelfItem *foreign[1] = { other->items[0] };
-        shelf_model_move(model, foreign, 1, 0);
+        ShelfItem *foreign[2] = { first, other->items[0] };
+        shelf_model_move(model, foreign, 2, 0);
         CHECK(model->count == 4 && model->items[3] == first && model->items[0] != other->items[0]);
+        CHECK(!first->marked && !other->items[0]->marked);
     }
     shelf_model_release(other);
     shelf_model_release(model);
@@ -743,6 +826,7 @@ int main(void)
     test_file_identity();
     test_attachment_names();
     test_attachment_cache();
+    test_folder_watch_rename();
     test_drop_read_paths();
     test_shelf_model();
     test_shelf_model_move();

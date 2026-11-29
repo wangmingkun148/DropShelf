@@ -31,6 +31,7 @@
 #define DRAG_MEMORY (30 * 60 * 1000)
 #define DRAG_MARGIN 5000                // 拖出结束后还要一会儿文件管理器才建出文件
 #define EVENT_BUFFER (16 * 1024)
+#define MOVE_RECORDS 16
 
 // ───────────── 名字 ─────────────
 
@@ -85,7 +86,6 @@ typedef struct Watch
     int watch_descriptor;       // inotify 的 wd；-1 表示还没观察（文件夹不存在）
     bool reported;
     ULONGLONG retry_at;
-    wchar_t *renamed_from;
 } Watch;
 
 typedef struct Pending
@@ -105,6 +105,15 @@ typedef struct Gone
     bool was_pending;
 } Gone;
 
+/// 同一观察目录内用 inotify 的 cookie 配对改名前后的两条事件。
+typedef struct MoveRecord
+{
+    int watch_descriptor;
+    unsigned cookie;
+    bool was_candidate, was_pending;
+    ULONGLONG first_seen;
+} MoveRecord;
+
 typedef struct WatchState
 {
     pthread_mutex_t lock;
@@ -120,6 +129,8 @@ typedef struct WatchState
     int pending_count, pending_capacity;
     Gone *gone;
     int gone_count, gone_capacity;
+    MoveRecord moves[MOVE_RECORDS];
+    int move_count;
     ULONGLONG last_check;
     bool overflow_reported;
 } WatchState;
@@ -307,14 +318,6 @@ static bool was_replaced(WatchState *state, const wchar_t *path, ULONGLONG now)
     return false;
 }
 
-static bool drop_pending(WatchState *state, const wchar_t *path)
-{
-    int index = pending_index(state, path);
-    if (index < 0) return false;
-    remove_pending(state, index);
-    return true;
-}
-
 static void handle_added(WatchState *state, Watch *watch, const wchar_t *name, ULONGLONG now)
 {
     wchar_t *path = path_join(watch->folder, name);
@@ -322,35 +325,42 @@ static void handle_added(WatchState *state, Watch *watch, const wchar_t *name, U
     free(path);
 }
 
-static void handle_removed(WatchState *state, Watch *watch, const wchar_t *name, ULONGLONG now)
+static void handle_removed(WatchState *state, Watch *watch, const wchar_t *name, ULONGLONG now, MoveRecord *move)
 {
     wchar_t *path = path_join(watch->folder, name);
-    remember_gone(state, path, drop_pending(state, path), now);
+    int index = pending_index(state, path);
+    if (index >= 0)
+    {
+        if (move)
+        {
+            move->was_pending = true;
+            move->first_seen = state->pending[index].first_seen;
+        }
+        remove_pending(state, index);
+    }
+    remember_gone(state, path, index >= 0, now);
     free(path);
 }
 
-/// 改名：先来旧名字，下一条是新名字。
-static void handle_renamed(WatchState *state, Watch *watch, const wchar_t *old_name, const wchar_t *new_name, ULONGLONG now)
+static void handle_renamed(WatchState *state, Watch *watch, const MoveRecord *move, const wchar_t *name, ULONGLONG now)
 {
-    wchar_t *old_path = path_join(watch->folder, old_name);
-    wchar_t *path = path_join(watch->folder, new_name);
-    int index = pending_index(state, old_path);
-    remember_gone(state, old_path, index >= 0, now);
-    if (index >= 0)
+    // 临时文件改成正式名称算下载完成。原有文件改名时保持静默。
+    if (move->was_candidate && !move->was_pending) return;
+    if (!is_candidate(name)) return;
+    wchar_t *path = path_join(watch->folder, name);
+    if (!was_replaced(state, path, now))
     {
-        // 还在等的文件改了名（比如“未确认 123.crdownload”改成真名）：接着等新名字。
-        if (!is_candidate(new_name)) remove_pending(state, index);
-        else
+        int index = move->was_pending ? pending_index(state, path) : -1;
+        if (index >= 0)
         {
-            free(state->pending[index].path);
-            state->pending[index].path = wcs_dup(path);
-            state->pending[index].checked = false;
-            state->pending[index].quiet = 0;
+            // 改名覆盖了另一个待确认文件，合成一次通知并重新确认写入完成。
+            Pending *pending = &state->pending[index];
+            if (move->first_seen < pending->first_seen) pending->first_seen = move->first_seen;
+            pending->checked = false;
+            pending->quiet = 0;
         }
+        else consider(state, path, move->was_pending ? move->first_seen : now);
     }
-    // 从临时的名字改成正式的名字是下载完成；把一个原有的文件改个名不算新文件。
-    else if (!is_candidate(old_name) && !was_replaced(state, path, now)) consider(state, path, now);
-    free(old_path);
     free(path);
 }
 
@@ -413,12 +423,14 @@ static void check_pending(WatchState *state, ULONGLONG now)
     if (state->pending_count == 0 || now - state->last_check < CHECK_INTERVAL) return;
     state->last_check = now;
     Batch *batch = NULL;
-    for (int index = 0; index < state->pending_count;)
+    int kept = 0;
+    for (int index = 0; index < state->pending_count; index++)
     {
-        Readiness readiness = check(&state->pending[index], now);
+        Pending *pending = &state->pending[index];
+        Readiness readiness = check(pending, now);
         if (readiness == WAITING)
         {
-            index++;
+            state->pending[kept++] = *pending;
             continue;
         }
         if (readiness == READY)
@@ -427,13 +439,14 @@ static void check_pending(WatchState *state, ULONGLONG now)
             {
                 batch = xcalloc(1, sizeof(Batch));
                 batch->generation = state->generation;
-                batch->seen = xalloc((size_t)state->pending_count * sizeof(ULONGLONG));
+                batch->seen = xalloc((size_t)(state->pending_count - index) * sizeof(ULONGLONG));
             }
-            batch->seen[batch->paths.count] = state->pending[index].first_seen;
-            strlist_add(&batch->paths, state->pending[index].path);
+            batch->seen[batch->paths.count] = pending->first_seen;
+            strlist_add_owned(&batch->paths, pending->path);
         }
-        remove_pending(state, index);
+        else free(pending->path);
     }
+    state->pending_count = kept;
     if (state->pending_count == 0) state->overflow_reported = false;
     if (batch) task_post(deliver, batch);
 }
@@ -444,8 +457,6 @@ static void close_watch(int inotify, Watch *watch)
 {
     if (watch->watch_descriptor >= 0 && inotify >= 0) inotify_rm_watch(inotify, watch->watch_descriptor);
     watch->watch_descriptor = -1;
-    free(watch->renamed_from);
-    watch->renamed_from = NULL;
 }
 
 static void fail_watch(Watch *watch, int error)
@@ -574,40 +585,27 @@ static Watch *watch_for(WatchState *state, int descriptor)
     return NULL;
 }
 
-/// 改名配对用的 cookie：inotify 先给旧名字（IN_MOVED_FROM），再给新名字（IN_MOVED_TO）。
-typedef struct MoveRecord
+static void remember_move(WatchState *state, MoveRecord move)
 {
-    int watch_descriptor;
-    unsigned cookie;
-    wchar_t *name;
-} MoveRecord;
-
-#define MOVE_RECORDS 16
-static MoveRecord moves[MOVE_RECORDS];
-static int move_count;
-
-static void remember_move(int descriptor, unsigned cookie, const wchar_t *name)
-{
-    if (move_count == MOVE_RECORDS)
+    if (state->move_count == MOVE_RECORDS)
     {
-        free(moves[0].name);
-        memmove(&moves[0], &moves[1], (size_t)(MOVE_RECORDS - 1) * sizeof(MoveRecord));
-        move_count--;
+        memmove(state->moves, &state->moves[1], (MOVE_RECORDS - 1) * sizeof(MoveRecord));
+        state->move_count--;
     }
-    moves[move_count++] = (MoveRecord){ descriptor, cookie, wcs_dup(name) };
+    state->moves[state->move_count++] = move;
 }
 
-static wchar_t *take_move(int descriptor, unsigned cookie)
+static bool take_move(WatchState *state, int descriptor, unsigned cookie, MoveRecord *move)
 {
-    for (int index = move_count - 1; index >= 0; index--)
+    for (int index = state->move_count - 1; index >= 0; index--)
     {
-        if (moves[index].watch_descriptor != descriptor || moves[index].cookie != cookie) continue;
-        wchar_t *name = moves[index].name;
-        memmove(&moves[index], &moves[index + 1], (size_t)(move_count - index - 1) * sizeof(MoveRecord));
-        move_count--;
-        return name;
+        if (state->moves[index].watch_descriptor != descriptor || state->moves[index].cookie != cookie) continue;
+        *move = state->moves[index];
+        state->move_count--;
+        memmove(&state->moves[index], &state->moves[index + 1], (size_t)(state->move_count - index) * sizeof(MoveRecord));
+        return true;
     }
-    return NULL;
+    return false;
 }
 
 static void handle_event(WatchState *state, const struct inotify_event *event, ULONGLONG now)
@@ -626,22 +624,22 @@ static void handle_event(WatchState *state, const struct inotify_event *event, U
     if (!name || !*name) goto done;
     if (event->mask & IN_MOVED_FROM)
     {
-        remember_move(event->wd, event->cookie, name);
-        // 挪走也是“不见了”；挪到文件夹里的同名文件会在 MOVED_TO 里配回来。
-        handle_removed(state, watch, name, now);
+        MoveRecord move = { .watch_descriptor = event->wd, .cookie = event->cookie, .was_candidate = is_candidate(name) };
+        // 挪走后旧路径不再检查，等同目录的 MOVED_TO 配对后再检查新路径。
+        handle_removed(state, watch, name, now, &move);
+        remember_move(state, move);
         goto done;
     }
     if (event->mask & IN_MOVED_TO)
     {
-        wchar_t *old_name = take_move(event->wd, event->cookie);
-        if (old_name) handle_renamed(state, watch, old_name, name, now);
+        MoveRecord move;
+        if (take_move(state, event->wd, event->cookie, &move)) handle_renamed(state, watch, &move, name, now);
         else handle_added(state, watch, name, now);
-        free(old_name);
         goto done;
     }
     if (event->mask & IN_DELETE)
     {
-        handle_removed(state, watch, name, now);
+        handle_removed(state, watch, name, now, NULL);
         goto done;
     }
     if (event->mask & (IN_CREATE | IN_CLOSE_WRITE)) handle_added(state, watch, name, now);

@@ -1248,32 +1248,28 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
             dragged_count += other_count;
         }
         for (int index = 0; index < dragged_count; index++) shelf_item_retain(dragged[index]);
-        // 走 GTK 拖动的 Wayland 程序：临时 .txt 跟着文件列表一起给。
-        StrList provider_paths = {0};
-        for (int index = 0; index < file_count; index++) strlist_add(&provider_paths, files[index]->value);
-        for (int index = 0; index < extra.count; index++) strlist_add(&provider_paths, extra.items[index]);
-        GFile **objects = g_new0(GFile *, (gsize)provider_paths.count);
-        int list_count = 0;
-        for (int index = 0; index < provider_paths.count; index++)
-        {
-            char *utf8 = utf8_from_wide(provider_paths.items[index], NULL);
-            if (!utf8) continue;
-            objects[list_count++] = g_file_new_for_path(utf8);
-            free(utf8);
-        }
-        strlist_clear(&provider_paths);
-        GdkFileList *list = list_count > 0 ? gdk_file_list_new_from_array(objects, (gsize)list_count) : NULL;
-        for (int index = 0; index < list_count; index++) g_object_unref(objects[index]);
-        g_free(objects);
-        // 自己的 X11 拖动源只给真正的文件：文字要么在 HTML 里，要么补送，不再混一个 .txt 进去。
-        char **names = xalloc((size_t)(file_count ? file_count : 1) * sizeof(char *));
+        // 真实文件的 UTF-8 路径同时给 GTK 和 X11，临时 .txt 只加进 GTK 的文件列表。
+        char **names = xalloc((size_t)file_count * sizeof(char *));
+        GFile **objects = g_new(GFile *, (gsize)file_count + (gsize)extra.count);
         int object_count = 0;
         for (int index = 0; index < file_count; index++)
         {
             char *utf8 = utf8_from_wide(files[index]->value, NULL);
             if (!utf8) continue;
+            objects[object_count] = g_file_new_for_path(utf8);
             names[object_count++] = utf8;
         }
+        int list_count = object_count;
+        for (int index = 0; index < extra.count; index++)
+        {
+            char *utf8 = utf8_from_wide(extra.items[index], NULL);
+            if (!utf8) continue;
+            objects[list_count++] = g_file_new_for_path(utf8);
+            free(utf8);
+        }
+        GdkFileList *list = list_count > 0 ? gdk_file_list_new_from_array(objects, (gsize)list_count) : NULL;
+        for (int index = 0; index < list_count; index++) g_object_unref(objects[index]);
+        g_free(objects);
         if (list)
         {
             GdkContentProvider *files_provider = gdk_content_provider_new_typed(GDK_TYPE_FILE_LIST, list);
