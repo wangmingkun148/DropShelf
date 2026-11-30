@@ -29,6 +29,8 @@ set(DROPSHELF_LINUX_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../native/platform/linux")
 # 平台无关的业务模型、界面元素树，加上各自的 Linux 后端。
 # 共享的 native/src 编译进 dropshelf_core，系统服务由 native/platform/linux 提供。
 add_library(dropshelf_core STATIC
+    "${DROPSHELF_SOURCE_DIR}/base_common.c"
+    "${DROPSHELF_SOURCE_DIR}/quick_action_common.c"
     "${DROPSHELF_SOURCE_DIR}/json.c"
     "${DROPSHELF_SOURCE_DIR}/gesture.c"
     "${DROPSHELF_SOURCE_DIR}/image_quality.c"

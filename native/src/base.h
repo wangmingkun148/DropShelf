@@ -47,6 +47,7 @@ typedef struct WStr
     size_t capacity;
 } WStr;
 
+void wstr_reserve(WStr *string, size_t extra);
 void wstr_append(WStr *string, const wchar_t *text);
 void wstr_append_n(WStr *string, const wchar_t *text, size_t length);
 void wstr_append_char(WStr *string, wchar_t character);

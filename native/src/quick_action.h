@@ -66,6 +66,11 @@ typedef struct QuickActionResult
     StrList replaced_sources, replaced_outputs; // 处理后的新文件替换置物架中的原项目（原文件保留在磁盘上）
 } QuickActionResult;
 
+static inline const wchar_t *quick_action_image_format_name(int format)
+{
+    return format == IMAGE_FORMAT_PNG ? L"PNG" : L"JPG";
+}
+
 void quick_action_result_set(QuickActionResult *result, bool succeeded, wchar_t *message);     // 收下 message
 void quick_action_result_fail(QuickActionResult *result, StringId message);
 void quick_action_result_free(QuickActionResult *result);

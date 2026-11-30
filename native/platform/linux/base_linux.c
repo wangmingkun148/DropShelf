@@ -74,27 +74,6 @@ static void set_error_from_errno(void)
 
 // ───────────── 内存 ─────────────
 
-void *xalloc(size_t size)
-{
-    void *pointer = malloc(size ? size : 1);
-    if (!pointer) abort();
-    return pointer;
-}
-
-void *xcalloc(size_t count, size_t size)
-{
-    void *pointer = calloc(count ? count : 1, size ? size : 1);
-    if (!pointer) abort();
-    return pointer;
-}
-
-void *xrealloc(void *pointer, size_t size)
-{
-    void *result = realloc(pointer, size ? size : 1);
-    if (!result) abort();
-    return result;
-}
-
 // ───────────── UTF-8 / UTF-32 ─────────────
 
 /// 把一个码位写成 UTF-8；返回写出的字节数。不合法的码位写成 U+FFFD。
@@ -259,116 +238,6 @@ static wchar_t *wide_from_utf16be(const unsigned char *bytes, size_t length)
 
 // ───────────── 字符串 ─────────────
 
-wchar_t *wcs_dup_n(const wchar_t *text, size_t length)
-{
-    wchar_t *copy = xalloc((length + 1) * sizeof(wchar_t));
-    if (length) memcpy(copy, text, length * sizeof(wchar_t));
-    copy[length] = 0;
-    return copy;
-}
-
-wchar_t *wcs_dup(const wchar_t *text)
-{
-    return text ? wcs_dup_n(text, wcslen(text)) : NULL;
-}
-
-bool wchar_is_white_space(wchar_t character)
-{
-    if (character == L' ' || (character >= 0x09 && character <= 0x0D)) return true;
-    if (character < 0x85) return false;
-    return character == 0x85 || character == 0xA0 || character == 0x1680 || (character >= 0x2000 && character <= 0x200A) ||
-           character == 0x2028 || character == 0x2029 || character == 0x202F || character == 0x205F || character == 0x3000;
-}
-
-wchar_t *wcs_trim_dup(const wchar_t *text)
-{
-    if (!text) return NULL;
-    while (*text && wchar_is_white_space(*text)) text++;
-    size_t length = wcslen(text);
-    while (length > 0 && wchar_is_white_space(text[length - 1])) length--;
-    return wcs_dup_n(text, length);
-}
-
-bool wcs_is_blank(const wchar_t *text)
-{
-    if (!text) return true;
-    for (; *text; text++)
-        if (!wchar_is_white_space(*text)) return false;
-    return true;
-}
-
-static wchar_t ordinal_fold(wchar_t character)
-{
-    return (wchar_t)towlower((wint_t)character);
-}
-
-/// 与 CompareStringOrdinal(ignore_case=TRUE) 的大小关系一致：只比字符的序数，不加语言规则。
-static int ordinal_compare_n(const wchar_t *first, size_t first_length, const wchar_t *second, size_t second_length, bool ignore_case)
-{
-    size_t length = first_length < second_length ? first_length : second_length;
-    for (size_t index = 0; index < length; index++)
-    {
-        wchar_t a = ignore_case ? ordinal_fold(first[index]) : first[index];
-        wchar_t b = ignore_case ? ordinal_fold(second[index]) : second[index];
-        if (a != b) return a < b ? -1 : 1;
-    }
-    if (first_length == second_length) return 0;
-    return first_length < second_length ? -1 : 1;
-}
-
-const wchar_t *wcs_find_ignore_case(const wchar_t *text, const wchar_t *part)
-{
-    size_t part_length = wcslen(part);
-    if (part_length == 0) return text;
-    for (const wchar_t *cursor = text; *cursor; cursor++)
-    {
-        size_t left = wcslen(cursor);
-        if (left < part_length) break;
-        if (ordinal_compare_n(cursor, part_length, part, part_length, true) == 0) return cursor;
-    }
-    return NULL;
-}
-
-bool wcs_equal(const wchar_t *first, const wchar_t *second)
-{
-    if (!first || !second) return first == second;
-    return wcscmp(first, second) == 0;
-}
-
-bool wcs_equal_ignore_case(const wchar_t *first, const wchar_t *second)
-{
-    if (!first || !second) return first == second;
-    return ordinal_compare_n(first, wcslen(first), second, wcslen(second), true) == 0;
-}
-
-static void wstr_reserve(WStr *string, size_t extra)
-{
-    size_t needed = string->length + extra + 1;
-    if (needed <= string->capacity) return;
-    size_t capacity = string->capacity ? string->capacity * 2 : 64;
-    while (capacity < needed) capacity *= 2;
-    string->data = xrealloc(string->data, capacity * sizeof(wchar_t));
-    string->capacity = capacity;
-}
-
-void wstr_append_n(WStr *string, const wchar_t *text, size_t length)
-{
-    wstr_reserve(string, length);
-    if (length) memcpy(string->data + string->length, text, length * sizeof(wchar_t));
-    string->length += length;
-    string->data[string->length] = 0;
-}
-
-void wstr_append(WStr *string, const wchar_t *text)
-{
-    if (text) wstr_append_n(string, text, wcslen(text));
-}
-
-void wstr_append_char(WStr *string, wchar_t character)
-{
-    wstr_append_n(string, &character, 1);
-}
-
 void wstr_appendv(WStr *string, const wchar_t *format, va_list arguments)
 {
     wchar_t *translated = wide_format_translate(format);
@@ -393,125 +262,6 @@ void wstr_appendv(WStr *string, const wchar_t *format, va_list arguments)
         capacity *= 2;
     }
     free(translated);
-}
-
-void wstr_appendf(WStr *string, const wchar_t *format, ...)
-{
-    va_list arguments;
-    va_start(arguments, format);
-    wstr_appendv(string, format, arguments);
-    va_end(arguments);
-}
-
-wchar_t *wstr_take(WStr *string)
-{
-    wchar_t *result = string->data ? string->data : wcs_dup(L"");
-    string->data = NULL;
-    string->length = string->capacity = 0;
-    return result;
-}
-
-void wstr_free(WStr *string)
-{
-    free(string->data);
-    string->data = NULL;
-    string->length = string->capacity = 0;
-}
-
-void strlist_add_owned(StrList *list, wchar_t *text)
-{
-    if (list->count == list->capacity)
-    {
-        list->capacity = list->capacity ? list->capacity * 2 : 8;
-        list->items = xrealloc(list->items, (size_t)list->capacity * sizeof(wchar_t *));
-    }
-    list->items[list->count++] = text;
-}
-
-void strlist_add(StrList *list, const wchar_t *text)
-{
-    strlist_add_owned(list, wcs_dup(text ? text : L""));
-}
-
-void strlist_clear(StrList *list)
-{
-    for (int index = 0; index < list->count; index++) free(list->items[index]);
-    free(list->items);
-    list->items = NULL;
-    list->count = list->capacity = 0;
-}
-
-void strlist_clone(StrList *target, const StrList *source)
-{
-    memset(target, 0, sizeof(*target));
-    for (int index = 0; index < source->count; index++) strlist_add(target, source->items[index]);
-}
-
-int strlist_index_of(const StrList *list, const wchar_t *text, bool ignore_case)
-{
-    for (int index = 0; index < list->count; index++)
-        if (ignore_case ? wcs_equal_ignore_case(list->items[index], text) : wcs_equal(list->items[index], text)) return index;
-    return -1;
-}
-
-bool strlist_equal(const StrList *first, const StrList *second, bool ignore_case)
-{
-    if (first->count != second->count) return false;
-    for (int index = 0; index < first->count; index++)
-    {
-        const wchar_t *a = first->items[index], *b = second->items[index];
-        if (!(ignore_case ? wcs_equal_ignore_case(a, b) : wcs_equal(a, b))) return false;
-    }
-    return true;
-}
-
-static int text_set_find(const TextSet *set, const wchar_t *text, bool *found)
-{
-    int low = 0, high = set->count;
-    *found = false;
-    while (low < high)
-    {
-        int middle = low + (high - low) / 2;
-        int order = ordinal_compare_n(set->items[middle], wcslen(set->items[middle]), text, wcslen(text), set->ignore_case);
-        if (order == 0)
-        {
-            *found = true;
-            return middle;
-        }
-        if (order < 0) low = middle + 1;
-        else high = middle;
-    }
-    return low;
-}
-
-bool text_set_add(TextSet *set, const wchar_t *text)
-{
-    bool found;
-    int at = text_set_find(set, text, &found);
-    if (found) return false;
-    if (set->count == set->capacity)
-    {
-        set->capacity = set->capacity ? set->capacity * 2 : 64;
-        set->items = xrealloc((void *)set->items, (size_t)set->capacity * sizeof(const wchar_t *));
-    }
-    memmove(&set->items[at + 1], &set->items[at], (size_t)(set->count - at) * sizeof(const wchar_t *));
-    set->items[at] = text;
-    set->count++;
-    return true;
-}
-
-bool text_set_contains(const TextSet *set, const wchar_t *text)
-{
-    bool found;
-    text_set_find(set, text, &found);
-    return found;
-}
-
-void text_set_clear(TextSet *set)
-{
-    free((void *)set->items);
-    set->items = NULL;
-    set->count = set->capacity = 0;
 }
 
 // ───────────── 路径 ─────────────
@@ -546,13 +296,6 @@ wchar_t *path_directory(const wchar_t *path)
     // 去掉末尾的分隔符，但根目录 “/” 保留。
     while (length > 1 && is_separator(path[length - 1])) length--;
     return wcs_dup_n(path, length);
-}
-
-wchar_t *path_file_stem(const wchar_t *path)
-{
-    const wchar_t *name = path_file_name(path);
-    const wchar_t *dot = wcsrchr(name, L'.');
-    return dot ? wcs_dup_n(name, (size_t)(dot - name)) : wcs_dup(name);
 }
 
 /// 路径 → 给 POSIX 用的 UTF-8 字节。调用方 free。
@@ -1258,17 +1001,6 @@ BOOL io_disk_free_space(const wchar_t *directory, ULARGE_INTEGER *available, ULA
 
 // ───────────── 路径判断和创建 ─────────────
 
-bool path_exists(const wchar_t *path)
-{
-    return io_get_attributes(path) != INVALID_FILE_ATTRIBUTES;
-}
-
-bool path_is_directory(const wchar_t *path)
-{
-    DWORD attributes = io_get_attributes(path);
-    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
-}
-
 bool find_data_is_link(const WIN32_FIND_DATAW *data)
 {
     return (data->dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
@@ -1329,15 +1061,6 @@ bool file_name_is_reserved(const wchar_t *name)
     // Linux 没有 CON、NUL 这样的设备名。
     (void)name;
     return false;
-}
-
-void file_keep_unreadable(const wchar_t *path)
-{
-    WStr backup = {0};
-    wstr_appendf(&backup, L"%ls.bad", path);
-    if (io_copy_file(path, backup.data, FALSE)) log_error(L"原来的文件已另存为 %ls", backup.data);
-    else log_win32_error(L"无法另存读不懂的文件", GetLastError());
-    wstr_free(&backup);
 }
 
 bool file_write_atomic(const wchar_t *path, const void *data, size_t length)
@@ -1510,14 +1233,6 @@ wchar_t *executable_path(void)
         if (capacity > 1024 * 1024) return wcs_dup(L"dropshelf");
         capacity *= 2;
     }
-}
-
-wchar_t *executable_directory(void)
-{
-    wchar_t *path = executable_path();
-    wchar_t *directory = path_directory(path);
-    free(path);
-    return directory ? directory : wcs_dup(L".");
 }
 
 // ───────────── 时间 ─────────────

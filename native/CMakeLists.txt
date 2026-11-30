@@ -26,6 +26,7 @@ add_library(dropshelf_core STATIC
     src/archive_paths.c
     src/attachment_cache.c
     src/base.c
+    src/base_common.c
     src/card_face.c
     src/clipboard.c
     src/drop_data.c
@@ -57,6 +58,7 @@ add_library(dropshelf_core STATIC
     src/power.c
     src/probe.c
     src/quick_action.c
+    src/quick_action_common.c
     src/settings.c
     src/shelf_card.c
     src/shelf_drag.c
