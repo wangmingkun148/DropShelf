@@ -87,7 +87,8 @@ wchar_t *path_for_io(const wchar_t *path)
 {
     if (!path) return NULL;
     // 已经是 \\?\ 或 \\.\ 开头的不再换。
-    if (wcslen(path) < LONG_PATH_FROM || wcsncmp(path, L"\\\\?\\", 4) == 0 || wcsncmp(path, L"\\\\.\\", 4) == 0) return wcs_dup(path);
+    if (wcslen(path) < LONG_PATH_FROM || wcsncmp(path, L"\\\\?\\", 4) == 0 || wcsncmp(path, L"\\\\.\\", 4) == 0)
+        return wcs_dup(path);
     // 换成 \\?\ 以后系统不再整理路径（. 和 ..、/、末尾的空格和点），所以先展开成完整路径，和不加前缀时系统做的一样。
     DWORD needed = GetFullPathNameW(path, 0, NULL, NULL);
     if (!needed) return wcs_dup(path);
@@ -303,7 +304,8 @@ bool file_name_is_reserved(const wchar_t *name)
     size_t length = wcscspn(name, L".");
     while (length > 0 && name[length - 1] == L' ') length--;
     for (size_t index = 0; index < sizeof(devices) / sizeof(devices[0]); index++)
-        if (wcslen(devices[index]) == length && CompareStringOrdinal(name, (int)length, devices[index], (int)length, TRUE) == CSTR_EQUAL) return true;
+        if (wcslen(devices[index]) == length && CompareStringOrdinal(name, (int)length, devices[index], (int)length, TRUE) == CSTR_EQUAL)
+            return true;
     // COM0–COM9、LPT0–LPT9；数字也可以是上标的 ¹ ² ³。
     if (length != 4 || (CompareStringOrdinal(name, 3, L"COM", 3, TRUE) != CSTR_EQUAL && CompareStringOrdinal(name, 3, L"LPT", 3, TRUE) != CSTR_EQUAL))
         return false;
@@ -363,7 +365,8 @@ wchar_t *local_app_data_directory(void)
 {
     PWSTR folder = NULL;
     wchar_t *result = NULL;
-    if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_CREATE, NULL, &folder))) result = wcs_dup(folder);
+    if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_LocalAppData, KF_FLAG_CREATE, NULL, &folder)))
+        result = wcs_dup(folder);
     CoTaskMemFree(folder);
     if (!result) result = env_get(L"LOCALAPPDATA");
     return result ? result : wcs_dup(L".");
@@ -482,7 +485,8 @@ void save_queue_post(SaveQueue *queue, const wchar_t *path, char *data, size_t l
     if (!has_thread)
     {
         // 开不了线程时就在这里写，不能丢掉这次保存。
-        if (!file_write_atomic(queue->path, queue->data, queue->length)) log_win32_error(queue->failure_message, GetLastError());
+        if (!file_write_atomic(queue->path, queue->data, queue->length))
+            log_win32_error(queue->failure_message, GetLastError());
         free(queue->path);
         free(queue->data);
         queue->path = NULL;

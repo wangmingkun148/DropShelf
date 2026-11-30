@@ -304,7 +304,8 @@ static void layout_cards(bool keep_poses)
     if (spacing > MAX_SPACING) spacing = MAX_SPACING;
     for (int index = 0; index < card_count; index++)
     {
-        float left = center_of(index) - CARD_WIDTH / 2, top = rest_y(index, card_count);
+        float left = center_of(index) - CARD_WIDTH / 2;
+        float top = rest_y(index, card_count);
         GfxRect next = { left, top, left + CARD_WIDTH, top + CARD_HEIGHT };
         if (keep_poses && cards[index].has_goals)
         {
@@ -324,7 +325,8 @@ static void layout_cards(bool keep_poses)
 // 一张牌在面板里的变换：以底边中点为原点缩放、旋转，再平移。
 static GfxMatrix card_matrix(const Card *card, float scale, float angle, float x, float y)
 {
-    float origin_x = (card->base.left + card->base.right) / 2, origin_y = card->base.bottom;
+    float origin_x = (card->base.left + card->base.right) / 2;
+    float origin_y = card->base.bottom;
     GfxMatrix matrix = gfx_matrix_multiply(gfx_matrix_scale(scale, scale, origin_x, origin_y), gfx_matrix_rotate(angle, origin_x, origin_y));
     return gfx_matrix_multiply(matrix, gfx_matrix_translate(x, y));
 }
@@ -343,10 +345,12 @@ static void paint_mini_card(const Thumb *thumb, float left, float top, float ang
     GfxRect inner = { rect.left + 6, rect.top + 6, rect.right - 6, rect.bottom - 6 };
     if (thumb->image)
     {
-        float width = (float)gfx_image_width(thumb->image), height = (float)gfx_image_height(thumb->image);
+        float width = (float)gfx_image_width(thumb->image);
+        float height = (float)gfx_image_height(thumb->image);
         float fit = fminf((inner.right - inner.left) / width, (inner.bottom - inner.top) / height);
         float w = width * fit, h = height * fit;
-        float ix = (inner.left + inner.right - w) / 2, iy = (inner.top + inner.bottom - h) / 2;
+        float ix = (inner.left + inner.right - w) / 2;
+        float iy = (inner.top + inner.bottom - h) / 2;
         gfx_draw_image(thumb->image, (GfxRect){ ix, iy, ix + w, iy + h }, 1);
     }
     else if (thumb->known)
@@ -374,7 +378,8 @@ static void paint_card_content_simple(const Card *card, float left, float top, b
     // 缩略图堆叠：120 × 84 的画布缩进 60 高（宽约 86），居中。
     float canvas_scale = 60.0f / 84.0f;
     float canvas_width = 120 * canvas_scale;
-    float canvas_left = left + 12 + (CARD_WIDTH - 24 - canvas_width) / 2, canvas_top = top + 16;
+    float canvas_left = left + 12 + (CARD_WIDTH - 24 - canvas_width) / 2;
+    float canvas_top = top + 16;
     gfx_push_transform((GfxMatrix){ canvas_scale, 0, 0, canvas_scale, canvas_left, canvas_top });
     paint_mini_card(card->stack[2], 30, 14, -10, -10, 2, 1);
     paint_mini_card(card->stack[1], 30, 13, 7, 9, 1, 1);
@@ -404,7 +409,8 @@ static void paint_card_content_simple(const Card *card, float left, float top, b
     if (is_hot)
     {
         GfxRect close = remove_button_rect(left, top);
-        if (remove_hovered) gfx_fill_rounded(close, 4, theme_color(remove_pressed ? THEME_SUBTLE_PRESSED : THEME_SUBTLE_HOVER));
+        if (remove_hovered)
+            gfx_fill_rounded(close, 4, theme_color(remove_pressed ? THEME_SUBTLE_PRESSED : THEME_SUBTLE_HOVER));
         GfxTextStyle glyph = { GFX_FONT_ICON, 9, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER };
         gfx_text_draw(GLYPH_CLOSE, close, &glyph, theme_color(THEME_TEXT_PRIMARY));
     }
@@ -418,7 +424,8 @@ static void paint_card_content_cards(const Card *card, float left, float top, bo
     gfx_fill_rounded(rect, TILE_RADIUS, theme_color(is_hot ? THEME_CARD_HOVER : THEME_CARD));
     if (is_hot) gfx_stroke_rounded(rect, TILE_RADIUS, theme_color(THEME_TEXT_PRIMARY), 1.5f);
     else gfx_stroke_rounded(rect, TILE_RADIUS, theme_color(THEME_TABLE_CARD_BORDER), 1);
-    Color primary = theme_color(THEME_TEXT_PRIMARY), secondary = theme_color(THEME_TEXT_SECONDARY);
+    Color primary = theme_color(THEME_TEXT_PRIMARY);
+    Color secondary = theme_color(THEME_TEXT_SECONDARY);
 
     static const CardCorner big = { 26, 26, 8, 3 }, small = { 18, 18, 6, 2 };
     card_paint_corner(card->count, card->suit, &big, left + 9, top + 7, primary, 1);
@@ -434,7 +441,8 @@ static void paint_card_content_cards(const Card *card, float left, float top, bo
     GfxRect frame = { left + (CARD_WIDTH - 94) / 2, top + 38, left + (CARD_WIDTH + 94) / 2, top + 38 + 62 };
     gfx_stroke_rounded(frame, 3, theme_color(THEME_ART_FRAME), 1);
     float canvas_scale = 52.0f / 84.0f;
-    float canvas_left = frame.left + 1 + (92 - 120 * canvas_scale) / 2, canvas_top = frame.top + 1 + (60 - 52) / 2;
+    float canvas_left = frame.left + 1 + (92 - 120 * canvas_scale) / 2;
+    float canvas_top = frame.top + 1 + (60 - 52) / 2;
     gfx_push_transform((GfxMatrix){ canvas_scale, 0, 0, canvas_scale, canvas_left, canvas_top });
     paint_mini_card(card->stack[2], 30, 14, -10, -10, 2, 1);
     paint_mini_card(card->stack[1], 30, 13, 7, 9, 1, 1);
@@ -458,7 +466,8 @@ static void paint_card_content_cards(const Card *card, float left, float top, bo
     if (is_hot)
     {
         GfxRect close = remove_button_rect(left, top);
-        if (remove_hovered) gfx_fill_rounded(close, 4, theme_color(remove_pressed ? THEME_SUBTLE_PRESSED : THEME_SUBTLE_HOVER));
+        if (remove_hovered)
+            gfx_fill_rounded(close, 4, theme_color(remove_pressed ? THEME_SUBTLE_PRESSED : THEME_SUBTLE_HOVER));
         GfxTextStyle glyph = { GFX_FONT_ICON, 9, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER };
         gfx_text_draw(GLYPH_CLOSE, close, &glyph, primary);
     }
@@ -576,10 +585,12 @@ static float window_scale(void)
 // 第 index 张牌按动画终点在屏幕上的中心、缩放和角度。
 static bool pose_of(int index, GhostPose *pose)
 {
-    if (index < 0 || index >= card_count || !main_shell.window || main_shell.overview_scroll->hidden) return false;
+    if (index < 0 || index >= card_count || !main_shell.window || main_shell.overview_scroll->hidden)
+        return false;
     Card *card = &cards[index];
     GfxMatrix matrix = card_matrix(card, (float)card->goal_scale, (float)card->goal_angle, (float)card->goal_x, (float)card->goal_y);
-    float cx = (card->base.left + card->base.right) / 2, cy = (card->base.top + card->base.bottom) / 2;
+    float cx = (card->base.left + card->base.right) / 2;
+    float cy = (card->base.top + card->base.bottom) / 2;
     gfx_matrix_apply(matrix, &cx, &cy);
     cx += fan->bounds.left;
     cy += fan->bounds.top;
@@ -768,7 +779,8 @@ static void ghost_stop(void)
 static bool drag_goal(GhostPose start, GhostPose *goal)
 {
     POINT cursor = cursor_point();
-    double pulled_x = cursor.x - drag_start_cursor.x, pulled_y = cursor.y - drag_start_cursor.y;
+    double pulled_x = cursor.x - drag_start_cursor.x;
+    double pulled_y = cursor.y - drag_start_cursor.y;
     if (!torn && sqrt(pulled_x * pulled_x + pulled_y * pulled_y) / window_scale() < TEAR_DISTANCE)
     {
         *goal = (GhostPose){ start.x + pulled_x * HOLD_FOLLOW, start.y + pulled_y * HOLD_FOLLOW, start.scale, start.angle };
@@ -901,7 +913,8 @@ static void begin_drag(int index)
     // 截图前先收起选中状态，拖着的是一张干净的卡牌；起点是卡牌现在的样子。
     Card *card = &cards[index];
     GfxMatrix matrix = card_matrix(card, (float)card->scale.value, (float)card->angle.value, (float)card->x.value, (float)card->y.value);
-    float cx = (card->base.left + card->base.right) / 2, cy = (card->base.top + card->base.bottom) / 2;
+    float cx = (card->base.left + card->base.right) / 2;
+    float cy = (card->base.top + card->base.bottom) / 2;
     gfx_matrix_apply(matrix, &cx, &cy);
     cx += fan->bounds.left;
     cy += fan->bounds.top;

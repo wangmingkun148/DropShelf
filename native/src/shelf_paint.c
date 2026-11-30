@@ -31,7 +31,8 @@ static Color faded(Color color, float opacity)
 // 置物架上的图标按钮：悬停时有淡淡的底色，按下时更淡。
 static void paint_icon_button(ShelfWindow *shelf, GfxRect rect, ShelfTarget target, const wchar_t *glyph, float size, Color text)
 {
-    bool hovered = shelf->hovered == target, pressed = hovered && shelf->pressed == target;
+    bool hovered = shelf->hovered == target;
+    bool pressed = hovered && shelf->pressed == target;
 #ifdef LOOK_VARIANT_CARDS
     gfx_fill_rounded(rect, 6, theme_color(pressed ? THEME_SUBTLE_PRESSED : hovered ? THEME_SUBTLE_HOVER : THEME_TRANSPARENT));
 #else
@@ -60,7 +61,8 @@ static void paint_header(ShelfWindow *shelf)
             theme_color(shelf->model->pinned ? THEME_ACCENT_TEXT : THEME_TEXT_PRIMARY));
 
     // 移动/复制：和普通按钮一样有底色和边框，一眼看出能点。
-    bool hovered = shelf->hovered == TARGET_MODE, pressed = hovered && shelf->pressed == TARGET_MODE;
+    bool hovered = shelf->hovered == TARGET_MODE;
+    bool pressed = hovered && shelf->pressed == TARGET_MODE;
 #ifdef LOOK_VARIANT_CARDS
     paint_chip_card(layout->mode, 4, THEME_CONTROL_STRONG_BORDER, hovered, pressed, 1);
     Color text = faded(theme_color(THEME_TEXT_PRIMARY), pressed ? 0.8f : 1);
@@ -114,7 +116,8 @@ static void paint_empty(ShelfWindow *shelf, float opacity)
 #ifdef LOOK_VARIANT_CARDS
     float first = shelf_line_height(13, 400), second = shelf_line_height(11, 400);
     float total = 72 + 10 + first + 3 + second;
-    float top = (body.top + body.bottom - total) / 2, center = (body.left + body.right) / 2;
+    float top = (body.top + body.bottom - total) / 2;
+    float center = (body.left + body.right) / 2;
     Color ink = faded(theme_color(THEME_TEXT_PRIMARY), opacity);
     GfxRect slot = { center - 27, top, center + 27, top + 72 };
     gfx_stroke_rounded_dashed(slot, 5, ink, 1.5f, 2, 1.3333f);
@@ -124,7 +127,9 @@ static void paint_empty(ShelfWindow *shelf, float opacity)
     top += 72 + 10;
 #else
     gfx_stroke_rounded_dashed(body, 10, faded(theme_color(THEME_CONTROL_STRONG_BORDER), 0.45f * opacity), 1.2f, 4, 3);
-    float glyph = shelf_line_height(26, 400) , first = shelf_line_height(13, 400), second = shelf_line_height(11, 400);
+    float glyph = shelf_line_height(26, 400);
+    float first = shelf_line_height(13, 400);
+    float second = shelf_line_height(11, 400);
     GfxTextStyle icon = shelf_glyph_style(26);
     GfxSize glyph_size = gfx_text_measure(GLYPH_DOWNLOAD, &icon, 0);
     glyph = glyph_size.height > 0 ? glyph_size.height : glyph;
@@ -154,10 +159,12 @@ static void paint_item_picture(ShelfItem *item, GfxRect area, float glyph_size, 
     float content = item->available ? opacity : opacity * 0.5f;
     if (item->thumbnail)
     {
-        float width = (float)gfx_image_width(item->thumbnail), height = (float)gfx_image_height(item->thumbnail);
+        float width = (float)gfx_image_width(item->thumbnail);
+        float height = (float)gfx_image_height(item->thumbnail);
         float ratio = fminf((area.right - area.left) / width, (area.bottom - area.top) / height);
         float w = width * ratio, h = height * ratio;
-        float x = (area.left + area.right - w) / 2, y = (area.top + area.bottom - h) / 2;
+        float x = (area.left + area.right - w) / 2;
+        float y = (area.top + area.bottom - h) / 2;
         gfx_draw_image(item->thumbnail, (GfxRect){ x, y, x + w, y + h }, content);
         return;
     }
@@ -173,7 +180,8 @@ static void paint_card_face(ShelfItem *item, bool top)
     GfxRect rect = { -half_width, -half_height, half_width, half_height };
     gfx_fill_rounded(rect, SHELF_CARD_RADIUS, theme_color(top ? THEME_SHELF_TILE : THEME_CARD));
     gfx_stroke_rounded(rect, SHELF_CARD_RADIUS, theme_color(top ? THEME_SHELF_TILE_BORDER : THEME_SHELF_UNDER_CARD_BORDER), 1.2f);
-    if (item) paint_item_picture(item, (GfxRect){ rect.left + 7, rect.top + 20, rect.right - 7, rect.bottom - 16 }, 26, 1);
+    if (item)
+        paint_item_picture(item, (GfxRect){ rect.left + 7, rect.top + 20, rect.right - 7, rect.bottom - 16 }, 26, 1);
 }
 
 static GfxMatrix canvas_matrix(const ShelfLayout *layout, CardPose pose, float canvas_x, float canvas_y, float canvas_scale)
@@ -337,7 +345,8 @@ static void paint_tile(ShelfWindow *shelf, int index, ShelfItem *item)
     bool hovered = shelf->hovered_row == index &&
         (shelf->hovered == TARGET_ROW || shelf->hovered == TARGET_ROW_REMOVE) && !shelf->switching;
     float lift = (float)item->lift.value;
-    if (hovered) gfx_fill_rounded(card, SHELF_CARD_RADIUS, faded(theme_color(THEME_SHELF_UNDER_CARD_BORDER), 0.18f));
+    if (hovered)
+        gfx_fill_rounded(card, SHELF_CARD_RADIUS, faded(theme_color(THEME_SHELF_UNDER_CARD_BORDER), 0.18f));
     GfxRect face = { card.left, card.top - 4 * lift, card.right, card.bottom - 4 * lift };
     gfx_fill_rounded(face, SHELF_CARD_RADIUS, theme_color(THEME_SHELF_TILE));
     if (item->selected) gfx_stroke_rounded(face, SHELF_CARD_RADIUS, theme_color(THEME_ACCENT), 2);
@@ -591,7 +600,8 @@ static void paint_drop_overlay(ShelfWindow *shelf, float opacity)
     if (charge > 0.001f)
     {
         float scale = (float)shelf->merge_charge_scale.value;
-        float half_width = (zone.right - zone.left) / 2 * scale, half_height = (zone.bottom - zone.top) / 2 * scale;
+        float half_width = (zone.right - zone.left) / 2 * scale;
+        float half_height = (zone.bottom - zone.top) / 2 * scale;
 #ifdef LOOK_VARIANT_CARDS
         gfx_fill_rounded((GfxRect){ cx - half_width, cy - half_height, cx + half_width, cy + half_height }, 8 * scale,
 #else
@@ -699,7 +709,8 @@ static void paint_toast(ShelfWindow *shelf)
     gfx_text_draw(shelf->toast_text, layout->toast_text, &wrap, theme_color(THEME_TEXT_PRIMARY));
     if (shelf->toast_action != TOAST_ACTION_NONE)
     {
-        bool hovered = shelf->hovered == TARGET_TOAST_ACTION, pressed = hovered && shelf->pressed == TARGET_TOAST_ACTION;
+        bool hovered = shelf->hovered == TARGET_TOAST_ACTION;
+        bool pressed = hovered && shelf->pressed == TARGET_TOAST_ACTION;
         gfx_fill_rounded(layout->toast_action, 4, theme_color(pressed ? THEME_SUBTLE_PRESSED : hovered ? THEME_SUBTLE_HOVER : THEME_TRANSPARENT));
         GfxTextStyle style = shelf_text_style(12, 600, GFX_ALIGN_CENTER);
         style.ellipsis = false;
@@ -724,7 +735,8 @@ void shelf_paint(UiWindow *window, void *context, double time)
 #endif
 
     // 整个内容一起缩放、淡入淡出（出场和离场），背景不动。
-    float origin_x = layout->width * shelf->origin_x, origin_y = layout->height * shelf->origin_y;
+    float origin_x = layout->width * shelf->origin_x;
+    float origin_y = layout->height * shelf->origin_y;
     GfxMatrix surface = gfx_matrix_scale(shelf->surface_scale, shelf->surface_scale, origin_x, origin_y);
     surface = gfx_matrix_multiply(surface, gfx_matrix_translate(shelf->surface_dx, shelf->surface_dy));
     gfx_push_transform(surface);

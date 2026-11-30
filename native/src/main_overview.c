@@ -182,7 +182,8 @@ static void paint_glance(const PageTile *tile, float left, float middle)
         default:
         {
             // 浅色、深色两张牌和一张强调色的牌；没选的主题变淡。
-            Color border = theme_color(THEME_CONTROL_BORDER), accent = theme_color(THEME_ACCENT);
+            Color border = theme_color(THEME_CONTROL_BORDER);
+            Color accent = theme_color(THEME_ACCENT);
             GfxRect chip = { left, middle - 12, left + 18, middle + 12 };
             gfx_push_opacity(settings->theme == THEME_DARK ? 0.45f : 1);
             gfx_fill_rounded(chip, 3, COLOR_RGB(0xFB, 0xFA, 0xF6));
@@ -486,7 +487,8 @@ static GfxSize tip_header_measure(UiElement *element, float available)
 static void tip_rect(GfxRect rect, float angle, Color fill, bool dashed)
 {
     Color ink = theme_color(THEME_TEXT_PRIMARY);
-    if (angle != 0) gfx_push_transform(gfx_matrix_rotate(angle, (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2));
+    if (angle != 0)
+        gfx_push_transform(gfx_matrix_rotate(angle, (rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2));
     gfx_fill_rounded(rect, 2, fill);
     if (dashed) gfx_stroke_rounded_dashed(rect, 2, ink, 1, 2, 2);
     else gfx_stroke_rounded(rect, 2, ink, 1);
@@ -508,7 +510,9 @@ static void tip_header_paint(UiElement *element, double time)
     {
         case 1:
         {
-            float shake[] = { 2, 12, 9, 4, 17, 20, 25, 4, 33, 20, 40, 12 }, shaft[] = { 50, 12, 62, 12 }, head[] = { 58, 8, 62, 12, 58, 16 };
+            float shake[] = { 2, 12, 9, 4, 17, 20, 25, 4, 33, 20, 40, 12 };
+            float shaft[] = { 50, 12, 62, 12 };
+            float head[] = { 58, 8, 62, 12, 58, 16 };
             line_art(shake, 6, x, y, 1);
             line_art(shaft, 2, x, y, 1);
             line_art(head, 3, x, y, 1);

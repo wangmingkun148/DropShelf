@@ -448,7 +448,8 @@ void shelf_remove_with_motion(ShelfWindow *shelf, ShelfItem **items, int count, 
     {
         bool remains = leaving_count < shelf->model->count;
         shelf->remove_expanded_before = expanded_before;
-        if (shelf->model->expanded) shelf_motion_remove_expanded(shelf, leaving, leaving_count, kind, remains);
+        if (shelf->model->expanded)
+            shelf_motion_remove_expanded(shelf, leaving, leaving_count, kind, remains);
         else remove_from_stack(shelf, leaving, leaving_count, kind, remains, expanded_before);
     }
     free(leaving);

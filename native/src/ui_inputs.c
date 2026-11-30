@@ -230,7 +230,8 @@ static void scroll_mouse(UiElement *element, const UiMouseEvent *event)
             if (scroll->dragging && has_bar)
             {
                 float travel = (track.bottom - track.top) - (thumb.bottom - thumb.top);
-                if (travel > 0) scroll_by(scroll, scroll->drag_start_offset + (y - scroll->drag_start_y) * scroll->extent / travel);
+                if (travel > 0)
+                    scroll_by(scroll, scroll->drag_start_offset + (y - scroll->drag_start_y) * scroll->extent / travel);
             }
             else
             {
@@ -419,7 +420,9 @@ static void slider_paint(UiElement *element, double time)
     float middle = (bounds.top + bounds.bottom) / 2;
     float travel = bounds.right - bounds.left - SLIDER_THUMB;
     ThemePattern back = theme_pattern(THEME_PATTERN_STACK_EDGE);
-    Color face = theme_color(THEME_SHELF_TILE), face_border = theme_color(THEME_SHELF_TILE_BORDER), back_border = theme_color(THEME_CARD_BACK_LINE);
+    Color face = theme_color(THEME_SHELF_TILE);
+    Color face_border = theme_color(THEME_SHELF_TILE_BORDER);
+    Color back_border = theme_color(THEME_CARD_BACK_LINE);
     Color pip = theme_color(THEME_TEXT_TERTIARY);
     for (int index = 0; index < SLIDER_CARDS; index++)
     {
@@ -801,11 +804,13 @@ static bool textbox_key(UiElement *element, unsigned key)
     switch (key)
     {
         case VK_LEFT:
-            if (!shift && box->anchor != box->caret) caret = box->anchor < box->caret ? box->anchor : box->caret;
+            if (!shift && box->anchor != box->caret)
+                caret = box->anchor < box->caret ? box->anchor : box->caret;
             else caret = control ? word_left(text, caret) : caret > 0 ? caret - 1 : 0;
             break;
         case VK_RIGHT:
-            if (!shift && box->anchor != box->caret) caret = box->anchor > box->caret ? box->anchor : box->caret;
+            if (!shift && box->anchor != box->caret)
+                caret = box->anchor > box->caret ? box->anchor : box->caret;
             else caret = control ? word_right(text, caret, length) : caret < length ? caret + 1 : length;
             break;
         case VK_HOME: caret = 0; break;

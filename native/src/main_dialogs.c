@@ -93,7 +93,8 @@ static void overlay_arrange(UiElement *element)
     Overlay *overlay = (Overlay *)element;
     GfxRect bounds = element->bounds;
     GfxSize size = overlay->dialog->base.desired;
-    float left = (bounds.left + bounds.right - size.width) / 2, top = (bounds.top + bounds.bottom - size.height) / 2;
+    float left = (bounds.left + bounds.right - size.width) / 2;
+    float top = (bounds.top + bounds.bottom - size.height) / 2;
     if (top < bounds.top + 24) top = bounds.top + 24;
     ui_arrange(&overlay->dialog->base, (GfxRect){ left, top, left + size.width, top + size.height });
 }
@@ -264,7 +265,8 @@ static void build_action(CustomAction *action, bool include_name)
     action->kind = kind;
     free(action->name);
     action->name = NULL;
-    if (include_name && !wcs_is_blank(ui_textbox_text(editor.name))) action->name = wcs_trim_dup(ui_textbox_text(editor.name));
+    if (include_name && !wcs_is_blank(ui_textbox_text(editor.name)))
+        action->name = wcs_trim_dup(ui_textbox_text(editor.name));
     free(action->folder);
     action->folder = kind == CUSTOM_ACTION_FOLDER ? wcs_trim_dup(ui_textbox_text(editor.folder)) : NULL;
     action->folder_mode = folder_mode_value;
@@ -727,9 +729,11 @@ static void pad_paint_cards(GfxRect bounds)
     Color hint_color = theme_color(THEME_TABLE_TEXT);
     hint_color.a = (uint8_t)(hint_color.a * 0.8f);
     gfx_text_draw(S(STR_CalibrationPadHint), (GfxRect){ bounds.left + 8, bounds.top, bounds.right - 8, bounds.bottom - 10 }, &hint, hint_color);
-    float dx = calibration.stroking ? calibration.follow_x : (float)calibration.chip_x.value, dy = calibration.stroking ? calibration.follow_y : (float)calibration.chip_y.value;
+    float dx = calibration.stroking ? calibration.follow_x : (float)calibration.chip_x.value;
+    float dy = calibration.stroking ? calibration.follow_y : (float)calibration.chip_y.value;
     // 牌下面留出 14 给提示，所以中心比牌桌的中心高 7。
-    float cx = (bounds.left + bounds.right) / 2 + dx, cy = (bounds.top + bounds.bottom) / 2 - 7 + dy;
+    float cx = (bounds.left + bounds.right) / 2 + dx;
+    float cy = (bounds.top + bounds.bottom) / 2 - 7 + dy;
     GfxRect chip = { cx - 36, cy - 50, cx + 36, cy + 50 };
     gfx_fill_rounded(chip, 5, theme_color(THEME_SHELF_TILE));
     gfx_stroke_rounded(chip, 5, theme_color(THEME_SHELF_TILE_BORDER), 1.2f);
@@ -754,8 +758,10 @@ static void pad_paint(UiElement *element, double time)
     gfx_fill_rounded(bounds, 8, theme_color(THEME_CONTROL_ALT));
     gfx_stroke_rounded(bounds, 8, theme_color(THEME_DIVIDER), 1);
     gfx_push_layer(bounds, 8, 1);
-    float dx = calibration.stroking ? calibration.follow_x : (float)calibration.chip_x.value, dy = calibration.stroking ? calibration.follow_y : (float)calibration.chip_y.value;
-    float cx = (bounds.left + bounds.right) / 2 + dx, cy = (bounds.top + bounds.bottom) / 2 + dy;
+    float dx = calibration.stroking ? calibration.follow_x : (float)calibration.chip_x.value;
+    float dy = calibration.stroking ? calibration.follow_y : (float)calibration.chip_y.value;
+    float cx = (bounds.left + bounds.right) / 2 + dx;
+    float cy = (bounds.top + bounds.bottom) / 2 + dy;
     GfxRect chip = { cx - 46, cy - 46, cx + 46, cy + 46 };
     gfx_fill_rounded(chip, 10, theme_color(THEME_SHELF_TILE));
     gfx_stroke_rounded(chip, 10, theme_color(THEME_SHELF_TILE_BORDER), 1);
@@ -819,7 +825,8 @@ static void dot_paint(UiElement *element, double time)
     GfxRect bounds = element->bounds;
     if (theme_is_cards())
     {
-        if (element->disabled) gfx_stroke_rounded_dashed(bounds, 2, theme_color(THEME_TEXT_SECONDARY), 1, 2, 2);
+        if (element->disabled)
+            gfx_stroke_rounded_dashed(bounds, 2, theme_color(THEME_TEXT_SECONDARY), 1, 2, 2);
         else
         {
             gfx_fill_rounded(bounds, 2, theme_color(THEME_ACCENT));

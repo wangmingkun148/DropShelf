@@ -182,7 +182,8 @@ void shelf_hide_toast(ShelfWindow *shelf)
     if (!shelf->close_after_toast) return;
     shelf->close_after_toast = false;
     ShelfModel *model = shelf->model;
-    if (model->count == 0 && !model->busy && !shelf->dragging_out && !shelf->drag_inside && shelf->receiving == 0) shelf_window_close_animated(shelf);
+    if (model->count == 0 && !model->busy && !shelf->dragging_out && !shelf->drag_inside && shelf->receiving == 0)
+        shelf_window_close_animated(shelf);
 }
 
 static void offer_undo(ShelfWindow *shelf, ShelfRemoval *removal, bool expanded)
@@ -224,7 +225,8 @@ static bool undo_removal(ShelfWindow *shelf)
 {
     if (!shelf->undo || shelf->closing) return false;
     GfxRect button = shelf->layout.toast_action;
-    float origin_x = (button.left + button.right) / 2, origin_y = (button.top + button.bottom) / 2;
+    float origin_x = (button.left + button.right) / 2;
+    float origin_y = (button.top + button.bottom) / 2;
     shelf->close_after_toast = false;
     ShelfRemoval *removal = shelf->undo;
     bool expanded = shelf->undo_expanded;
@@ -428,7 +430,8 @@ void shelf_received(DropReadResult *result, void *context)
     else if (receive->paths)
     {
         // 命令行传来的文件：有重复或读不到的才提示。
-        if (summary.duplicates > 0 || summary.unavailable > 0) shelf_notify(shelf, message, summary.added > 0);
+        if (summary.duplicates > 0 || summary.unavailable > 0)
+            shelf_notify(shelf, message, summary.added > 0);
     }
     else if (receive->paste)
     {
@@ -604,7 +607,8 @@ static void paste_ready(GObject *source, GAsyncResult *result, gpointer data)
             free(wide);
         }
     }
-    else if (type == GDK_TYPE_TEXTURE) shelf_receive_texture_at(shelf, g_value_get_object(value), read->x, read->y);
+    else if (type == GDK_TYPE_TEXTURE)
+        shelf_receive_texture_at(shelf, g_value_get_object(value), read->x, read->y);
     else log_info(L"粘贴：剪贴板里的 %hs 不是能放上置物架的内容", g_type_name(type) ? g_type_name(type) : "未知类型");
     shelf_window_release(shelf);
     free(read);
@@ -798,7 +802,8 @@ static void open_item_menu(ShelfWindow *shelf)
     items[n++] = menu_item(MENU_COPY, STR_MenuCopy, L"\xE8C8", L"Ctrl+C", true);
     items[n++] = menu_item(MENU_COPY_PATH, STR_MenuCopyPath, L"\xE71B", NULL, file_system);
     if (text) items[n++] = menu_item(MENU_CONVERT, STR_MenuConvertToFile, L"\xE8A5", NULL, true);
-    if (count < shelf->model->count) items[n++] = menu_item(MENU_MOVE_TO_NEW_SHELF, STR_MenuMoveToNewShelf, L"\xE78B", NULL, true);
+    if (count < shelf->model->count)
+        items[n++] = menu_item(MENU_MOVE_TO_NEW_SHELF, STR_MenuMoveToNewShelf, L"\xE78B", NULL, true);
     items[n++] = separator();
     items[n++] = menu_item(MENU_REMOVE, STR_MenuRemove, L"\xE711", L"Delete", true);
     show_menu(shelf, items, n);
@@ -891,7 +896,8 @@ static const wchar_t *tooltip_for(ShelfWindow *shelf, ShelfTarget target, int ro
 
 static void update_tooltip(ShelfWindow *shelf)
 {
-    if (shelf->ui) ui_window_set_tooltip(shelf->ui, shelf->dragging_out ? NULL : tooltip_for(shelf, shelf->hovered, shelf->hovered_row));
+    if (shelf->ui)
+        ui_window_set_tooltip(shelf->ui, shelf->dragging_out ? NULL : tooltip_for(shelf, shelf->hovered, shelf->hovered_row));
 }
 
 #ifdef LOOK_VARIANT_CARDS
@@ -914,7 +920,8 @@ static void set_hovered(ShelfWindow *shelf, ShelfTarget target, int row, bool sc
     if (shelf->hovered == target && shelf->hovered_row == row && shelf->scroll_hovered == scroll) return;
 #ifdef LOOK_VARIANT_CARDS
     // 悬停的牌抬起 4，移开时放下。
-    int was_tile = hovered_tile(shelf->hovered, shelf->hovered_row), is_tile = hovered_tile(target, row);
+    int was_tile = hovered_tile(shelf->hovered, shelf->hovered_row);
+    int is_tile = hovered_tile(target, row);
     if (was_tile != is_tile)
     {
         lift_tile(shelf, was_tile, false);

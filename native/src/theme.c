@@ -340,7 +340,8 @@ const wchar_t *theme_accent_preset(int index)
 static bool read_system_dark_mode(void)
 {
     DWORD value = 1, size = sizeof(value);
-    if (RegGetValueW(HKEY_CURRENT_USER, PERSONALIZE_KEY, L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &value, &size) != ERROR_SUCCESS) return false;
+    if (RegGetValueW(HKEY_CURRENT_USER, PERSONALIZE_KEY, L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &value, &size) != ERROR_SUCCESS)
+        return false;
     return value == 0;
 }
 
@@ -389,7 +390,8 @@ void theme_refresh(void)
     theme_build_palette(current_look, dark, accent, palette);
     palette[THEME_SYSTEM_ACCENT] = system.base;
     // Windows 的任何设置变化都会走到这里，颜色没变时不用通知。
-    if (palette_ready && dark == current_is_dark && memcmp(palette, current_palette, sizeof(palette)) == 0) return;
+    if (palette_ready && dark == current_is_dark && memcmp(palette, current_palette, sizeof(palette)) == 0)
+        return;
     memcpy(current_palette, palette, sizeof(palette));
     theme_build_patterns(dark, current_palette, current_patterns);
     current_is_dark = dark;

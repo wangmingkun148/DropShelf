@@ -252,7 +252,8 @@ static void set_side_panel(bool animate)
     float content_left, content_right;
     main_content_columns(&content_left, &content_right);
     // 概览页里的标题：页面内容左上角。
-    float page_title_x = content_left, page_title_y = main_shell.stage.top + PAGE_TOP - ui_scroll_offset(main_shell.overview_scroll);
+    float page_title_x = content_left;
+    float page_title_y = main_shell.stage.top + PAGE_TOP - ui_scroll_offset(main_shell.overview_scroll);
     float header_height = main_shell.overview_header->desired.height + main_shell.overview_header->margin_bottom;
     GfxRect open_rect = main_shell.overview_header->child_count > 1 ? main_shell.overview_header->children[1]->bounds : (GfxRect){ 0 };
     float panel_opacity = main_shell.side_panel->hidden ? 0 : (float)panel.opacity.value;
@@ -386,7 +387,8 @@ static void panel_icon_paint(UiElement *element, double time)
     (void)time;
     GfxRect bounds = element->bounds;
     float scale = (bounds.right - bounds.left) / 256;
-    float center_x = (bounds.left + bounds.right) / 2, center_y = (bounds.top + bounds.bottom) / 2;
+    float center_x = (bounds.left + bounds.right) / 2;
+    float center_y = (bounds.top + bounds.bottom) / 2;
     float zoom = (float)panel.icon_scale.value;
     float opacity = (float)panel.icon_opacity.value;
     if (opacity <= 0.001f) return;
@@ -791,7 +793,8 @@ static void link_paint(UiElement *element, double time)
 static void link_mouse(UiElement *element, const UiMouseEvent *event)
 {
     (void)element;
-    if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button) about_window_show(ui_window_handle(main_shell.window));
+    if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button)
+        about_window_show(ui_window_handle(main_shell.window));
 }
 
 static const UiElementType link_type = { link_measure, NULL, link_paint, link_mouse, NULL, true };
@@ -841,7 +844,8 @@ static void root_arrange(UiElement *element)
     flip_layout_edges();
 
     ui_measure(main_shell.version_button, width);
-    float link_width = main_shell.version_button->desired.width, link_height = main_shell.version_button->desired.height;
+    float link_width = main_shell.version_button->desired.width;
+    float link_height = main_shell.version_button->desired.height;
     ui_arrange(main_shell.version_button, (GfxRect){ width - 10 - link_width, height - 6 - link_height, width - 10, height - 6 });
 
     ui_arrange(main_shell.side_panel, (GfxRect){ 0, main_shell.stage.top, SIDE_PANEL_WIDTH, height });
@@ -943,7 +947,8 @@ static void on_moved(UiWindow *moved, void *context)
     (void)context;
     // 窗口大小或状态变了，算好的翻牌位置已经失效。
     flip_cancel();
-    if (maximize_button) ui_button_set_text(maximize_button, UI_LIT(IsZoomed(ui_window_handle(main_shell.window)) ? GLYPH_RESTORE : GLYPH_MAXIMIZE));
+    if (maximize_button)
+        ui_button_set_text(maximize_button, UI_LIT(IsZoomed(ui_window_handle(main_shell.window)) ? GLYPH_RESTORE : GLYPH_MAXIMIZE));
     save_bounds();
 }
 
@@ -989,7 +994,8 @@ static bool on_message(UiWindow *target, void *context, UINT message, WPARAM wpa
         return true;
     }
     if (message == WM_DPICHANGED) flip_cancel();
-    if (message == WM_CAPTURECHANGED && (HWND)lparam != ui_window_handle(main_shell.window)) flip_capture_lost();
+    if (message == WM_CAPTURECHANGED && (HWND)lparam != ui_window_handle(main_shell.window))
+        flip_capture_lost();
     if (message == WM_SIZE && wparam == SIZE_MINIMIZED) flip_cancel();
     return false;
 }
@@ -1016,7 +1022,8 @@ static void on_animate(UiWindow *target, void *context, double time)
         main_shell.side_panel_moving = false;
         if (!main_shell.side_panel_shown) main_shell.side_panel->hidden = true;
     }
-    if (panel.title_on_panel && panel.header_page != PAGE_OVERVIEW && !panel.title_opacity.running) panel.panel_title_visible = false;
+    if (panel.title_on_panel && panel.header_page != PAGE_OVERVIEW && !panel.title_opacity.running)
+        panel.panel_title_visible = false;
     // 页面跟着状态栏让位：概览页内容、设置页和牌的边一起平移。
     main_shell.page_shift = (float)panel.page_shift.value;
     main_shell.overview_body->transformed = panel.body_shift.value != 0;

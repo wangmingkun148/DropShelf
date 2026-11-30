@@ -57,7 +57,8 @@ static void client_point_inside(ShelfWindow *shelf, POINT screen, float *x, floa
     ScreenToClient(shelf->handle, &client);
     float scale = shelf_scale(shelf);
     GfxSize size = ui_window_size(shelf->ui);
-    float high_x = size.width - 16 > 16 ? size.width - 16 : 16, high_y = size.height - 16 > 16 ? size.height - 16 : 16;
+    float high_x = size.width - 16 > 16 ? size.width - 16 : 16;
+    float high_y = size.height - 16 > 16 ? size.height - 16 : 16;
     float px = client.x / scale, py = client.y / scale;
     *x = px < 16 ? 16 : px > high_x ? high_x : px;
     *y = py < 16 ? 16 : py > high_y ? high_y : py;
@@ -150,7 +151,9 @@ bool shelf_split_place(ShelfWindow *source, SplitPlace *place)
     POINT middle = { rect.left + (rect.right - rect.left) / 2, rect.top + (rect.bottom - rect.top) / 2 };
     float scale;
     RECT work = work_area_of(middle, &scale);
-    int width = (int)lroundf(collapsed_width * scale), height = (int)lroundf(PAD_HEIGHT * scale), gap = (int)lroundf(PAD_GAP * scale);
+    int width = (int)lroundf(collapsed_width * scale);
+    int height = (int)lroundf(PAD_HEIGHT * scale);
+    int gap = (int)lroundf(PAD_GAP * scale);
     int shelf_height = (int)lroundf(collapsed_height * scale);
     // 按新置物架的高度看下面够不够：拆出来的置物架要完整地落在屏幕里，不能盖住来源。
     bool below = rect.bottom + gap + shelf_height <= work.bottom || rect.top - gap - shelf_height < work.top;
@@ -214,7 +217,8 @@ static void pad_paint(UiWindow *window, void *context, double time)
     running |= anim_update(&pad.fill, time);
     if (running) ui_window_request_frame(window);
     GfxSize size = ui_window_size(window);
-    if (ui_window_has_backdrop(window) && !theme_is_cards()) gfx_fill_rect((GfxRect){ 0, 0, size.width, size.height }, theme_color(THEME_SHELF_ACRYLIC_TINT));
+    if (ui_window_has_backdrop(window) && !theme_is_cards())
+        gfx_fill_rect((GfxRect){ 0, 0, size.width, size.height }, theme_color(THEME_SHELF_ACRYLIC_TINT));
     float opacity = (float)pad.opacity.value;
     if (opacity <= 0.001f) return;
     gfx_push_transform(gfx_matrix_translate(0, (float)pad.offset.value));
@@ -237,7 +241,8 @@ static void pad_paint(UiWindow *window, void *context, double time)
     GfxTextStyle glyph = { GFX_FONT_ICON, 13, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
     GfxTextStyle label = { GFX_FONT_TEXT, 12, 400, false, true, GFX_ALIGN_START, GFX_ALIGN_CENTER };
     const wchar_t *text = S(STR_SplitPadLabel);
-    float glyph_width = gfx_text_measure(GLYPH_ADD, &glyph, 0).width, text_width = gfx_text_measure(text, &label, 0).width;
+    float glyph_width = gfx_text_measure(GLYPH_ADD, &glyph, 0).width;
+    float text_width = gfx_text_measure(text, &label, 0).width;
     float left = (size.width - glyph_width - 7 - text_width) / 2;
     Color accent = theme_color(THEME_ACCENT_TEXT);
     gfx_text_draw(GLYPH_ADD, (GfxRect){ left, frame.top + 1, left + glyph_width + 1, frame.bottom }, &glyph, accent);
@@ -251,7 +256,8 @@ static void pad_animate(UiWindow *window, void *context, double time)
 {
     (void)window, (void)context, (void)time;
     // 淡出完了才真正藏起来；这期间又显示了就不藏。
-    if (!pad.shown && !pad.opacity.running && pad.handle && IsWindowVisible(pad.handle)) ShowWindow(pad.handle, SW_HIDE);
+    if (!pad.shown && !pad.opacity.running && pad.handle && IsWindowVisible(pad.handle))
+        ShowWindow(pad.handle, SW_HIDE);
 }
 
 static void set_hot(bool hot, bool animate)
@@ -428,7 +434,8 @@ void split_pad_show_for(ShelfWindow *source)
     pad.shown = true;
     pad.below = place.below;
     set_hot(false, false);
-    int width = place.rect.right - place.rect.left, height = place.rect.bottom - place.rect.top;
+    int width = place.rect.right - place.rect.left;
+    int height = place.rect.bottom - place.rect.top;
     SetWindowPos(pad.handle, HWND_TOPMOST, place.rect.left, place.rect.top, width, height, SWP_NOACTIVATE);
     ui_window_show_with(pad.ui, false);
     // 跨显示器时系统会按新的缩放调整大小，显示后再摆一次。
@@ -606,7 +613,8 @@ static void set_merge_target(ShelfWindow *shelf, ShelfWindow *target)
 static void set_merge_candidate(ShelfWindow *shelf, ShelfWindow *candidate)
 {
     if (shelf->handle) KillTimer(shelf->handle, SHELF_TIMER_MERGE);
-    if (shelf->merge_candidate && shelf->merge_candidate != shelf->merge_target) show_merge_hint(shelf->merge_candidate, MERGE_HINT_NONE, 0);
+    if (shelf->merge_candidate && shelf->merge_candidate != shelf->merge_target)
+        show_merge_hint(shelf->merge_candidate, MERGE_HINT_NONE, 0);
     set_reference(&shelf->merge_candidate, candidate);
     if (!candidate) return;
     show_merge_hint(candidate, MERGE_HINT_CHARGING, 0);
@@ -641,7 +649,8 @@ void shelf_merge_on_dwell(ShelfWindow *shelf)
     set_reference(&shelf->merge_candidate, NULL);
     POINT cursor;
     GetCursorPos(&cursor);
-    if (shelf->merge_watch && can_receive_merge(candidate) && contains_screen_point(candidate, cursor)) set_merge_target(shelf, candidate);
+    if (shelf->merge_watch && can_receive_merge(candidate) && contains_screen_point(candidate, cursor))
+        set_merge_target(shelf, candidate);
     else show_merge_hint(candidate, MERGE_HINT_NONE, 0);
     shelf_window_release(candidate);
 }

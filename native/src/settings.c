@@ -128,7 +128,8 @@ void quick_action_normalize_slots(StrList *slots, const CustomAction *customs, i
     for (int index = 0; index < slots->count && result.count < QUICK_ACTION_SLOTS; index++)
     {
         const wchar_t *id = slots->items[index];
-        if (quick_action_exists(id, customs, custom_count) && strlist_index_of(&result, id, false) < 0) strlist_add(&result, id);
+        if (quick_action_exists(id, customs, custom_count) && strlist_index_of(&result, id, false) < 0)
+            strlist_add(&result, id);
     }
     // 缺少的位置依次用默认操作、其余内置操作、自定义操作补齐。
     for (int index = 0; index < COUNT_OF(default_actions) && result.count < QUICK_ACTION_SLOTS; index++)
@@ -247,10 +248,13 @@ static void normalize_custom_actions(AppSettings *settings)
             free(action->name);
             action->name = NULL;
         }
-        if (action->name && wcslen(action->name) > CUSTOM_ACTION_MAXIMUM_NAME) action->name[CUSTOM_ACTION_MAXIMUM_NAME] = 0;
+        if (action->name && wcslen(action->name) > CUSTOM_ACTION_MAXIMUM_NAME)
+            action->name[CUSTOM_ACTION_MAXIMUM_NAME] = 0;
         if (!enum_is_defined(&transfer_table, action->folder_mode)) action->folder_mode = TRANSFER_MOVE;
-        if (action->image_size_kb < CUSTOM_ACTION_MINIMUM_IMAGE_KB) action->image_size_kb = CUSTOM_ACTION_MINIMUM_IMAGE_KB;
-        if (action->image_size_kb > CUSTOM_ACTION_MAXIMUM_IMAGE_KB) action->image_size_kb = CUSTOM_ACTION_MAXIMUM_IMAGE_KB;
+        if (action->image_size_kb < CUSTOM_ACTION_MINIMUM_IMAGE_KB)
+            action->image_size_kb = CUSTOM_ACTION_MINIMUM_IMAGE_KB;
+        if (action->image_size_kb > CUSTOM_ACTION_MAXIMUM_IMAGE_KB)
+            action->image_size_kb = CUSTOM_ACTION_MAXIMUM_IMAGE_KB;
         if (!enum_is_defined(&format_table, action->image_format)) action->image_format = IMAGE_FORMAT_JPEG;
         trim_in_place(&action->folder);
 
@@ -430,7 +434,8 @@ static void migrate_quick_actions(AppSettings *settings)
 
 void settings_normalize(AppSettings *settings)
 {
-    if (settings->has_legacy_sensitivity) settings->shake_sensitivity = shake_sensitivity_from_legacy(settings->legacy_sensitivity);
+    if (settings->has_legacy_sensitivity)
+        settings->shake_sensitivity = shake_sensitivity_from_legacy(settings->legacy_sensitivity);
     settings->has_legacy_sensitivity = false;
     if (settings->shake_sensitivity < SHAKE_STEADY) settings->shake_sensitivity = SHAKE_STEADY;
     if (settings->shake_sensitivity > SHAKE_RESPONSIVE) settings->shake_sensitivity = SHAKE_RESPONSIVE;
@@ -445,7 +450,8 @@ void settings_normalize(AppSettings *settings)
         trim_in_place(&settings->language_pack);
     }
 
-    if (!enum_is_defined(&trigger_table, settings->auto_open_trigger)) settings->auto_open_trigger = TRIGGER_BOTH;
+    if (!enum_is_defined(&trigger_table, settings->auto_open_trigger))
+        settings->auto_open_trigger = TRIGGER_BOTH;
     if (!enum_is_defined(&dwell_table, settings->edge_dwell)) settings->edge_dwell = DWELL_MEDIUM;
     if (!enum_is_defined(&theme_table, settings->theme)) settings->theme = THEME_SYSTEM;
     if (!enum_is_defined(&look_table, settings->look)) settings->look = LOOK_SIMPLE;
@@ -456,13 +462,16 @@ void settings_normalize(AppSettings *settings)
         settings->accent_color = NULL;
     }
     if (!enum_is_defined(&language_table, settings->language)) settings->language = LANGUAGE_SYSTEM;
-    if (!enum_is_defined(&size_table, settings->quick_shelf_size)) settings->quick_shelf_size = SHELF_SIZE_MEDIUM;
+    if (!enum_is_defined(&size_table, settings->quick_shelf_size))
+        settings->quick_shelf_size = SHELF_SIZE_MEDIUM;
     if (!enum_is_defined(&transfer_table, settings->drag_out_mode)) settings->drag_out_mode = TRANSFER_MOVE;
     if (!enum_is_defined(&mixed_drag_table, settings->mixed_drag)) settings->mixed_drag = MIXED_DRAG_BATCH;
-    if (!enum_is_defined(&layout_table, settings->quick_action_layout)) settings->quick_action_layout = LAYOUT_FOUR;
+    if (!enum_is_defined(&layout_table, settings->quick_action_layout))
+        settings->quick_action_layout = LAYOUT_FOUR;
     if (settings->legacy_low_performance) settings->performance_mode = PERFORMANCE_LOW;
     settings->legacy_low_performance = false;
-    if (!enum_is_defined(&performance_table, settings->performance_mode)) settings->performance_mode = PERFORMANCE_AUTO;
+    if (!enum_is_defined(&performance_table, settings->performance_mode))
+        settings->performance_mode = PERFORMANCE_AUTO;
 
     // 屏蔽的应用只留文件名，去掉空的和重复的。
     StrList apps = {0};
@@ -483,7 +492,8 @@ void settings_normalize(AppSettings *settings)
         wchar_t *folder = wcs_trim_dup(settings->watched_folders.items[index]);
         size_t length = wcslen(folder);
         while (length > 3 && (folder[length - 1] == L'\\' || folder[length - 1] == L'/')) folder[--length] = 0;
-        if (*folder && strlist_index_of(&folders, folder, PATHS_IGNORE_CASE) < 0) strlist_add(&folders, folder);
+        if (*folder && strlist_index_of(&folders, folder, PATHS_IGNORE_CASE) < 0)
+            strlist_add(&folders, folder);
         free(folder);
     }
     strlist_clear(&settings->watched_folders);
@@ -522,7 +532,8 @@ HotkeyGesture settings_hotkey(const AppSettings *settings)
 
 static bool read_int(const JsonValue *value, int *out)
 {
-    if (value->type != JSON_NUMBER || !value->is_integer || value->number < -2147483648.0 || value->number > 2147483647.0) return false;
+    if (value->type != JSON_NUMBER || !value->is_integer || value->number < -2147483648.0 || value->number > 2147483647.0)
+        return false;
     *out = (int)value->number;
     return true;
 }
@@ -644,7 +655,8 @@ static bool read_legacy_actions(const JsonValue *value, AppSettings *settings)
     settings->legacy_actions = xcalloc((size_t)value->count, sizeof(int));
     settings->has_legacy_actions = true;
     for (int index = 0; index < value->count; index++)
-        if (!read_enum(value->items[index], &action_type_table, &settings->legacy_actions[settings->legacy_action_count++])) return false;
+        if (!read_enum(value->items[index], &action_type_table, &settings->legacy_actions[settings->legacy_action_count++]))
+            return false;
     return true;
 }
 
@@ -662,44 +674,60 @@ bool settings_parse(const wchar_t *json, AppSettings *settings)
         else if (wcscmp(key, L"WindowTop") == 0) ok = read_double(value, &settings->window_top);
         else if (wcscmp(key, L"WindowWidth") == 0) ok = read_double(value, &settings->window_width);
         else if (wcscmp(key, L"WindowHeight") == 0) ok = read_double(value, &settings->window_height);
-        else if (wcscmp(key, L"AutoOpenTrigger") == 0) ok = read_enum(value, &trigger_table, &settings->auto_open_trigger);
+        else if (wcscmp(key, L"AutoOpenTrigger") == 0)
+            ok = read_enum(value, &trigger_table, &settings->auto_open_trigger);
         else if (wcscmp(key, L"ShakeSensitivity") == 0) ok = read_int(value, &settings->shake_sensitivity);
         else if (wcscmp(key, L"MouseGestureSensitivity") == 0)
         {
             settings->has_legacy_sensitivity = value->type != JSON_NULL;
-            if (settings->has_legacy_sensitivity) ok = read_enum(value, &sensitivity_table, &settings->legacy_sensitivity);
+            if (settings->has_legacy_sensitivity)
+                ok = read_enum(value, &sensitivity_table, &settings->legacy_sensitivity);
         }
         else if (wcscmp(key, L"EdgeDwell") == 0) ok = read_enum(value, &dwell_table, &settings->edge_dwell);
-        else if (wcscmp(key, L"BlockedApps") == 0) ok = read_string_list(value, &settings->blocked_apps, NULL);
-        else if (wcscmp(key, L"PauseInFullscreen") == 0) ok = read_bool(value, &settings->pause_in_fullscreen);
+        else if (wcscmp(key, L"BlockedApps") == 0)
+            ok = read_string_list(value, &settings->blocked_apps, NULL);
+        else if (wcscmp(key, L"PauseInFullscreen") == 0)
+            ok = read_bool(value, &settings->pause_in_fullscreen);
         else if (wcscmp(key, L"Theme") == 0) ok = read_enum(value, &theme_table, &settings->theme);
         else if (wcscmp(key, L"AccentColor") == 0) ok = read_string(value, &settings->accent_color);
         else if (wcscmp(key, L"Look") == 0) ok = read_enum(value, &look_table, &settings->look);
         else if (wcscmp(key, L"Language") == 0) ok = read_enum(value, &language_table, &settings->language);
         else if (wcscmp(key, L"LanguagePack") == 0) ok = read_string(value, &settings->language_pack);
         else if (wcscmp(key, L"StartWithWindows") == 0) ok = read_bool(value, &settings->start_with_windows);
-        else if (wcscmp(key, L"QuickShelfSize") == 0) ok = read_enum(value, &size_table, &settings->quick_shelf_size);
-        else if (wcscmp(key, L"DragOutMode") == 0) ok = read_enum(value, &transfer_table, &settings->drag_out_mode);
-        else if (wcscmp(key, L"MixedDragMode") == 0) ok = read_enum(value, &mixed_drag_table, &settings->mixed_drag);
-        else if (wcscmp(key, L"QuickActionLayout") == 0) ok = read_enum(value, &layout_table, &settings->quick_action_layout);
-        else if (wcscmp(key, L"QuickActionSlots") == 0) ok = read_string_list(value, &settings->quick_action_slots, &settings->has_quick_action_slots);
+        else if (wcscmp(key, L"QuickShelfSize") == 0)
+            ok = read_enum(value, &size_table, &settings->quick_shelf_size);
+        else if (wcscmp(key, L"DragOutMode") == 0)
+            ok = read_enum(value, &transfer_table, &settings->drag_out_mode);
+        else if (wcscmp(key, L"MixedDragMode") == 0)
+            ok = read_enum(value, &mixed_drag_table, &settings->mixed_drag);
+        else if (wcscmp(key, L"QuickActionLayout") == 0)
+            ok = read_enum(value, &layout_table, &settings->quick_action_layout);
+        else if (wcscmp(key, L"QuickActionSlots") == 0)
+            ok = read_string_list(value, &settings->quick_action_slots, &settings->has_quick_action_slots);
         else if (wcscmp(key, L"CustomActions") == 0) ok = read_custom_actions(value, settings);
         else if (wcscmp(key, L"QuickActions") == 0) ok = read_legacy_actions(value, settings);
-        else if (wcscmp(key, L"QuickAction") == 0) ok = read_enum(value, &action_type_table, &settings->legacy_action);
+        else if (wcscmp(key, L"QuickAction") == 0)
+            ok = read_enum(value, &action_type_table, &settings->legacy_action);
         else if (wcscmp(key, L"CloseWhenEmpty") == 0) ok = read_bool(value, &settings->close_when_empty);
-        else if (wcscmp(key, L"WatchedFolders") == 0) ok = read_string_list(value, &settings->watched_folders, NULL);
+        else if (wcscmp(key, L"WatchedFolders") == 0)
+            ok = read_string_list(value, &settings->watched_folders, NULL);
         else if (wcscmp(key, L"WatchPeekSeconds") == 0) ok = read_int(value, &settings->watch_peek_seconds);
-        else if (wcscmp(key, L"WatchSeparateShelves") == 0) ok = read_bool(value, &settings->watch_separate_shelves);
-        else if (wcscmp(key, L"PerformanceMode") == 0) ok = read_enum(value, &performance_table, &settings->performance_mode);
+        else if (wcscmp(key, L"WatchSeparateShelves") == 0)
+            ok = read_bool(value, &settings->watch_separate_shelves);
+        else if (wcscmp(key, L"PerformanceMode") == 0)
+            ok = read_enum(value, &performance_table, &settings->performance_mode);
         else if (wcscmp(key, L"LowPerformanceMode") == 0)
         {
             settings->legacy_low_performance = false;
             if (value->type != JSON_NULL) ok = read_bool(value, &settings->legacy_low_performance);
         }
         else if (wcscmp(key, L"Hotkey") == 0) ok = read_string(value, &settings->hotkey);
-        else if (wcscmp(key, L"HasCompletedFirstRun") == 0) ok = read_bool(value, &settings->has_completed_first_run);
-        else if (wcscmp(key, L"ShowGettingStarted") == 0) ok = read_bool(value, &settings->show_getting_started);
-        else if (wcscmp(key, L"HasAskedFolderWatch") == 0) ok = read_bool(value, &settings->has_asked_folder_watch);
+        else if (wcscmp(key, L"HasCompletedFirstRun") == 0)
+            ok = read_bool(value, &settings->has_completed_first_run);
+        else if (wcscmp(key, L"ShowGettingStarted") == 0)
+            ok = read_bool(value, &settings->show_getting_started);
+        else if (wcscmp(key, L"HasAskedFolderWatch") == 0)
+            ok = read_bool(value, &settings->has_asked_folder_watch);
         else if (wcscmp(key, L"HasAskedLook") == 0) ok = read_bool(value, &settings->has_asked_look);
     }
     json_free(root);

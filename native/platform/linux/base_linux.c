@@ -1473,7 +1473,8 @@ void save_queue_post(SaveQueue *queue, const wchar_t *path, char *data, size_t l
     if (!queue->thread_started)
     {
         // 开不了线程时就在这里写，不能丢掉这次保存。
-        if (!file_write_atomic(queue->path, queue->data, queue->length)) log_win32_error(queue->failure_message, GetLastError());
+        if (!file_write_atomic(queue->path, queue->data, queue->length))
+            log_win32_error(queue->failure_message, GetLastError());
         free(queue->path);
         free(queue->data);
         queue->path = NULL;

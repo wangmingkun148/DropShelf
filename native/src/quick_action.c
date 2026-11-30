@@ -51,7 +51,8 @@ bool shell_open_folder_and_select(const StrList *paths)
             free(parent);
             free(trimmed);
             PIDLIST_ABSOLUTE child = NULL;
-            if (!here || FAILED(SHParseDisplayName(paths->items[index], NULL, &child, 0, NULL)) || !child) continue;
+            if (!here || FAILED(SHParseDisplayName(paths->items[index], NULL, &child, 0, NULL)) || !child)
+                continue;
             children[child_count] = child;
             relative[child_count++] = ILFindLastID((PCUIDLIST_RELATIVE)child);
         }
@@ -68,7 +69,8 @@ bool shell_open_folder_and_select(const StrList *paths)
 wchar_t *pick_folder(HWND owner, const wchar_t *title)
 {
     IFileOpenDialog *dialog = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void **)&dialog))) return NULL;
+    if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void **)&dialog)))
+        return NULL;
     FILEOPENDIALOGOPTIONS options = 0;
     IFileOpenDialog_GetOptions(dialog, &options);
     IFileOpenDialog_SetOptions(dialog, options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
@@ -80,7 +82,8 @@ wchar_t *pick_folder(HWND owner, const wchar_t *title)
         if (SUCCEEDED(IFileOpenDialog_GetResult(dialog, &item)) && item)
         {
             PWSTR path = NULL;
-            if (SUCCEEDED(IShellItem_GetDisplayName(item, SIGDN_FILESYSPATH, &path)) && path) folder = wcs_dup(path);
+            if (SUCCEEDED(IShellItem_GetDisplayName(item, SIGDN_FILESYSPATH, &path)) && path)
+                folder = wcs_dup(path);
             CoTaskMemFree(path);
             IShellItem_Release(item);
         }
@@ -204,7 +207,8 @@ static void show_properties(HWND owner, const StrList *paths, QuickActionResult 
             }
         }
     }
-    if (SHObjectProperties(owner, SHOP_FILEPATH, available.items[0], NULL)) quick_action_result_set(result, true, wcs_dup(S(STR_OpenedProperties)));
+    if (SHObjectProperties(owner, SHOP_FILEPATH, available.items[0], NULL))
+        quick_action_result_set(result, true, wcs_dup(S(STR_OpenedProperties)));
     else quick_action_result_fail(result, STR_PropertiesUnavailable);
     strlist_clear(&available);
 }
@@ -320,7 +324,8 @@ static void copy_to_folder(const StrList *paths, const wchar_t *destination, Qui
     for (int index = 0; index < results.count; index++)
     {
         copied += results.items[index].succeeded;
-        if (results.items[index].succeeded && results.items[index].destination) strlist_add(&result->outputs, results.items[index].destination);
+        if (results.items[index].succeeded && results.items[index].destination)
+            strlist_add(&result->outputs, results.items[index].destination);
     }
     int failed = results.count - copied;
     wchar_t *folder = path_folder_name(destination);
@@ -340,7 +345,8 @@ static void folder_work(void *data)
 {
     Job *job = data;
     const CustomAction *custom = &job->request.action.custom;
-    if (custom->folder_mode == TRANSFER_COPY) copy_to_folder(&job->request.paths, custom->folder, &job->result);
+    if (custom->folder_mode == TRANSFER_COPY)
+        copy_to_folder(&job->request.paths, custom->folder, &job->result);
     else move_to_folder(&job->request.paths, custom->folder, &job->result);
 }
 
@@ -361,8 +367,10 @@ static void save_copies_work(void *data)
     }
     FileOpResults results = file_ops_copy(&job->request.paths, job->output_directory);
     for (int index = 0; index < results.count; index++)
-        if (results.items[index].succeeded && results.items[index].destination) strlist_add(&job->result.outputs, results.items[index].destination);
-    if (job->result.outputs.count > 0) quick_action_result_set(&job->result, true, str_saved_to_downloads(job->result.outputs.count));
+        if (results.items[index].succeeded && results.items[index].destination)
+            strlist_add(&job->result.outputs, results.items[index].destination);
+    if (job->result.outputs.count > 0)
+        quick_action_result_set(&job->result, true, str_saved_to_downloads(job->result.outputs.count));
     else quick_action_result_fail(&job->result, STR_AttachmentSaveFailed);
     file_op_results_free(&results);
 }
@@ -526,10 +534,12 @@ static void execute_custom(Job *job)
             task_run(folder_work, job_finished, job);
             return;
         case CUSTOM_ACTION_COMPRESS_IMAGE:
-            if (prepare_output(job, STR_ImageCompressFailed)) task_run_long_imaging(compress_images_work, job_finished, job);
+            if (prepare_output(job, STR_ImageCompressFailed))
+                task_run_long_imaging(compress_images_work, job_finished, job);
             return;
         case CUSTOM_ACTION_CONVERT_IMAGE:
-            if (prepare_output(job, STR_ImageConvertFailed)) task_run_long_imaging(convert_images_work, job_finished, job);
+            if (prepare_output(job, STR_ImageConvertFailed))
+                task_run_long_imaging(convert_images_work, job_finished, job);
             return;
         default:
         {
@@ -554,7 +564,8 @@ void quick_action_execute(QuickActionRequest *request, QuickActionDone done, voi
 
     StrList available = {0};
     for (int index = 0; index < job->request.paths.count; index++)
-        if (path_is_available(job->request.paths.items[index])) strlist_add(&available, job->request.paths.items[index]);
+        if (path_is_available(job->request.paths.items[index]))
+            strlist_add(&available, job->request.paths.items[index]);
     strlist_clear(&job->request.paths);
     job->request.paths = available;
     if (available.count == 0)
@@ -592,7 +603,8 @@ void quick_action_execute(QuickActionRequest *request, QuickActionDone done, voi
             task_run(move_work, job_finished, job);
             return;
         case QUICK_ACTION_REVEAL:
-            if (shell_open_folder_and_select(&job->request.paths)) quick_action_result_set(&job->result, true, wcs_dup(S(STR_ShownInExplorer)));
+            if (shell_open_folder_and_select(&job->request.paths))
+                quick_action_result_set(&job->result, true, wcs_dup(S(STR_ShownInExplorer)));
             else quick_action_result_fail(&job->result, STR_CannotOpenFolder);
             finish_soon(job);
             return;

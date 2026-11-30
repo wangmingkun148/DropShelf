@@ -112,7 +112,8 @@ bool directory_delete_tree(const wchar_t *path)
     if (attributes == INVALID_FILE_ATTRIBUTES) return true;
     if (!(attributes & FILE_ATTRIBUTE_DIRECTORY))
     {
-        if (attributes & FILE_ATTRIBUTE_READONLY) io_set_attributes(path, attributes & ~FILE_ATTRIBUTE_READONLY);
+        if (attributes & FILE_ATTRIBUTE_READONLY)
+            io_set_attributes(path, attributes & ~FILE_ATTRIBUTE_READONLY);
         return io_delete_file(path) != 0;
     }
     // 联接点和符号链接只删除链接本身，不进去删里面的东西。OneDrive 等按需下载的文件夹也带重解析点属性，

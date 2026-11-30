@@ -212,7 +212,8 @@ static void edge_paint(UiElement *element, double time)
     // 卡面：卡片原来的样子拉伸到这条边现在的大小。
     if (edge->face_opacity > 0.001f && rect_width(edge->home) > 0 && rect_height(edge->home) > 0)
     {
-        float sx = rect_width(rect) / rect_width(edge->home), sy = rect_height(rect) / rect_height(edge->home);
+        float sx = rect_width(rect) / rect_width(edge->home);
+        float sy = rect_height(rect) / rect_height(edge->home);
         GfxMatrix matrix = gfx_matrix_multiply(gfx_matrix_translate(-edge->home.left, -edge->home.top),
             gfx_matrix_multiply((GfxMatrix){ sx, 0, 0, sy, 0, 0 }, gfx_matrix_translate(rect.left, rect.top)));
         // 卡面画在它在概览页里的位置，再变到这条边上。
@@ -263,7 +264,8 @@ static void edge_mouse(UiElement *element, const UiMouseEvent *event)
     StackEdge *edge = (StackEdge *)element;
     if (event->kind == UI_MOUSE_ENTER) reveal_edge(edge->index);
     else if (event->kind == UI_MOUSE_LEAVE) reveal_edge(-1);
-    else if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button) switch_stack_page(edge->index);
+    else if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button)
+        switch_stack_page(edge->index);
 }
 
 static const UiElementType edge_type = { NULL, NULL, edge_paint, edge_mouse, NULL, true };
@@ -486,8 +488,10 @@ static void pose_tile(double travel, double angle)
     GfxRect card = lerp_rect(home, flip.edge, travel);
     float sx = (float)(rect_width(card) * fabs(cos(angle)) / rect_width(home));
     float sy = (float)(rect_height(card) * (1 + (FLIP_LIFT - 1) * sin(angle)) / rect_height(home));
-    float home_x = (home.left + home.right) / 2, home_y = (home.top + home.bottom) / 2;
-    float card_x = (card.left + card.right) / 2, card_y = (card.top + card.bottom) / 2;
+    float home_x = (home.left + home.right) / 2;
+    float home_y = (home.top + home.bottom) / 2;
+    float card_x = (card.left + card.right) / 2;
+    float card_y = (card.top + card.bottom) / 2;
     // 绕卡片的中心缩放，再挪到 card 的中心。
     flip.tile_matrix = (GfxMatrix){ sx, 0, 0, sy, card_x - sx * home_x, card_y - sy * home_y };
 }
@@ -555,7 +559,8 @@ static void pose(void)
         double travel = open_travel(s);
         double angle = PI * open_turn(s);
         double edge_travel = open_travel(OPEN_EDGE);
-        if (page_side) pose_back(lerp_rect(flip.edge, flip.area, (travel - edge_travel) / (1 - edge_travel)), flip.area, angle);
+        if (page_side)
+            pose_back(lerp_rect(flip.edge, flip.area, (travel - edge_travel) / (1 - edge_travel)), flip.area, angle);
         else pose_tile(travel / edge_travel, angle);
         double leave = cubic_in(clamp01((s - OPEN_EDGE) * flip.total / OVERVIEW_LEAVE_MS));
         pose_overview(1 - leave, 10 * leave);
@@ -608,7 +613,8 @@ static void begin_session(void)
 // 点开的卡片翻过来：卡片本身转到侧面，换成目标页面作为背面，页面一边转回正面一边从卡片大小展开到整页。
 static bool start_open(int page, bool drag)
 {
-    if (morphing || main_shell.side_panel_moving || main_shell.page != PAGE_OVERVIEW || page < 0 || page >= PAGE_COUNT) return false;
+    if (morphing || main_shell.side_panel_moving || main_shell.page != PAGE_OVERVIEW || page < 0 || page >= PAGE_COUNT)
+        return false;
     PageView *view = &main_shell.pages[page];
     // 页面先排好版（不显示），量得到那张牌的位置。
     ui_scroll_to_top(view->scroll);
@@ -858,7 +864,8 @@ static bool is_blank(float x, float y)
 {
     PageView *view = &main_shell.pages[main_shell.page];
     UiElement *hit = ui_hit_test(main_shell.root, x, y);
-    if (!hit) return ui_hit_test_any(main_shell.root, x, y) && ui_is_within(ui_hit_test_any(main_shell.root, x, y), view->host);
+    if (!hit)
+        return ui_hit_test_any(main_shell.root, x, y) && ui_is_within(ui_hit_test_any(main_shell.root, x, y), view->host);
     if (!ui_is_within(hit, view->host)) return false;
     return hit == view->scroll && !ui_scroll_hits_bar(view->scroll, x, y);
 }
@@ -995,7 +1002,8 @@ void flip_capture_lost(void)
 // 从露出的牌边抽出下一页：旧页面退到牌堆后面，新页面从牌堆前面抽出，先向下抽出一点，再向上展开到前台。
 static void switch_stack_page(int index)
 {
-    if (morphing || main_shell.side_panel_moving || main_shell.page == PAGE_OVERVIEW || index < 0 || index >= EDGE_COUNT) return;
+    if (morphing || main_shell.side_panel_moving || main_shell.page == PAGE_OVERVIEW || index < 0 || index >= EDGE_COUNT)
+        return;
     int page = edges[index]->page;
     if (page == main_shell.page) return;
     PageView *from = &main_shell.pages[main_shell.page], *to = &main_shell.pages[page];
@@ -1077,7 +1085,9 @@ static void pose_stack_switch(double progress)
 static void paint_host(PageView *view, double time, GfxMatrix matrix, GfxRect clip, float opacity)
 {
     UiElement *host = view->host;
-    bool hidden = host->hidden, transformed = host->transformed, clipped = host->clip;
+    bool hidden = host->hidden;
+    bool transformed = host->transformed;
+    bool clipped = host->clip;
     GfxMatrix saved = host->transform;
     GfxRect saved_clip = host->clip_rect;
     float saved_radius = host->clip_radius, saved_opacity = host->opacity;
@@ -1187,7 +1197,8 @@ void flip_paint_stage(double time)
             // 背面的边框和翻转阴影：和页面共用同一个变换，不会错开。
             gfx_push_transform(flip.back_matrix);
             GfxRect card = flip.back_card;
-            if (flip.shade > 0.001f) gfx_fill_rounded(card, SHEET_RADIUS, COLOR_ARGB((uint8_t)(255 * flip.shade), 0, 0, 0));
+            if (flip.shade > 0.001f)
+                gfx_fill_rounded(card, SHEET_RADIUS, COLOR_ARGB((uint8_t)(255 * flip.shade), 0, 0, 0));
             if (theme_is_cards())
             {
                 ThemePattern back = theme_pattern(THEME_PATTERN_SHEET_BORDER);

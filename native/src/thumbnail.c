@@ -32,7 +32,8 @@ static GfxImage *from_bitmap(HBITMAP bitmap)
 {
     BITMAP info;
     if (!GetObjectW(bitmap, sizeof(info), &info) || info.bmWidth <= 0 || info.bmHeight == 0) return NULL;
-    int width = info.bmWidth, height = info.bmHeight < 0 ? -info.bmHeight : info.bmHeight;
+    int width = info.bmWidth;
+    int height = info.bmHeight < 0 ? -info.bmHeight : info.bmHeight;
     BITMAPINFO header = { .bmiHeader = { sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB } };
     unsigned char *pixels = xalloc((size_t)width * height * 4);
     HDC screen = GetDC(NULL);
@@ -57,7 +58,8 @@ static GfxImage *from_bitmap(HBITMAP bitmap)
 static GfxImage *load_from_windows(const wchar_t *path, int size)
 {
     IShellItemImageFactory *factory = NULL;
-    if (FAILED(SHCreateItemFromParsingName(path, NULL, &IID_IShellItemImageFactory, (void **)&factory)) || !factory) return NULL;
+    if (FAILED(SHCreateItemFromParsingName(path, NULL, &IID_IShellItemImageFactory, (void **)&factory)) || !factory)
+        return NULL;
     HBITMAP bitmap = NULL;
     SIZE wanted = { size, size };
     // 不要更大的图：系统按需要的尺寸缩好，缓存里不留用不到的像素。

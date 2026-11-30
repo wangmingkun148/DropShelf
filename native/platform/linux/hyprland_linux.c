@@ -290,7 +290,8 @@ bool hyprland_client_at(int x, int y, HyprClientAt *out)
             if (hidden && hidden->type == JSON_BOOL && hidden->boolean) continue;
             const JsonValue *space = json_get(client, L"workspace");
             const JsonValue *space_id = space && space->type == JSON_OBJECT ? json_get(space, L"id") : NULL;
-            if (active >= 0 && (!space_id || space_id->type != JSON_NUMBER || (int)lround(space_id->number) != active)) continue;
+            if (active >= 0 && (!space_id || space_id->type != JSON_NUMBER || (int)lround(space_id->number) != active))
+                continue;
             RECT rect;
             if (!parse_client_rect(client, &rect)) continue;
             if (x < rect.left || y < rect.top || x >= rect.right || y >= rect.bottom) continue;
@@ -486,7 +487,8 @@ void hyprland_clear_own_binds(void)
         {
             const JsonValue *entry = value->items[index];
             const JsonValue *description = json_get(entry, L"description");
-            if (!description || description->type != JSON_STRING || wcscmp(description->string, bind_description) != 0) continue;
+            if (!description || description->type != JSON_STRING || wcscmp(description->string, bind_description) != 0)
+                continue;
             const JsonValue *mask = json_get(entry, L"modmask");
             const JsonValue *name = json_get(entry, L"key");
             if (!name || name->type != JSON_STRING) continue;

@@ -303,7 +303,8 @@ static void remember_gone(WatchState *state, const wchar_t *path, bool was_pendi
 static bool was_replaced(WatchState *state, const wchar_t *path, ULONGLONG now)
 {
     for (int index = state->gone_count - 1; index >= 0; index--)
-        if (now - state->gone[index].at <= GONE_MEMORY && path_equal(state->gone[index].path, path)) return !state->gone[index].was_pending;
+        if (now - state->gone[index].at <= GONE_MEMORY && path_equal(state->gone[index].path, path))
+            return !state->gone[index].was_pending;
     return false;
 }
 
@@ -528,7 +529,8 @@ static bool apply_wanted(WatchState *state, int inotify)
     int kept = 0;
     for (int index = 0; index < state->watch_count; index++)
     {
-        if (strlist_index_of(&wanted, state->watches[index].folder, PATHS_IGNORE_CASE) >= 0) state->watches[kept++] = state->watches[index];
+        if (strlist_index_of(&wanted, state->watches[index].folder, PATHS_IGNORE_CASE) >= 0)
+            state->watches[kept++] = state->watches[index];
         else
         {
             close_watch(inotify, &state->watches[index]);
@@ -812,7 +814,8 @@ void folder_watch_drag_begin(const StrList *paths)
     for (int index = 0; index < drag_count; index++)
     {
         bool expired = drags[index].end && now - drags[index].end > DRAG_MEMORY;
-        if (expired || (kept == 0 && drag_count == DRAG_RECORDS && index == 0)) strlist_clear(&drags[index].stems);
+        if (expired || (kept == 0 && drag_count == DRAG_RECORDS && index == 0))
+            strlist_clear(&drags[index].stems);
         else drags[kept++] = drags[index];
     }
     drag_count = kept;

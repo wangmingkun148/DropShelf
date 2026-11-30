@@ -18,7 +18,8 @@ static void collect(const wchar_t *chinese, const wchar_t *english, void *contex
 {
     Collected *collected = context;
     for (int index = 0; index < collected->chinese.count; index++)
-        if (wcscmp(collected->chinese.items[index], chinese) == 0 && wcscmp(collected->english.items[index], english) == 0) return;
+        if (wcscmp(collected->chinese.items[index], chinese) == 0 && wcscmp(collected->english.items[index], english) == 0)
+            return;
     strlist_add(&collected->chinese, chinese);
     strlist_add(&collected->english, english);
 }

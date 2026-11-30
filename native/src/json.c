@@ -112,7 +112,8 @@ static void append_item(JsonValue *container, wchar_t *key, JsonValue *item)
     {
         int capacity = container->count + 8;
         container->items = xrealloc(container->items, (size_t)capacity * sizeof(JsonValue *));
-        if (container->type == JSON_OBJECT) container->keys = xrealloc(container->keys, (size_t)capacity * sizeof(wchar_t *));
+        if (container->type == JSON_OBJECT)
+            container->keys = xrealloc(container->keys, (size_t)capacity * sizeof(wchar_t *));
     }
     if (container->type == JSON_OBJECT) container->keys[container->count] = key;
     container->items[container->count++] = item;

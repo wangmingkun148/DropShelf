@@ -79,7 +79,8 @@ UpdateOutcome update_find_newer(const wchar_t *json, int major, int minor, int p
     for (int index = 0; index < root->count; index++)
     {
         const JsonValue *release = root->items[index];
-        if (release->type != JSON_OBJECT || is_true(release, L"draft") || is_true(release, L"prerelease")) continue;
+        if (release->type != JSON_OBJECT || is_true(release, L"draft") || is_true(release, L"prerelease"))
+            continue;
         const JsonValue *tag = json_get(release, L"tag_name");
         int v[3];
         if (!tag || tag->type != JSON_STRING || !update_parse_tag(tag->string, &v[0], &v[1], &v[2])) continue;
@@ -230,7 +231,8 @@ static void check_work(void *data)
     free(body);
     int major = 0, minor = 0, patch = 0;
     swscanf(DROPSHELF_VERSION, L"%d.%d.%d", &major, &minor, &patch);
-    if (update_find_newer(json ? json : L"", major, minor, patch, &check->info) == UPDATE_ERROR) log_error(L"检查更新失败：发布列表的格式不对");
+    if (update_find_newer(json ? json : L"", major, minor, patch, &check->info) == UPDATE_ERROR)
+        log_error(L"检查更新失败：发布列表的格式不对");
     free(json);
 }
 

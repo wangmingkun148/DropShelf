@@ -134,7 +134,8 @@ static HRESULT scale_to(IWICImagingFactory *factory, IWICBitmapSource **source, 
 {
     IWICBitmapScaler *scaler = NULL;
     HRESULT result = IWICImagingFactory_CreateBitmapScaler(factory, &scaler);
-    if (SUCCEEDED(result)) result = IWICBitmapScaler_Initialize(scaler, *source, width, height, WICBitmapInterpolationModeFant);
+    if (SUCCEEDED(result))
+        result = IWICBitmapScaler_Initialize(scaler, *source, width, height, WICBitmapInterpolationModeFant);
     if (FAILED(result))
     {
         if (scaler) IWICBitmapScaler_Release(scaler);
@@ -212,7 +213,8 @@ static HRESULT load(IWICImagingFactory *factory, const wchar_t *path, bool flatt
     HRESULT result = SHCreateStreamOnFileEx(target, STGM_READ | STGM_SHARE_DENY_NONE, FILE_ATTRIBUTE_NORMAL, FALSE, NULL, &stream);
     free(target);
     IWICBitmapDecoder *decoder = NULL;
-    if (SUCCEEDED(result)) result = IWICImagingFactory_CreateDecoderFromStream(factory, stream, NULL, WICDecodeMetadataCacheOnDemand, &decoder);
+    if (SUCCEEDED(result))
+        result = IWICImagingFactory_CreateDecoderFromStream(factory, stream, NULL, WICDecodeMetadataCacheOnDemand, &decoder);
     IWICBitmapFrameDecode *frame = NULL;
     if (SUCCEEDED(result)) result = IWICBitmapDecoder_GetFrame(decoder, 0, &frame);
     UINT width = 0, height = 0;
@@ -296,8 +298,10 @@ static HRESULT encode(IWICImagingFactory *factory, IWICBitmapSource *image, int 
     if (SUCCEEDED(result)) result = IWICBitmapSource_GetPixelFormat(image, &source_format);
     accepted = source_format;
     if (SUCCEEDED(result)) result = IWICBitmapFrameEncode_SetPixelFormat(frame, &accepted);
-    if (SUCCEEDED(result) && !IsEqualGUID(&accepted, &source_format)) result = WICConvertBitmapSource(&accepted, image, &converted);
-    if (SUCCEEDED(result)) result = IWICBitmapFrameEncode_WriteSource(frame, converted ? converted : image, NULL);
+    if (SUCCEEDED(result) && !IsEqualGUID(&accepted, &source_format))
+        result = WICConvertBitmapSource(&accepted, image, &converted);
+    if (SUCCEEDED(result))
+        result = IWICBitmapFrameEncode_WriteSource(frame, converted ? converted : image, NULL);
     if (SUCCEEDED(result)) result = IWICBitmapFrameEncode_Commit(frame);
     if (SUCCEEDED(result)) result = IWICBitmapEncoder_Commit(encoder);
     if (converted) IWICBitmapSource_Release(converted);
@@ -320,7 +324,8 @@ static HRESULT resize(IWICImagingFactory *factory, IWICBitmapSource **image, dou
     IWICBitmapSource_AddRef(scaled);
     result = scale_to(factory, &scaled, scaled_width, scaled_height);
     IWICBitmap *bitmap = NULL;
-    if (SUCCEEDED(result)) result = IWICImagingFactory_CreateBitmapFromSource(factory, scaled, WICBitmapCacheOnLoad, &bitmap);
+    if (SUCCEEDED(result))
+        result = IWICImagingFactory_CreateBitmapFromSource(factory, scaled, WICBitmapCacheOnLoad, &bitmap);
     IWICBitmapSource_Release(scaled);
     if (FAILED(result)) return result;
     IWICBitmapSource_Release(*image);
@@ -465,7 +470,8 @@ static wchar_t *output_directory_for(const wchar_t *source, const wchar_t *reque
 static IWICImagingFactory *create_factory(void)
 {
     IWICImagingFactory *factory = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&factory))) return NULL;
+    if (FAILED(CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&factory)))
+        return NULL;
     return factory;
 }
 
@@ -480,7 +486,8 @@ ImageStatus image_compress(const wchar_t *source, long long maximum_bytes, const
     *output = NULL;
     if (!is_file(source) || !image_is_path(source)) return IMAGE_NOT_IMAGE;
     long long size = 0;
-    if (file_size_of(source, &size) && size <= maximum_bytes && widely_supported(source)) return IMAGE_ALREADY;
+    if (file_size_of(source, &size) && size <= maximum_bytes && widely_supported(source))
+        return IMAGE_ALREADY;
 
     IWICImagingFactory *factory = create_factory();
     IWICBitmapSource *image = NULL;
@@ -494,7 +501,8 @@ ImageStatus image_compress(const wchar_t *source, long long maximum_bytes, const
     if (encoded && (long long)stream_size(encoded) <= maximum_bytes)
     {
         wchar_t *directory = output_directory_for(source, output_directory);
-        wchar_t *stem = path_file_stem(source), *limit = image_format_limit(maximum_bytes);
+        wchar_t *stem = path_file_stem(source);
+        wchar_t *limit = image_format_limit(maximum_bytes);
         WStr base = {0};
         wstr_appendf(&base, L"%ls-%ls", stem, limit);
         wchar_t *target = directory ? path_available(directory, base.data, L".jpg") : NULL;

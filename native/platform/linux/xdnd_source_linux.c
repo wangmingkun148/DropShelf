@@ -171,7 +171,8 @@ GBytes *xdnd_read_drag_image(const char *path, const char **mime)
     if (!dot) return NULL;
     const char *type = NULL;
     if (g_ascii_strcasecmp(dot, ".png") == 0) type = "image/png";
-    else if (g_ascii_strcasecmp(dot, ".jpg") == 0 || g_ascii_strcasecmp(dot, ".jpeg") == 0) type = "image/jpeg";
+    else if (g_ascii_strcasecmp(dot, ".jpg") == 0 || g_ascii_strcasecmp(dot, ".jpeg") == 0)
+        type = "image/jpeg";
     if (!type) return NULL;
 
     int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
@@ -325,7 +326,8 @@ static bool path_is_image(const char *path)
     for (size_t index = 0; index < sizeof extensions / sizeof extensions[0]; index++)
     {
         size_t extension = strlen(extensions[index]);
-        if (length > extension && g_ascii_strcasecmp(path + length - extension, extensions[index]) == 0) return true;
+        if (length > extension && g_ascii_strcasecmp(path + length - extension, extensions[index]) == 0)
+            return true;
     }
     return false;
 }
@@ -559,7 +561,8 @@ bool xdnd_source_copy_only(void)
 
 bool xdnd_source_assist_begin(void)
 {
-    if (!xdnd_bridge.connection || !source.prepared || source.active || source.starting || source.assisting) return false;
+    if (!xdnd_bridge.connection || !source.prepared || source.active || source.starting || source.assisting)
+        return false;
     if (!source_create_window() || !source_take_ownership()) return false;
     source.assisting = true;
     log_info(L"X11 拖动源：保留 Hyprland 的拖动，接管它的数据 selection");
@@ -895,7 +898,8 @@ void xdnd_source_handle_finished(xcb_client_message_event_t *event)
         log_trace(L"X11 拖动源：XdndFinished 报的窗口 0x%x 不是放下的 0x%x，照样算", (unsigned)event->data.data32[0],
             (unsigned)source.entered);
     bool success = event->data.data32[1] != 0;
-    if (success && event->data.data32[2] == xdnd_bridge.atoms.action_move) source.action = xdnd_bridge.atoms.action_move;
+    if (success && event->data.data32[2] == xdnd_bridge.atoms.action_move)
+        source.action = xdnd_bridge.atoms.action_move;
     log_info(L"X11 拖动源：对方收完了%ls", success ? L"" : L"（没收下）");
     // 只有这里算确认送到：等 XdndFinished 超时、被拒或取消的那批，项目留在置物架上。
     if (success && source.part < 32) source.delivered |= 1u << source.part;
@@ -1257,7 +1261,8 @@ bool xdnd_source_should_take_over(void)
 
 bool xdnd_source_begin(void)
 {
-    if (!xdnd_bridge.connection || !source.target || source.active || source.starting || gesture_left_button_state() < 0) return false;
+    if (!xdnd_bridge.connection || !source.target || source.active || source.starting || gesture_left_button_state() < 0)
+        return false;
     source.starting = true;
     source.start_at = g_get_monotonic_time() + TAKEOVER_SETTLE_MICROSECONDS;
     source.dwell_pid = 0;

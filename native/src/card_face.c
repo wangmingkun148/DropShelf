@@ -51,7 +51,8 @@ FileSuit file_suit_of_path(const wchar_t *path)
     size_t length;
     const wchar_t *extension = extension_of(path, &length);
     if (length == 0) return SUIT_FOLDER;
-    if (in_list(extension, length, image_extensions, sizeof(image_extensions) / sizeof(image_extensions[0]))) return SUIT_IMAGE;
+    if (in_list(extension, length, image_extensions, sizeof(image_extensions) / sizeof(image_extensions[0])))
+        return SUIT_IMAGE;
     return in_list(extension, length, document_extensions, sizeof(document_extensions) / sizeof(document_extensions[0])) ? SUIT_DOCUMENT : SUIT_OTHER;
 }
 
@@ -66,7 +67,8 @@ FileSuit file_suit_dominant(const FileSuit *suits, int count)
     }
     FileSuit best = SUIT_OTHER;
     for (int suit = 0; suit < SUIT_COUNT; suit++)
-        if (counts[suit] > counts[best] || (counts[suit] == counts[best] && counts[suit] > 0 && last[suit] > last[best])) best = (FileSuit)suit;
+        if (counts[suit] > counts[best] || (counts[suit] == counts[best] && counts[suit] > 0 && last[suit] > last[best]))
+            best = (FileSuit)suit;
     return best;
 }
 
@@ -157,7 +159,8 @@ void card_paint_corner_inverted(const wchar_t *rank, FileSuit suit, const CardCo
 {
     if (opacity <= 0.001f) return;
     GfxSize size = card_corner_size(rank, corner);
-    float left = card.right - right - size.width, top = card.bottom - bottom - size.height;
+    float left = card.right - right - size.width;
+    float top = card.bottom - bottom - size.height;
     gfx_push_transform(gfx_matrix_rotate(180, left + size.width / 2, top + size.height / 2));
     card_paint_corner(rank, suit, corner, left, top, color, opacity);
     gfx_pop_transform();

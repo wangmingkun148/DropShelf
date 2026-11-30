@@ -197,7 +197,8 @@ bool shake_detector_add_raw_sample(ShakeDetector *detector, int x, int y, long l
     {
         int delta_x = x - detector->raw_x;
         int delta_y = y - detector->raw_y;
-        if (delta_x * delta_x + delta_y * delta_y < 36 && milliseconds - detector->raw_time < 30) return false;
+        if (delta_x * delta_x + delta_y * delta_y < 36 && milliseconds - detector->raw_time < 30)
+            return false;
     }
 
     detector->raw_x = x;

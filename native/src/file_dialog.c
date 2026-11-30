@@ -46,7 +46,8 @@ static wchar_t *show(IFileDialog *dialog, HWND owner)
         if (SUCCEEDED(IFileDialog_GetResult(dialog, &item)) && item)
         {
             PWSTR path = NULL;
-            if (SUCCEEDED(IShellItem_GetDisplayName(item, SIGDN_FILESYSPATH, &path)) && path) result = wcs_dup(path);
+            if (SUCCEEDED(IShellItem_GetDisplayName(item, SIGDN_FILESYSPATH, &path)) && path)
+                result = wcs_dup(path);
             CoTaskMemFree(path);
             IShellItem_Release(item);
         }
@@ -57,7 +58,8 @@ static wchar_t *show(IFileDialog *dialog, HWND owner)
 static wchar_t *open_dialog(HWND owner, const wchar_t *title, const wchar_t *filter, const wchar_t *initial_directory, bool folders)
 {
     IFileDialog *dialog = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&dialog))) return NULL;
+    if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&dialog)))
+        return NULL;
     FILEOPENDIALOGOPTIONS options = 0;
     IFileDialog_GetOptions(dialog, &options);
     options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR;
@@ -90,7 +92,8 @@ wchar_t *file_dialog_save(HWND owner, const wchar_t *title, const wchar_t *filte
     const wchar_t *default_extension)
 {
     IFileDialog *dialog = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_FileSaveDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&dialog))) return NULL;
+    if (FAILED(CoCreateInstance(&CLSID_FileSaveDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileDialog, (void **)&dialog)))
+        return NULL;
     FILEOPENDIALOGOPTIONS options = 0;
     IFileDialog_GetOptions(dialog, &options);
     IFileDialog_SetOptions(dialog, options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_NOCHANGEDIR);

@@ -86,7 +86,8 @@ static void add_flip(UiWindow *ui, ShelfWindow *shelf)
 
 static double distance_to(const RECT *rect, POINT point)
 {
-    double x = (rect->left + rect->right) / 2.0 - point.x, y = (rect->top + rect->bottom) / 2.0 - point.y;
+    double x = (rect->left + rect->right) / 2.0 - point.x;
+    double y = (rect->top + rect->bottom) / 2.0 - point.y;
     return sqrt(x * x + y * y);
 }
 

@@ -29,7 +29,8 @@ static bool read_identity(HANDLE handle, FileIdentity *identity)
 {
 #ifdef _WIN32
     wchar_t file_system[16] = {0};
-    if (!GetVolumeInformationByHandleW(handle, NULL, 0, NULL, NULL, NULL, file_system, ARRAYSIZE(file_system))) return false;
+    if (!GetVolumeInformationByHandleW(handle, NULL, 0, NULL, NULL, NULL, file_system, ARRAYSIZE(file_system)))
+        return false;
     if (_wcsicmp(file_system, L"NTFS") != 0) return false;
 #else
     // Linux 上用 (st_dev, st_ino)：同一个文件系统里改名、移动都不变。

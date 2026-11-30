@@ -119,7 +119,8 @@ bool foreground_is_fullscreen(void)
 
 static int compare_names(const void *first, const void *second)
 {
-    const wchar_t *a = *(const wchar_t *const *)first, *b = *(const wchar_t *const *)second;
+    const wchar_t *a = *(const wchar_t *const *)first;
+    const wchar_t *b = *(const wchar_t *const *)second;
     return wcscmp(a, b);
 }
 
@@ -256,7 +257,8 @@ static void *watch_events(void *parameter)
         for (size_t index = 0; index < used; index++)
         {
             if (buffer[index] != '\n') continue;
-            if ((size_t)(index - start) >= 14 && strncmp(buffer + start, "activewindow>>", 14) == 0) schedule_update();
+            if ((size_t)(index - start) >= 14 && strncmp(buffer + start, "activewindow>>", 14) == 0)
+                schedule_update();
             start = index + 1;
         }
         if (start > 0)
@@ -307,7 +309,8 @@ void foreground_watcher_set_blocked_apps(const StrList *names)
 {
     strlist_clear(&blocked);
     for (int index = 0; index < names->count; index++)
-        if (strlist_index_of(&blocked, names->items[index], true) < 0) strlist_add(&blocked, names->items[index]);
+        if (strlist_index_of(&blocked, names->items[index], true) < 0)
+            strlist_add(&blocked, names->items[index]);
     if (blocked.count > 0) start_watching();
     else stop_watching();
     update();

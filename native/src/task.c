@@ -54,7 +54,8 @@ bool task_initialize(void)
 static void finish(Task *task)
 {
     // 窗口已经没了（正在退出）就不再回调。
-    if (shutting_down || !task_window || !PostMessageW(task_window, MESSAGE_TASK_DONE, 0, (LPARAM)task)) free(task);
+    if (shutting_down || !task_window || !PostMessageW(task_window, MESSAGE_TASK_DONE, 0, (LPARAM)task))
+        free(task);
 }
 
 static DWORD WINAPI run_task(void *parameter)
@@ -95,7 +96,8 @@ void task_delay(unsigned milliseconds, TaskDone done, void *data)
     task->done = done;
     task->data = data;
     // 计时器的编号就是任务本身，每个任务一个计时器。
-    if (!task_window || !SetTimer(task_window, (UINT_PTR)task, milliseconds ? milliseconds : 1, NULL)) free(task);
+    if (!task_window || !SetTimer(task_window, (UINT_PTR)task, milliseconds ? milliseconds : 1, NULL))
+        free(task);
 }
 
 /* 图片处理线程 */

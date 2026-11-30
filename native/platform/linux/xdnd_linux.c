@@ -479,7 +479,8 @@ static void deliver_data(void)
     bool accepted = false;
     if (target && target->drop)
     {
-        int point_x = drag_has_position ? drag_point_x : 0, point_y = drag_has_position ? drag_point_y : 0;
+        int point_x = drag_has_position ? drag_point_x : 0;
+        int point_y = drag_has_position ? drag_point_y : 0;
         if (!drag_has_position)
         {
             POINT cursor;
@@ -490,7 +491,8 @@ static void deliver_data(void)
             }
         }
         int local_x = 0, local_y = 0;
-        if (sink_contains(target, point_x, point_y, &local_x, &local_y)) accepted = target->drop(target->context, &payload, local_x, local_y);
+        if (sink_contains(target, point_x, point_y, &local_x, &local_y))
+            accepted = target->drop(target->context, &payload, local_x, local_y);
         else log_info(L"X11 拖放：松手时已经不在置物架上，丢弃");
     }
     send_finished(accepted);
@@ -724,8 +726,10 @@ static void dispatch_x_events(void)
         // 其它事件（X 错误、配置变化）不用管。
         else if (type == XCB_SELECTION_NOTIFY) handle_selection_notify((xcb_selection_notify_event_t *)event);
         else if (type == XCB_PROPERTY_NOTIFY) handle_property_notify((xcb_property_notify_event_t *)event);
-        else if (type == XCB_SELECTION_REQUEST) xdnd_source_serve_selection((xcb_selection_request_event_t *)event);
-        else if (type == XCB_SELECTION_CLEAR) xdnd_source_handle_selection_clear((xcb_selection_clear_event_t *)event);
+        else if (type == XCB_SELECTION_REQUEST)
+            xdnd_source_serve_selection((xcb_selection_request_event_t *)event);
+        else if (type == XCB_SELECTION_CLEAR)
+            xdnd_source_handle_selection_clear((xcb_selection_clear_event_t *)event);
         free(event);
     }
     xcb_flush(xdnd_bridge.connection);
@@ -833,7 +837,8 @@ static gboolean poll_tick(gpointer data)
     // 接放窗口铺满整个 X 屏幕。拖动源是拿 X 光标的位置去找窗口的，而 XWayland 里的 X 光标
     // 会落后、跳来跳去（合成器给的坐标和光标真实位置能差几百像素），窗口跟着光标走就总有盖不住的时候；
     // 铺满屏幕就不用管光标到底报在哪，反正都在里面。
-    if (interested) place_window(0, 0, xdnd_bridge.screen->width_in_pixels, xdnd_bridge.screen->height_in_pixels);
+    if (interested)
+        place_window(0, 0, xdnd_bridge.screen->width_in_pixels, xdnd_bridge.screen->height_in_pixels);
     else hide_window();
     if (drag_active) update_hover();
     return G_SOURCE_CONTINUE;

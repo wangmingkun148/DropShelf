@@ -22,7 +22,8 @@ static wchar_t *protected_process_file_name(DWORD process_id)
     {
         if (entry.th32ProcessID != process_id) continue;
         size_t length = wcslen(entry.szExeFile);
-        if (length >= 4 && CompareStringOrdinal(entry.szExeFile + length - 4, 4, L".exe", 4, TRUE) == CSTR_EQUAL) length -= 4;
+        if (length >= 4 && CompareStringOrdinal(entry.szExeFile + length - 4, 4, L".exe", 4, TRUE) == CSTR_EQUAL)
+            length -= 4;
         WStr text = {0};
         wstr_append_n(&text, entry.szExeFile, length);
         wstr_append(&text, L".exe");
@@ -86,7 +87,8 @@ void foreground_watcher_set_blocked_apps(const StrList *names)
 {
     strlist_clear(&blocked);
     for (int index = 0; index < names->count; index++)
-        if (strlist_index_of(&blocked, names->items[index], true) < 0) strlist_add(&blocked, names->items[index]);
+        if (strlist_index_of(&blocked, names->items[index], true) < 0)
+            strlist_add(&blocked, names->items[index]);
     if (blocked.count > 0 && !hook)
         hook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, on_foreground_changed, 0, 0, WINEVENT_OUTOFCONTEXT);
     else if (blocked.count == 0) unhook();
@@ -124,10 +126,12 @@ bool foreground_is_fullscreen(void)
     HWND window = GetForegroundWindow();
     if (!window || window == GetShellWindow() || IsZoomed(window)) return false;
     wchar_t name[16];
-    if (GetClassNameW(window, name, ARRAYSIZE(name)) && (wcscmp(name, L"WorkerW") == 0 || wcscmp(name, L"Progman") == 0)) return false;
+    if (GetClassNameW(window, name, ARRAYSIZE(name)) && (wcscmp(name, L"WorkerW") == 0 || wcscmp(name, L"Progman") == 0))
+        return false;
     RECT rect;
     MONITORINFO monitor = { .cbSize = sizeof(monitor) };
-    if (!GetWindowRect(window, &rect) || !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONULL), &monitor)) return false;
+    if (!GetWindowRect(window, &rect) || !GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONULL), &monitor))
+        return false;
     return rect.left <= monitor.rcMonitor.left && rect.top <= monitor.rcMonitor.top &&
            rect.right >= monitor.rcMonitor.right && rect.bottom >= monitor.rcMonitor.bottom;
 }
@@ -146,8 +150,10 @@ static BOOL CALLBACK collect_window(HWND window, LPARAM parameter)
     ProcessSet *set = (ProcessSet *)parameter;
     // 与任务栏相同的筛选：可见、没有所有者、有标题，且没有被系统隐藏（挂起的应用商店应用）。
     int cloaked = 0;
-    if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER) || GetWindowTextLengthW(window) <= 0) return TRUE;
-    if (DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked)) == S_OK && cloaked != 0) return TRUE;
+    if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER) || GetWindowTextLengthW(window) <= 0)
+        return TRUE;
+    if (DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked)) == S_OK && cloaked != 0)
+        return TRUE;
     DWORD process = 0;
     GetWindowThreadProcessId(window, &process);
     for (int index = 0; index < set->count; index++)
@@ -163,7 +169,8 @@ static BOOL CALLBACK collect_window(HWND window, LPARAM parameter)
 
 static int compare_names(const void *first, const void *second)
 {
-    const wchar_t *a = *(const wchar_t *const *)first, *b = *(const wchar_t *const *)second;
+    const wchar_t *a = *(const wchar_t *const *)first;
+    const wchar_t *b = *(const wchar_t *const *)second;
     return CompareStringOrdinal(a, -1, b, -1, TRUE) - CSTR_EQUAL;
 }
 

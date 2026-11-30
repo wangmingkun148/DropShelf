@@ -118,7 +118,8 @@ static void pidl_cache_store(const wchar_t *path, PCIDLIST_ABSOLUTE pidl, const 
     AcquireSRWLockExclusive(&pidl_lock);
     CachedPidl *slot = NULL;
     for (int index = 0; index < PIDL_CACHE_SIZE && !slot; index++)
-        if (pidl_cache[index].path && wcs_equal_ignore_case(pidl_cache[index].path, path)) slot = &pidl_cache[index];
+        if (pidl_cache[index].path && wcs_equal_ignore_case(pidl_cache[index].path, path))
+            slot = &pidl_cache[index];
     for (int index = 0; index < PIDL_CACHE_SIZE && !slot; index++)
         if (!pidl_cache[index].path) slot = &pidl_cache[index];
     if (!slot)
@@ -273,10 +274,12 @@ static void draw_card(ShelfItem *item, float angle)
     GfxRect inner = { rect.left + 8, rect.top + 8, rect.right - 8, rect.bottom - 8 };
     if (item->thumbnail)
     {
-        float width = (float)gfx_image_width(item->thumbnail), height = (float)gfx_image_height(item->thumbnail);
+        float width = (float)gfx_image_width(item->thumbnail);
+        float height = (float)gfx_image_height(item->thumbnail);
         float ratio = fminf((inner.right - inner.left) / width, (inner.bottom - inner.top) / height);
         float w = width * ratio, h = height * ratio;
-        float x = inner.left + (inner.right - inner.left - w) / 2, y = inner.top + (inner.bottom - inner.top - h) / 2;
+        float x = inner.left + (inner.right - inner.left - w) / 2;
+        float y = inner.top + (inner.bottom - inner.top - h) / 2;
         gfx_draw_image(item->thumbnail, (GfxRect){ x, y, x + w, y + h }, 1);
     }
     else
@@ -328,7 +331,8 @@ static bool render_drag_image(ShelfItem **items, int count, float scale, SHDRAGI
 static void set_drag_image(IDataObject *data, ShelfItem **items, int count, float scale)
 {
     IDragSourceHelper2 *helper = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_DragDropHelper, NULL, CLSCTX_INPROC_SERVER, &IID_IDragSourceHelper2, (void **)&helper)) || !helper) return;
+    if (FAILED(CoCreateInstance(&CLSID_DragDropHelper, NULL, CLSCTX_INPROC_SERVER, &IID_IDragSourceHelper2, (void **)&helper)) || !helper)
+        return;
     IDragSourceHelper2_SetFlags(helper, DSH_ALLOWDROPDESCRIPTIONTEXT);
     SHDRAGIMAGE image = {0};
     if (render_drag_image(items, count, scale, &image) && FAILED(IDragSourceHelper2_InitializeFromBitmap(helper, &image, data)))
@@ -407,7 +411,8 @@ DragOutOutcome drag_out(const DragOutRequest *request)
         if (data && text.data)
         {
             data_set_bytes(data, CF_UNICODETEXT, text.data, (text.length + 1) * sizeof(wchar_t));
-            if (request->count == 1 && request->items[0]->kind == ITEM_LINK) data_set_unicode(data, L"UniformResourceLocatorW", request->items[0]->value);
+            if (request->count == 1 && request->items[0]->kind == ITEM_LINK)
+                data_set_unicode(data, L"UniformResourceLocatorW", request->items[0]->value);
         }
         wstr_free(&text);
         allowed = DROPEFFECT_COPY;
@@ -423,7 +428,8 @@ DragOutOutcome drag_out(const DragOutRequest *request)
     ReleaseCapture();
     DWORD effect = DROPEFFECT_NONE;
     HRESULT result = SHDoDragDrop(request->owner, data, NULL, allowed, &effect);
-    if (result == E_INVALIDARG) result = SHDoDragDrop(request->owner, data, &default_source, allowed, &effect);
+    if (result == E_INVALIDARG)
+        result = SHDoDragDrop(request->owner, data, &default_source, allowed, &effect);
 
     int performed = data_get_int32(data, CFSTR_PERFORMEDDROPEFFECT);
     int logical = data_get_int32(data, CFSTR_LOGICALPERFORMEDDROPEFFECT);

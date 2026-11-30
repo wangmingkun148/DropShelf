@@ -138,9 +138,11 @@ static bool create_device_resources(void)
             D3D11_SDK_VERSION, &d3d_device, nullptr, nullptr);
     if (SUCCEEDED(result)) result = d3d_device->QueryInterface(__uuidof(IDXGIDevice), (void **)&dxgi_device);
     if (SUCCEEDED(result)) result = d2d_factory->CreateDevice(dxgi_device, &d2d_device);
-    if (SUCCEEDED(result)) result = d2d_device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &context);
+    if (SUCCEEDED(result))
+        result = d2d_device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &context);
     if (SUCCEEDED(result)) result = context->CreateSolidColorBrush(D2D1::ColorF(0, 0, 0, 1), &brush);
-    if (SUCCEEDED(result)) result = DCompositionCreateDevice(dxgi_device, __uuidof(IDCompositionDevice), (void **)&composition);
+    if (SUCCEEDED(result))
+        result = DCompositionCreateDevice(dxgi_device, __uuidof(IDCompositionDevice), (void **)&composition);
     if (FAILED(result))
     {
         log_error(L"创建显卡设备失败\r\nHRESULT 0x%08lX", (unsigned long)result);
@@ -235,7 +237,8 @@ static HRESULT create_swap_chain(GfxSurface *surface, int width, int height)
         description.AlphaMode = DXGI_ALPHA_MODE_PREMULTIPLIED;
         result = factory->CreateSwapChainForComposition(dxgi_device, &description, nullptr, &surface->swap_chain);
     }
-    if (SUCCEEDED(result)) result = composition->CreateTargetForHwnd(surface->window, TRUE, &surface->composition_target);
+    if (SUCCEEDED(result))
+        result = composition->CreateTargetForHwnd(surface->window, TRUE, &surface->composition_target);
     if (SUCCEEDED(result)) result = composition->CreateVisual(&surface->visual);
     if (SUCCEEDED(result)) result = surface->visual->SetContent(surface->swap_chain);
     if (SUCCEEDED(result)) result = surface->composition_target->SetRoot(surface->visual);
@@ -400,7 +403,8 @@ bool gfx_begin_image(int width, int height, float dpi)
     release_retired_bitmaps();
     D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), dpi, dpi);
-    if (FAILED(context->CreateBitmap(D2D1::SizeU((UINT32)width, (UINT32)height), nullptr, 0, &properties, &image_target))) return false;
+    if (FAILED(context->CreateBitmap(D2D1::SizeU((UINT32)width, (UINT32)height), nullptr, 0, &properties, &image_target)))
+        return false;
     image_width = width;
     image_height = height;
     image_dpi = dpi;
@@ -428,7 +432,8 @@ bool gfx_end_image(const wchar_t *path)
     IWICBitmapEncoder *encoder = nullptr;
     IWICBitmapFrameEncode *frame = nullptr;
     IWICImageEncoder *image_encoder = nullptr;
-    if (SUCCEEDED(result)) result = CoCreateInstance(CLSID_WICImagingFactory2, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IWICImagingFactory2), (void **)&factory);
+    if (SUCCEEDED(result))
+        result = CoCreateInstance(CLSID_WICImagingFactory2, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IWICImagingFactory2), (void **)&factory);
     if (SUCCEEDED(result)) result = factory->CreateStream(&stream);
     if (SUCCEEDED(result)) result = stream->InitializeFromFilename(path, GENERIC_WRITE);
     if (SUCCEEDED(result)) result = factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder);
@@ -466,7 +471,8 @@ static bool read_image(void (*read)(const D2D1_MAPPED_RECT *mapped, void *data),
     ID2D1Bitmap1 *readable = nullptr;
     D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), image_dpi, image_dpi);
-    if (SUCCEEDED(result)) result = context->CreateBitmap(D2D1::SizeU((UINT32)image_width, (UINT32)image_height), nullptr, 0, &properties, &readable);
+    if (SUCCEEDED(result))
+        result = context->CreateBitmap(D2D1::SizeU((UINT32)image_width, (UINT32)image_height), nullptr, 0, &properties, &readable);
     if (SUCCEEDED(result)) result = readable->CopyFromBitmap(nullptr, image_target, nullptr);
     D2D1_MAPPED_RECT mapped = {};
     if (SUCCEEDED(result)) result = readable->Map(D2D1_MAP_OPTIONS_READ, &mapped);
@@ -562,7 +568,8 @@ GfxImage *gfx_image_from_icon(HICON icon)
     {
         unsigned char *pixels = (unsigned char *)malloc((size_t)width * height * 4);
         if (!pixels) abort();
-        if (SUCCEEDED(converter->CopyPixels(nullptr, width * 4, width * height * 4, pixels))) image = gfx_image_create(pixels, (int)width, (int)height, (int)width * 4);
+        if (SUCCEEDED(converter->CopyPixels(nullptr, width * 4, width * height * 4, pixels)))
+            image = gfx_image_create(pixels, (int)width, (int)height, (int)width * 4);
         free(pixels);
     }
     release(converter);
@@ -802,7 +809,8 @@ void gfx_arc(float center_x, float center_y, float radius, float start_degrees, 
     if (FAILED(d2d_factory->CreatePathGeometry(&path))) return;
     if (SUCCEEDED(path->Open(&sink)))
     {
-        float start = start_degrees * 3.14159265358979f / 180.0f, end = (start_degrees + sweep_degrees) * 3.14159265358979f / 180.0f;
+        float start = start_degrees * 3.14159265358979f / 180.0f;
+        float end = (start_degrees + sweep_degrees) * 3.14159265358979f / 180.0f;
         sink->BeginFigure(D2D1::Point2F(center_x + radius * cosf(start), center_y + radius * sinf(start)), D2D1_FIGURE_BEGIN_HOLLOW);
         sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(center_x + radius * cosf(end), center_y + radius * sinf(end)), D2D1::SizeF(radius, radius), 0,
             sweep_degrees > 0 ? D2D1_SWEEP_DIRECTION_CLOCKWISE : D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
@@ -875,7 +883,8 @@ int gfx_shadow_template_count(void)
 {
     int count = 0;
     for (int index = 0; index < SHADOW_TEMPLATES; index++)
-        if (shadow_templates[index].bitmap && shadow_templates[index].generation == device_generation) count++;
+        if (shadow_templates[index].bitmap && shadow_templates[index].generation == device_generation)
+            count++;
     return count;
 }
 
@@ -1010,7 +1019,8 @@ void gfx_shadow(GfxRect rect, float radius, float blur, float offset_x, float of
     float width = rect.right - rect.left, height = rect.bottom - rect.top;
     int corner = (int)ceilf((radius + blur) * scale) + 1;
     // 矩形要够大，四个角才拼得开。
-    if (width * scale >= 2 * corner && height * scale >= 2 * corner) entry = shadow_template(radius, blur, scale, color);
+    if (width * scale >= 2 * corner && height * scale >= 2 * corner)
+        entry = shadow_template(radius, blur, scale, color);
     if (!entry)
     {
         draw_shadow_effect(rect, radius, blur, offset_x, offset_y, color);
@@ -1019,10 +1029,14 @@ void gfx_shadow(GfxRect rect, float radius, float blur, float offset_x, float of
 
     // 九块的分界：目标在 DIP（经过当前变换），来源在模板的像素。
     float unit = 1.0f / scale;
-    float left = rect.left + offset_x, top = rect.top + offset_y, right = rect.right + offset_x, bottom = rect.bottom + offset_y;
+    float left = rect.left + offset_x;
+    float top = rect.top + offset_y;
+    float right = rect.right + offset_x;
+    float bottom = rect.bottom + offset_y;
     float xs[4] = { left - entry->pad * unit, left + entry->corner * unit, right - entry->corner * unit, right + entry->pad * unit };
     float ys[4] = { top - entry->pad * unit, top + entry->corner * unit, bottom - entry->corner * unit, bottom + entry->pad * unit };
-    float near_edge = (float)(entry->pad + entry->corner), far_edge = near_edge + SHADOW_MIDDLE;
+    float near_edge = (float)(entry->pad + entry->corner);
+    float far_edge = near_edge + SHADOW_MIDDLE;
     float size = far_edge + entry->pad + entry->corner;
     float us[4] = { 0, near_edge, far_edge, size };
     // 九块贴在一起：不抗锯齿，相邻两块的接缝就不会因为各自的半透明边缘透出一条细线；最外圈本来就几乎全透明。
@@ -1065,7 +1079,8 @@ void gfx_push_layer(GfxRect rect, float radius, float opacity)
     {
         bounds = to_rect(rect);
         ID2D1RoundedRectangleGeometry *rounded = nullptr;
-        if (radius > 0 && SUCCEEDED(d2d_factory->CreateRoundedRectangleGeometry(D2D1::RoundedRect(bounds, radius, radius), &rounded))) mask = rounded;
+        if (radius > 0 && SUCCEEDED(d2d_factory->CreateRoundedRectangleGeometry(D2D1::RoundedRect(bounds, radius, radius), &rounded)))
+            mask = rounded;
     }
     context->PushLayer(D2D1::LayerParameters1(bounds, mask, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), opacity), nullptr);
     release(mask);
@@ -1181,22 +1196,28 @@ static ID2D1PathGeometry *corner_path(D2D1_RECT_F rect, float top, float bottom,
     {
         sink->BeginFigure(D2D1::Point2F(rect.left + top, rect.top), begin);
         sink->AddLine(D2D1::Point2F(rect.right - top, rect.top));
-        if (top > 0) sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.right, rect.top + top), D2D1::SizeF(top, top), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        if (top > 0)
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.right, rect.top + top), D2D1::SizeF(top, top), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
         sink->AddLine(D2D1::Point2F(rect.right, rect.bottom - bottom));
-        if (bottom > 0) sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.right - bottom, rect.bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        if (bottom > 0)
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.right - bottom, rect.bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
         sink->AddLine(D2D1::Point2F(rect.left + bottom, rect.bottom));
-        if (bottom > 0) sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.left, rect.bottom - bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        if (bottom > 0)
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.left, rect.bottom - bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
         sink->AddLine(D2D1::Point2F(rect.left, rect.top + top));
-        if (top > 0) sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.left + top, rect.top), D2D1::SizeF(top, top), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+        if (top > 0)
+            sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.left + top, rect.top), D2D1::SizeF(top, top), 0, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
         sink->EndFigure(D2D1_FIGURE_END_CLOSED);
         sink->Close();
         release(sink);
         return path;
     }
     sink->AddLine(D2D1::Point2F(rect.left, rect.bottom - bottom));
-    if (bottom > 0) sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.left + bottom, rect.bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+    if (bottom > 0)
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.left + bottom, rect.bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
     sink->AddLine(D2D1::Point2F(rect.right - bottom, rect.bottom));
-    if (bottom > 0) sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.right, rect.bottom - bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+    if (bottom > 0)
+        sink->AddArc(D2D1::ArcSegment(D2D1::Point2F(rect.right, rect.bottom - bottom), D2D1::SizeF(bottom, bottom), 0, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
     sink->AddLine(D2D1::Point2F(rect.right, rect.top + top));
     sink->EndFigure(D2D1_FIGURE_END_OPEN);
     sink->Close();
@@ -1269,7 +1290,8 @@ static ID2D1Brush *create_lattice(const ThemePattern *pattern, float dpi)
     ID2D1Bitmap1 *tile = nullptr;
     D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), tile_dpi, tile_dpi);
-    if (FAILED(template_context->CreateBitmap(D2D1::SizeU(pixels, pixels), nullptr, 0, &properties, &tile))) return nullptr;
+    if (FAILED(template_context->CreateBitmap(D2D1::SizeU(pixels, pixels), nullptr, 0, &properties, &tile)))
+        return nullptr;
     float size = pattern->size;
     template_context->SetTarget(tile);
     template_context->SetDpi(tile_dpi, tile_dpi);
@@ -1408,7 +1430,8 @@ void gfx_polygon(const float *points, int count, Color fill, Color stroke, float
     ID2D1PathGeometry *path = points_path(points, count, true);
     if (!path) return;
     if (fill.a) context->FillGeometry(path, use_color(fill));
-    if (stroke.a && stroke_width > 0) context->DrawGeometry(path, use_color(stroke), stroke_width, round_stroke());
+    if (stroke.a && stroke_width > 0)
+        context->DrawGeometry(path, use_color(stroke), stroke_width, round_stroke());
     release(path);
 }
 
@@ -1427,7 +1450,8 @@ static bool font_exists(const wchar_t *family)
     IDWriteFontCollection *fonts = nullptr;
     UINT32 index = 0;
     BOOL exists = FALSE;
-    if (SUCCEEDED(dwrite_factory->GetSystemFontCollection(&fonts, FALSE))) fonts->FindFamilyName(family, &index, &exists);
+    if (SUCCEEDED(dwrite_factory->GetSystemFontCollection(&fonts, FALSE)))
+        fonts->FindFamilyName(family, &index, &exists);
     release(fonts);
     return exists != FALSE;
 }
@@ -1482,10 +1506,12 @@ static IDWriteTextLayout *create_layout(const wchar_t *text, UINT32 length, cons
     IDWriteTextFormat *format = text_format(style->font, style->size, style->weight > 0 ? style->weight : 400);
     if (!format) return nullptr;
     IDWriteTextLayout *layout = nullptr;
-    if (FAILED(dwrite_factory->CreateTextLayout(text, length, format, width, height, &layout))) return nullptr;
+    if (FAILED(dwrite_factory->CreateTextLayout(text, length, format, width, height, &layout)))
+        return nullptr;
     // 单个词超出整行宽度时在词内折行。
     layout->SetWordWrapping(style->wrap ? DWRITE_WORD_WRAPPING_EMERGENCY_BREAK : DWRITE_WORD_WRAPPING_NO_WRAP);
-    if (style->line_height > 0) layout->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, style->line_height, style->line_height * 0.8f);
+    if (style->line_height > 0)
+        layout->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, style->line_height, style->line_height * 0.8f);
     // 量的时候一律靠左上，否则居中的文字会把整个排版范围算进去。
     layout->SetTextAlignment(measure ? DWRITE_TEXT_ALIGNMENT_LEADING : text_alignment(style->align));
     layout->SetParagraphAlignment(measure ? DWRITE_PARAGRAPH_ALIGNMENT_NEAR : paragraph_alignment(style->vertical));

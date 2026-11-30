@@ -309,7 +309,8 @@ static void bind_shortcuts(void)
     char *description = utf8_from_wide(S(STR_OpenShelf), NULL);
     g_variant_builder_add(&shortcuts, "{sv}", "description", g_variant_new_string(description ? description : "Open shelf"));
     free(description);
-    if (trigger) g_variant_builder_add(&shortcuts, "{sv}", "preferred_trigger", g_variant_new_string(trigger));
+    if (trigger)
+        g_variant_builder_add(&shortcuts, "{sv}", "preferred_trigger", g_variant_new_string(trigger));
     g_variant_builder_close(&shortcuts);
     g_variant_builder_close(&shortcuts);
     char *token = new_token();

@@ -101,7 +101,8 @@ static GdkPixbuf *load_image(const wchar_t *source, long long maximum_pixels)
         (long long)width * height > maximum_pixels)
     {
         double ratio = sqrt((double)maximum_pixels / ((double)width * (double)height));
-        int scaled_width = (int)(width * ratio), scaled_height = (int)(height * ratio);
+        int scaled_width = (int)(width * ratio);
+        int scaled_height = (int)(height * ratio);
         if (scaled_width < 1) scaled_width = 1;
         if (scaled_height < 1) scaled_height = 1;
         image = gdk_pixbuf_new_from_file_at_scale(native, scaled_width, scaled_height, TRUE, &error);
@@ -143,7 +144,8 @@ static guchar *encode_image(GdkPixbuf *image, int quality, gsize *size)
     guchar *buffer = NULL;
     GError *error = NULL;
     gboolean ok;
-    if (quality < 0) ok = gdk_pixbuf_save_to_bufferv(image, (gchar **)&buffer, size, "png", NULL, NULL, &error);
+    if (quality < 0)
+        ok = gdk_pixbuf_save_to_bufferv(image, (gchar **)&buffer, size, "png", NULL, NULL, &error);
     else
     {
         GdkPixbuf *flat = flatten_for_jpeg(image);
@@ -240,9 +242,12 @@ static guchar *encode_within_limit(GdkPixbuf *image, long long maximum_bytes, gs
         double ratio = sqrt((double)maximum_bytes / (double)low_length) * 0.92;
         if (ratio < 0.2) ratio = 0.2;
         if (ratio > 0.92) ratio = 0.92;
-        int width = gdk_pixbuf_get_width(current), height = gdk_pixbuf_get_height(current);
-        if ((width * ratio < MINIMUM_EDGE && height * ratio < MINIMUM_EDGE) || width * ratio < 1 || height * ratio < 1) break;
-        int scaled_width = (int)lround(width * ratio), scaled_height = (int)lround(height * ratio);
+        int width = gdk_pixbuf_get_width(current);
+        int height = gdk_pixbuf_get_height(current);
+        if ((width * ratio < MINIMUM_EDGE && height * ratio < MINIMUM_EDGE) || width * ratio < 1 || height * ratio < 1)
+            break;
+        int scaled_width = (int)lround(width * ratio);
+        int scaled_height = (int)lround(height * ratio);
         if (scaled_width < 1) scaled_width = 1;
         if (scaled_height < 1) scaled_height = 1;
         GdkPixbuf *scaled = gdk_pixbuf_scale_simple(current, scaled_width, scaled_height, GDK_INTERP_BILINEAR);
@@ -302,7 +307,8 @@ ImageStatus image_compress(const wchar_t *source, long long maximum_bytes, const
     *output = NULL;
     if (!is_file(source) || !image_is_path(source)) return IMAGE_NOT_IMAGE;
     long long size = 0;
-    if (file_size_of(source, &size) && size <= maximum_bytes && widely_supported(source)) return IMAGE_ALREADY;
+    if (file_size_of(source, &size) && size <= maximum_bytes && widely_supported(source))
+        return IMAGE_ALREADY;
     GdkPixbuf *image = load_image(source, COMPRESS_MAXIMUM_PIXELS);
     gsize encoded_size = 0;
     guchar *encoded = image ? encode_within_limit(image, maximum_bytes, &encoded_size) : NULL;
@@ -310,7 +316,8 @@ ImageStatus image_compress(const wchar_t *source, long long maximum_bytes, const
     if (encoded && (long long)encoded_size <= maximum_bytes)
     {
         wchar_t *directory = output_directory_for(source, output_directory);
-        wchar_t *stem = path_file_stem(source), *limit = image_format_limit(maximum_bytes);
+        wchar_t *stem = path_file_stem(source);
+        wchar_t *limit = image_format_limit(maximum_bytes);
         WStr base = {0};
         wstr_appendf(&base, L"%ls-%ls", stem, limit);
         wchar_t *target = directory ? path_available(directory, base.data, L".jpg") : NULL;

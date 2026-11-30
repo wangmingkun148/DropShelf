@@ -127,7 +127,8 @@ void log_cleanup_old(void)
         do
         {
             ULARGE_INTEGER written = { .LowPart = found.ftLastWriteTime.dwLowDateTime, .HighPart = found.ftLastWriteTime.dwHighDateTime };
-            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || written.QuadPart >= cutoff.QuadPart) continue;
+            if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || written.QuadPart >= cutoff.QuadPart)
+                continue;
             wchar_t *path = path_join(directory, found.cFileName);
             DeleteFileW(path);
             free(path);

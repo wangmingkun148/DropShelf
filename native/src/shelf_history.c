@@ -75,7 +75,8 @@ ShelfHistoryEntry *shelf_history_latest(void)
 
 void shelf_history_add_listener(void (*listener)(void *context), void *context)
 {
-    if (listener_count < (int)ARRAYSIZE(listeners)) listeners[listener_count++] = (Listener){ listener, context };
+    if (listener_count < (int)ARRAYSIZE(listeners))
+        listeners[listener_count++] = (Listener){ listener, context };
 }
 
 static int compare_text(const void *a, const void *b)
@@ -129,10 +130,12 @@ static bool to_local(ULONGLONG utc, SYSTEMTIME *local, ULONGLONG *local_ticks)
 {
     FILETIME file = to_filetime(utc);
     SYSTEMTIME universal;
-    if (!FileTimeToSystemTime(&file, &universal) || !SystemTimeToTzSpecificLocalTime(NULL, &universal, local)) return false;
+    if (!FileTimeToSystemTime(&file, &universal) || !SystemTimeToTzSpecificLocalTime(NULL, &universal, local))
+        return false;
     // SYSTEMTIME 只精确到毫秒：用两边的差算出时差，再加回到原来的时刻上，七位小数不丢。
     FILETIME universal_file, local_file;
-    if (!SystemTimeToFileTime(&universal, &universal_file) || !SystemTimeToFileTime(local, &local_file)) return false;
+    if (!SystemTimeToFileTime(&universal, &universal_file) || !SystemTimeToFileTime(local, &local_file))
+        return false;
     if (local_ticks) *local_ticks = utc + (from_filetime(local_file) - from_filetime(universal_file));
     return true;
 }
@@ -185,7 +188,8 @@ static bool parse_closed_at(const wchar_t *text, ULONGLONG *utc)
     if (*cursor == L'T' || *cursor == L' ')
     {
         cursor++;
-        if (!read_digits(&cursor, 2, &hour) || *cursor++ != L':' || !read_digits(&cursor, 2, &minute)) return false;
+        if (!read_digits(&cursor, 2, &hour) || *cursor++ != L':' || !read_digits(&cursor, 2, &minute))
+            return false;
         if (*cursor == L':')
         {
             cursor++;
@@ -226,7 +230,8 @@ static bool parse_closed_at(const wchar_t *text, ULONGLONG *utc)
     if (*cursor) return false;
     // 没有时差：本地时间。
     SYSTEMTIME universal;
-    if (!TzSpecificLocalTimeToSystemTime(NULL, &time, &universal) || !SystemTimeToFileTime(&universal, &file)) return false;
+    if (!TzSpecificLocalTimeToSystemTime(NULL, &time, &universal) || !SystemTimeToFileTime(&universal, &file))
+        return false;
     *utc = from_filetime(file) + ticks;
     return true;
 }
@@ -316,7 +321,8 @@ void shelf_history_load(const wchar_t *path)
         const JsonValue *items = json_get(object, L"Items");
         const JsonValue *closed = json_get(object, L"ClosedAt");
         ULONGLONG closed_at = 0;
-        if (!closed || closed->type != JSON_STRING || !parse_closed_at(closed->string, &closed_at)) closed_at = 0;
+        if (!closed || closed->type != JSON_STRING || !parse_closed_at(closed->string, &closed_at))
+            closed_at = 0;
         int capacity = items && items->type == JSON_ARRAY ? items->count : 0;
         if (capacity > MAXIMUM_ITEMS_PER_ENTRY) capacity = MAXIMUM_ITEMS_PER_ENTRY;
         ShelfHistoryEntry *entry = entry_new(closed_at, capacity);
@@ -346,7 +352,8 @@ bool shelf_history_record_at(ShelfItem *const *items, int count, ULONGLONG close
     for (int index = 0; index < count && entry->count < MAXIMUM_ITEMS_PER_ENTRY; index++)
     {
         ShelfItem *item = items[index];
-        if (!shelf_item_is_file_system(item) || item->temporary || !shelf_item_refresh_availability(item)) continue;
+        if (!shelf_item_is_file_system(item) || item->temporary || !shelf_item_refresh_availability(item))
+            continue;
         bool duplicate = false;
         for (int at = 0; at < entry->count && !duplicate; at++) duplicate = path_equal(entry->items[at].path, item->value);
         if (duplicate) continue;
@@ -432,7 +439,8 @@ wchar_t *shelf_history_entry_time(const ShelfHistoryEntry *entry)
 {
     SYSTEMTIME closed, today;
     ULONGLONG closed_ticks, today_ticks;
-    if (!to_local(entry->closed_at, &closed, &closed_ticks) || !to_local(now_utc(), &today, &today_ticks)) return wcs_dup(L"");
+    if (!to_local(entry->closed_at, &closed, &closed_ticks) || !to_local(now_utc(), &today, &today_ticks))
+        return wcs_dup(L"");
     wchar_t time[16];
     swprintf(time, ARRAYSIZE(time), L"%02u:%02u", closed.wHour, closed.wMinute);
     const ULONGLONG day = 24ull * 60 * TICKS_PER_MINUTE;
@@ -456,7 +464,8 @@ wchar_t *shelf_history_entry_day(const ShelfHistoryEntry *entry)
 {
     SYSTEMTIME closed, today;
     ULONGLONG closed_ticks, today_ticks;
-    if (!to_local(entry->closed_at, &closed, &closed_ticks) || !to_local(now_utc(), &today, &today_ticks)) return wcs_dup(L"");
+    if (!to_local(entry->closed_at, &closed, &closed_ticks) || !to_local(now_utc(), &today, &today_ticks))
+        return wcs_dup(L"");
     const ULONGLONG day = 24ull * 60 * TICKS_PER_MINUTE;
     ULONGLONG closed_day = closed_ticks / day, today_day = today_ticks / day;
     int days_ago = closed_day == today_day ? 0 : closed_day + 1 == today_day ? 1 : 2;

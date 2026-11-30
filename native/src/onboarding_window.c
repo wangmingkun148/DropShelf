@@ -221,7 +221,8 @@ static void paint_look_cards(GfxRect panel, bool dark, const Color *palette)
     gfx_push_layer(panel, 10, 1);
     gfx_fill_rounded_pattern(panel, 0, &patterns[THEME_PATTERN_TABLE]);
     gfx_pop_layer();
-    float cx = (panel.left + panel.right) / 2, cy = (panel.top + panel.bottom) / 2 - 4;
+    float cx = (panel.left + panel.right) / 2;
+    float cy = (panel.top + panel.bottom) / 2 - 4;
     // 一张牌背、两张牌面斜着叠成一摞。
     const float angles[3] = { -12, 8, -2 };
     const float shifts[3] = { -26, 24, 0 };
@@ -282,7 +283,8 @@ static void paint_step1(float x, float y, double time)
     float lift = (float)(-8 * ease_apply(EASE_OF(EASE_SINE_IN_OUT), t));
     GfxRect shelf = { x + 186, y + 32 + lift, x + 186 + 180, y + 32 + lift + 198 };
     mini_shelf(shelf);
-    Color secondary = theme_color(THEME_TEXT_SECONDARY), accent = theme_color(THEME_ACCENT_TEXT);
+    Color secondary = theme_color(THEME_TEXT_SECONDARY);
+    Color accent = theme_color(THEME_ACCENT_TEXT);
     float header = shelf.top + 14;
     glyph(L"\xE840", (GfxRect){ shelf.left + 12, header - 8, shelf.left + 23, header + 8 }, 11, accent);
     GfxTextStyle pill_style = { GFX_FONT_TEXT, 9, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER };
@@ -300,7 +302,8 @@ static void paint_step1(float x, float y, double time)
     wchar_t *count = str_item_count(3);
     float count_height = gfx_text_measure(count, &count_style, 0).height;
     float count_top = footer_top - 6 - count_height;
-    float middle_x = (shelf.left + shelf.right) / 2, middle_y = (shelf.top + 28 + count_top - 2) / 2;
+    float middle_x = (shelf.left + shelf.right) / 2;
+    float middle_y = (shelf.top + 28 + count_top - 2) / 2;
     mini_card(middle_x - 12, middle_y + 2, 58, L"\xE8B9", 26, -10);
     mini_card(middle_x + 11, middle_y + 1, 58, L"\xE8D2", 26, 7);
     mini_card(middle_x, middle_y, 58, L"\xE8A5", 26, 0);
@@ -372,7 +375,9 @@ static void paint_step3(float x, float y, double time)
     GfxSize folder_size = gfx_text_measure(L"\xE8B7", &folder_style, 0);
     GfxSize name_size = gfx_text_measure(S(STR_OnboardingSampleFolder), &name_style, 0);
     float width = folder_size.width > name_size.width ? folder_size.width : name_size.width;
-    float left = x + 392, top = y + 86, height = folder_size.height + 4 + name_size.height;
+    float left = x + 392;
+    float top = y + 86;
+    float height = folder_size.height + 4 + name_size.height;
     gfx_push_transform(gfx_matrix_scale(zoom, zoom, left + width / 2, top + height / 2));
     gfx_text_draw(L"\xE8B7", (GfxRect){ left, top, left + width, top + folder_size.height }, &folder_style, COLOR_RGB(0xE8, 0xA9, 0x3B));
     gfx_text_draw(S(STR_OnboardingSampleFolder), (GfxRect){ left, top + folder_size.height + 4, left + width, top + height }, &name_style,
@@ -415,7 +420,8 @@ static void paint_step4(float x, float y, double time)
     float tiles = (float)FRAMES(tiles_height, time);
     GfxRect tiles_rect = { inner.left, inner.bottom - tiles, inner.right, inner.bottom };
     GfxRect upper = { inner.left, inner.top, inner.right, tiles_rect.top - 6 };
-    Color accent = theme_color(THEME_ACCENT_TEXT), primary = theme_color(THEME_TEXT_PRIMARY);
+    Color accent = theme_color(THEME_ACCENT_TEXT);
+    Color primary = theme_color(THEME_TEXT_PRIMARY);
 
     double zone = FRAMES(zone_opacity, time);
     if (zone > 0.001)
@@ -459,7 +465,8 @@ static void paint_step4(float x, float y, double time)
             float radius = cards ? 6.0f : 8.0f;
             gfx_fill_rounded(tile, radius, theme_color(THEME_CARD));
             gfx_stroke_rounded(tile, radius, theme_color(cards ? THEME_SHELF_UNDER_CARD_BORDER : THEME_CARD_BORDER), 1);
-            if (index == 0) gfx_fill_rounded(tile, radius, with_opacity(theme_color(THEME_ACCENT), FRAMES(highlight, time)));
+            if (index == 0)
+                gfx_fill_rounded(tile, radius, with_opacity(theme_color(THEME_ACCENT), FRAMES(highlight, time)));
             float middle = (tile.top + tile.bottom) / 2;
             glyph(icons[index], (GfxRect){ tile.left, middle - 20, tile.right, middle + 1 }, 16, primary);
             text(S(labels[index]), (GfxRect){ tile.left + 2, middle + 4, tile.right - 2, middle + 18 }, 10, 400, primary, GFX_ALIGN_CENTER);
@@ -510,7 +517,8 @@ static void paint_step5(float x, float y, double time)
     KeyFrame shelf_x[] = { DISCRETE(0, 220), LINEAR(2.05, 220), EASED(2.5, 0, EASE_OF(EASE_QUINTIC_OUT)) };
     static const KeyFrame shelf_opacity[] = { DISCRETE(0, 0), DISCRETE(2.05, 1), LINEAR(3.35, 1), LINEAR(3.65, 0) };
     float right = x + ART_WIDTH;
-    Color accent = theme_color(THEME_ACCENT_TEXT), primary = theme_color(THEME_TEXT_PRIMARY);
+    Color accent = theme_color(THEME_ACCENT_TEXT);
+    Color primary = theme_color(THEME_TEXT_PRIMARY);
 
     // 下载文件夹：文件落进去时跳一下。
     float zoom = (float)FRAMES(folder_scale, time);
@@ -519,7 +527,9 @@ static void paint_step5(float x, float y, double time)
     GfxSize folder_size = gfx_text_measure(L"\xE8B7", &folder_style, 0);
     GfxSize name_size = gfx_text_measure(S(STR_OnboardingSampleDownloads), &name_style, 0);
     float width = folder_size.width > name_size.width ? folder_size.width : name_size.width;
-    float left = x + 96, top = y + 96, height = folder_size.height + 4 + name_size.height;
+    float left = x + 96;
+    float top = y + 96;
+    float height = folder_size.height + 4 + name_size.height;
     double drop = FRAMES(drop_opacity, time);
     if (drop > 0.001)
     {
@@ -805,7 +815,8 @@ static void root_paint(UiElement *element, double time)
     gfx_stroke_rounded(art, art_radius, theme_color(THEME_CARD_BORDER), 1);
 
     // 底部的指示点；只问观察文件夹或风格时没有。
-    float dot_x = 34, dot_y = nav->bounds.top + (nav->bounds.bottom - nav->bounds.top) / 2;
+    float dot_x = 34;
+    float dot_y = nav->bounds.top + (nav->bounds.bottom - nav->bounds.top) / 2;
     for (int index = 0; index < STEP_COUNT && !watch_only && !look_only; index++)
     {
         float width = (float)dot_width[index].value;
@@ -968,7 +979,8 @@ static void open_window(bool only_watch, bool only_look)
     if (main && IsWindowVisible(ui_window_handle(main)) && GetWindowRect(ui_window_handle(main), &anchor))
     {
         float scale = ui_window_scale(main);
-        int width = (int)(WINDOW_WIDTH * scale), height = (int)(WINDOW_HEIGHT * scale);
+        int width = (int)(WINDOW_WIDTH * scale);
+        int height = (int)(WINDOW_HEIGHT * scale);
         ui_window_place(window, anchor.left + (anchor.right - anchor.left - width) / 2, anchor.top + (anchor.bottom - anchor.top - height) / 2,
             WINDOW_WIDTH, WINDOW_HEIGHT);
     }

@@ -150,7 +150,8 @@ void app_update_settings(void (*change)(AppSettings *settings, void *context), v
 
 static void change_watch_add(AppSettings *target, void *context)
 {
-    if (strlist_index_of(&target->watched_folders, context, true) < 0) strlist_add(&target->watched_folders, context);
+    if (strlist_index_of(&target->watched_folders, context, true) < 0)
+        strlist_add(&target->watched_folders, context);
 }
 
 static void change_watch_remove(AppSettings *target, void *context)

@@ -300,7 +300,8 @@ static UiElement *build_sensitivity_control(void)
 
 static void change_blocked_add(AppSettings *settings, void *context)
 {
-    if (strlist_index_of(&settings->blocked_apps, context, true) < 0) strlist_add(&settings->blocked_apps, context);
+    if (strlist_index_of(&settings->blocked_apps, context, true) < 0)
+        strlist_add(&settings->blocked_apps, context);
 }
 
 static void change_blocked_remove(AppSettings *settings, void *context)
@@ -341,7 +342,8 @@ static void on_add_app(void *context)
     foreground_windowed_apps(&all);
     const AppSettings *settings = app_settings();
     for (int index = 0; index < all.count; index++)
-        if (strlist_index_of(&settings->blocked_apps, all.items[index], true) < 0) strlist_add(&menu_apps, all.items[index]);
+        if (strlist_index_of(&settings->blocked_apps, all.items[index], true) < 0)
+            strlist_add(&menu_apps, all.items[index]);
     strlist_clear(&all);
     int count = menu_apps.count;
     UiMenuItem *items = xcalloc((size_t)count + 2, sizeof(UiMenuItem));
@@ -384,7 +386,8 @@ static void rebuild_blocked_list(void)
 {
     const AppSettings *settings = app_settings();
     // 列表没变时不重建（悬停状态不会闪）。
-    if (pages.blocked_list->child_count == blocked_names.count && strlist_equal(&blocked_names, &settings->blocked_apps, false)) return;
+    if (pages.blocked_list->child_count == blocked_names.count && strlist_equal(&blocked_names, &settings->blocked_apps, false))
+        return;
     ui_clear_children(pages.blocked_list);
     strlist_clear(&blocked_names);
     strlist_clone(&blocked_names, &settings->blocked_apps);
@@ -422,7 +425,8 @@ static void on_remove_watch_folder(void *context)
 static void rebuild_watch_list(void)
 {
     const AppSettings *settings = app_settings();
-    if (pages.watch_list->child_count == watch_names.count && strlist_equal(&watch_names, &settings->watched_folders, false)) return;
+    if (pages.watch_list->child_count == watch_names.count && strlist_equal(&watch_names, &settings->watched_folders, false))
+        return;
     ui_clear_children(pages.watch_list);
     strlist_clear(&watch_names);
     strlist_clone(&watch_names, &settings->watched_folders);
@@ -462,7 +466,8 @@ static void on_peek_seconds(const wchar_t *text, void *context)
 {
     (void)context;
     int seconds = 0;
-    if (parse_peek_seconds(text, &seconds) && seconds != app_settings()->watch_peek_seconds) SET_INT(watch_peek_seconds, seconds);
+    if (parse_peek_seconds(text, &seconds) && seconds != app_settings()->watch_peek_seconds)
+        SET_INT(watch_peek_seconds, seconds);
 }
 
 static UiElement *build_peek_seconds_control(void)
@@ -555,7 +560,8 @@ static void sheet_paint(UiElement *element, double time)
     float width = bounds.right - bounds.left, height = bounds.bottom - bounds.top;
     GfxStop stops[2] = { { 0, theme_color(THEME_SHEET_GLOW) }, { 0.7f, theme_color(THEME_STACK_EDGE) } };
     gfx_fill_rounded_radial(bounds, SHEET_RADIUS, bounds.left, bounds.top, width * 1.1f, height * 0.7f, stops, 2);
-    if (!view->sheet_border_hidden) gfx_stroke_rounded(bounds, SHEET_RADIUS, theme_color(THEME_SHEET_BORDER), 1);
+    if (!view->sheet_border_hidden)
+        gfx_stroke_rounded(bounds, SHEET_RADIUS, theme_color(THEME_SHEET_BORDER), 1);
 #endif
 }
 
@@ -857,7 +863,8 @@ static void theme_tile_paint(UiElement *element, double time)
 static void theme_tile_mouse(UiElement *element, const UiMouseEvent *event)
 {
     ThemeTile *tile = (ThemeTile *)element;
-    if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button && app_settings()->theme != tile->theme) SET_INT(theme, tile->theme);
+    if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button && app_settings()->theme != tile->theme)
+        SET_INT(theme, tile->theme);
 }
 
 static const UiElementType theme_tile_type = { theme_tile_measure, NULL, theme_tile_paint, theme_tile_mouse, NULL, true };
@@ -898,7 +905,8 @@ static const wchar_t *swatch_value(const Swatch *swatch)
 static bool swatch_selected(const Swatch *swatch)
 {
 #ifdef LOOK_VARIANT_CARDS
-    const wchar_t *accent = app_settings()->accent_color, *value = swatch_value(swatch);
+    const wchar_t *accent = app_settings()->accent_color;
+    const wchar_t *value = swatch_value(swatch);
     if (!value) return !accent || !*accent;
     return accent && wcs_equal_ignore_case(accent, value);
 #else
@@ -934,7 +942,8 @@ static void swatch_paint(UiElement *element, double time)
     Color fill = theme_color(THEME_SYSTEM_ACCENT);
 #endif
     COLORREF rgb;
-    if (swatch->index >= 0 && accent_color_parse(theme_accent_preset(swatch->index), &rgb)) fill = COLOR_RGB(GetRValue(rgb), GetGValue(rgb), GetBValue(rgb));
+    if (swatch->index >= 0 && accent_color_parse(theme_accent_preset(swatch->index), &rgb))
+        fill = COLOR_RGB(GetRValue(rgb), GetGValue(rgb), GetBValue(rgb));
 #ifdef LOOK_VARIANT_CARDS
     gfx_fill_rounded((GfxRect){ bounds.left + 5, bounds.top + 5, bounds.right - 5, bounds.bottom - 5 }, 3, fill);
 #else
@@ -956,7 +965,8 @@ static void change_accent(AppSettings *settings, void *context)
 static void swatch_mouse(UiElement *element, const UiMouseEvent *event)
 {
     Swatch *swatch = (Swatch *)element;
-    if (event->kind != UI_MOUSE_UP || !event->inside || event->right_button || swatch_selected(swatch)) return;
+    if (event->kind != UI_MOUSE_UP || !event->inside || event->right_button || swatch_selected(swatch))
+        return;
 #ifdef LOOK_VARIANT_CARDS
     app_update_settings(change_accent, (void *)swatch_value(swatch));
 #else
@@ -1084,7 +1094,8 @@ void pages_refresh(void)
     pages.language_pack_card->hidden = language_packs_count() == 0;
     int pack_index = 0;
     for (int index = 0; index < language_packs_count(); index++)
-        if (settings->language_pack && wcs_equal_ignore_case(language_pack_id(language_packs_at(index)), settings->language_pack)) pack_index = index + 1;
+        if (settings->language_pack && wcs_equal_ignore_case(language_pack_id(language_packs_at(index)), settings->language_pack))
+            pack_index = index + 1;
     ui_segmented_set_selected(pages.language_pack, pack_index);
     ui_toggle_set_checked(pages.startup, settings->start_with_windows);
     ui_label_set_text(pages.startup_description, UI_STR(startup_failed ? STR_StartupFailed : STR_StartupDescription));

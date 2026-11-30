@@ -78,7 +78,8 @@ bool single_instance_send_arguments(const wchar_t *title, const StrList *argumen
 bool single_instance_read_arguments(const COPYDATASTRUCT *data, StrList *arguments)
 {
     memset(arguments, 0, sizeof(*arguments));
-    if (!data || data->dwData != COPY_DATA_MARKER || !data->lpData || data->cbData < sizeof(wchar_t)) return false;
+    if (!data || data->dwData != COPY_DATA_MARKER || !data->lpData || data->cbData < sizeof(wchar_t))
+        return false;
     const wchar_t *text = data->lpData;
     size_t length = data->cbData / sizeof(wchar_t);
     while (length > 0 && text[length - 1] == 0) length--;

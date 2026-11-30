@@ -175,7 +175,8 @@ static void record_frame(UiWindow *window, double began, double ended, float wid
         stats->began = began;
         stats->first = spent;
     }
-    else if (began - stats->last > (low_performance_enabled() ? 2.5 : 1.5) * frames_refresh_period()) stats->missed++;
+    else if (began - stats->last > (low_performance_enabled() ? 2.5 : 1.5) * frames_refresh_period())
+        stats->missed++;
     stats->frames++;
     stats->total += spent;
     if (spent > stats->longest) stats->longest = spent;
@@ -188,7 +189,8 @@ static void trace_memory(const wchar_t *moment)
 {
     if (!log_trace_enabled()) return;
     PROCESS_MEMORY_COUNTERS_EX counters = { .cb = sizeof(counters) };
-    if (!K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&counters, sizeof(counters))) return;
+    if (!K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&counters, sizeof(counters)))
+        return;
     log_trace(L"内存（%ls）：私有 %.1f MB，工作集 %.1f MB", moment, counters.PrivateUsage / 1048576.0, counters.WorkingSetSize / 1048576.0);
 }
 
@@ -216,7 +218,8 @@ static void note_activity(bool drew)
 static bool any_window_showing(void)
 {
     for (UiWindow *window = windows; window; window = window->next)
-        if (!window->destroyed && window->handle && IsWindowVisible(window->handle) && !IsIconic(window->handle)) return true;
+        if (!window->destroyed && window->handle && IsWindowVisible(window->handle) && !IsIconic(window->handle))
+            return true;
     return false;
 }
 
@@ -626,7 +629,8 @@ static LRESULT hit_test(UiWindow *window, LPARAM lparam)
     float scale = ui_window_scale(window);
     float x = point.x / scale, y = point.y / scale;
     UiElement *under = element_at(window, x, y);
-    if (under && under == window->maximize_button && !under->disabled && ui_is_windows_11()) return HTMAXBUTTON;
+    if (under && under == window->maximize_button && !under->disabled && ui_is_windows_11())
+        return HTMAXBUTTON;
     if (y < window->options.caption_height && !under) return HTCAPTION;
     return HTCLIENT;
 }
@@ -832,7 +836,8 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
             window->active = LOWORD(wparam) != WA_INACTIVE;
             if (window->active) apply_appearance(window, false);
             ui_window_repaint(window);
-            if (window->options.activated) window->options.activated(window, window->options.context, window->active);
+            if (window->options.activated)
+                window->options.activated(window, window->options.context, window->active);
             return 0;
         case WM_MOUSEMOVE:
             on_mouse_move(window, lparam, false);

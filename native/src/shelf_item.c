@@ -414,7 +414,8 @@ bool shelf_item_refresh_availability(ShelfItem *item)
 bool file_size_of(const wchar_t *path, long long *size)
 {
     WIN32_FILE_ATTRIBUTE_DATA data;
-    if (!io_get_attributes_ex(path, GetFileExInfoStandard, &data) || (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    if (!io_get_attributes_ex(path, GetFileExInfoStandard, &data) || (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return false;
     *size = ((long long)data.nFileSizeHigh << 32) | data.nFileSizeLow;
     return true;
 }
@@ -573,7 +574,8 @@ bool folder_measure(const wchar_t *path, int *children, bool *has_size, long lon
             continue;
         }
         walk.size += ((long long)found.nFileSizeHigh << 32) | found.nFileSizeLow;
-        if (++walk.files > FOLDER_MAXIMUM_FILES || GetTickCount64() - walk.started > FOLDER_SIZE_BUDGET_MS) walk.exceeded = true;
+        if (++walk.files > FOLDER_MAXIMUM_FILES || GetTickCount64() - walk.started > FOLDER_SIZE_BUDGET_MS)
+            walk.exceeded = true;
     } while (FindNextFileW(search, &found));
     FindClose(search);
     if (!ok) return false;

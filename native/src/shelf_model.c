@@ -61,7 +61,8 @@ static void changed(ShelfModel *model, ShelfChange change)
 
 static void notify(ShelfModel *model, const wchar_t *message, bool success)
 {
-    if (!model->released && model->events.notify && message) model->events.notify(model->events.context, message, success);
+    if (!model->released && model->events.notify && message)
+        model->events.notify(model->events.context, message, success);
 }
 
 int shelf_model_index_of(const ShelfModel *model, const ShelfItem *item)
@@ -294,7 +295,8 @@ typedef struct ValueIndex
 
 static void value_index_add(ValueIndex *index, const ShelfItem *item)
 {
-    if (index->sorted) text_set_add(shelf_item_is_file_system(item) ? &index->paths : &index->texts, item->value);
+    if (index->sorted)
+        text_set_add(shelf_item_is_file_system(item) ? &index->paths : &index->texts, item->value);
 }
 
 static void value_index_begin(ValueIndex *index, const ShelfModel *model, int incoming)
@@ -380,8 +382,10 @@ ShelfAddSummary shelf_model_add(ShelfModel *model, DropReadResult *result)
 
 wchar_t *shelf_add_summary_message(ShelfAddSummary summary)
 {
-    if (summary.added == 0 && summary.duplicates > 0 && summary.unavailable == 0) return wcs_dup(S(STR_AlreadyOnShelf));
-    if (summary.added == 0) return wcs_dup(S(summary.unavailable > 0 ? STR_ItemsUnavailable : STR_NothingToAdd));
+    if (summary.added == 0 && summary.duplicates > 0 && summary.unavailable == 0)
+        return wcs_dup(S(STR_AlreadyOnShelf));
+    if (summary.added == 0)
+        return wcs_dup(S(summary.unavailable > 0 ? STR_ItemsUnavailable : STR_NothingToAdd));
     WStr message = {0};
     wchar_t *added = str_added(summary.added);
     wstr_append(&message, added);
@@ -642,7 +646,8 @@ wchar_t *shelf_item_file_name(const ShelfItem *item)
     }
     free(source);
     // 截在了一个占两个 UTF-16 单元的字符中间时去掉留下的半个：文件名里不能有落单的代理项。
-    if (builder.length > 0 && IS_HIGH_SURROGATE(builder.data[builder.length - 1])) builder.data[--builder.length] = 0;
+    if (builder.length > 0 && IS_HIGH_SURROGATE(builder.data[builder.length - 1]))
+        builder.data[--builder.length] = 0;
     // 去掉首尾的空格和点。
     wchar_t *stem = builder.data;
     while (*stem == L' ' || *stem == L'.') stem++;
@@ -831,7 +836,8 @@ static void remove_shown(ShelfModel *model, ShelfItem *const *items, int count)
     for (int index = 0; index < model->count; index++) model->items[index]->marked = false;
     if (removing_count > 0)
     {
-        if (model->events.remove_visibly && !model->released) model->events.remove_visibly(model->events.context, removing, removing_count);
+        if (model->events.remove_visibly && !model->released)
+            model->events.remove_visibly(model->events.context, removing, removing_count);
         else shelf_removal_free(shelf_model_remove(model, removing, removing_count));
     }
     free(removing);
@@ -859,7 +865,8 @@ static void remove_when_gone(void *data)
                 model->leaving[at] = model->leaving[--model->leaving_count];
                 break;
             }
-        if (!model->released && shelf_model_contains(model, item) && !shelf_item_refresh_availability(item)) gone[gone_count++] = item;
+        if (!model->released && shelf_model_contains(model, item) && !shelf_item_refresh_availability(item))
+            gone[gone_count++] = item;
     }
     if (gone_count > 0) remove_shown(model, gone, gone_count);
     for (int index = 0; index < check->count; index++) shelf_item_release(check->items[index]);
@@ -881,7 +888,8 @@ void shelf_model_apply_drag_out(ShelfModel *model, ShelfItem *const *dragged, in
         for (int index = 0; index < count; index++)
         {
             ShelfItem *item = dragged[index];
-            if (shelf_item_is_file_system(item) && shelf_item_refresh_availability(item)) check->items[check->count++] = shelf_item_retain(item);
+            if (shelf_item_is_file_system(item) && shelf_item_refresh_availability(item))
+                check->items[check->count++] = shelf_item_retain(item);
             else gone[gone_count++] = item;
         }
         remove_shown(model, gone, gone_count);
@@ -898,7 +906,8 @@ void shelf_model_apply_drag_out(ShelfModel *model, ShelfItem *const *dragged, in
         task_delay(REMOVE_WHEN_GONE_DELAY, remove_when_gone, check);
         return;
     }
-    if ((result == DRAG_OUT_COPIED || result == DRAG_OUT_LINKED) && remove_copied) remove_shown(model, dragged, count);
+    if ((result == DRAG_OUT_COPIED || result == DRAG_OUT_LINKED) && remove_copied)
+        remove_shown(model, dragged, count);
 }
 
 void shelf_model_keep_temporary_files(ShelfModel *model)
@@ -1046,7 +1055,8 @@ void shelf_model_reveal(ShelfModel *model, ShelfItem *const *items, int count)
 static int index_of_path(const ShelfModel *model, const wchar_t *path)
 {
     for (int index = 0; index < model->count; index++)
-        if (shelf_item_is_file_system(model->items[index]) && path_equal(model->items[index]->value, path)) return index;
+        if (shelf_item_is_file_system(model->items[index]) && path_equal(model->items[index]->value, path))
+            return index;
     return -1;
 }
 
@@ -1172,8 +1182,10 @@ static void action_done(QuickActionResult *result, void *context)
     if (!model->released)
     {
         if (result->keeps_temporary_files) model->delay_cache_cleanup = true;
-        if (result->move_sources.count > 0) apply_moves(model, &result->move_sources, &result->move_destinations);
-        if (result->replaced_sources.count > 0) apply_replacements(model, &result->replaced_sources, &result->replaced_outputs);
+        if (result->move_sources.count > 0)
+            apply_moves(model, &result->move_sources, &result->move_destinations);
+        if (result->replaced_sources.count > 0)
+            apply_replacements(model, &result->replaced_sources, &result->replaced_outputs);
         if (result->produced_new_items && result->outputs.count > 0)
         {
             // 空置物架直接放入；已有内容时放进新的置物架，不和原来的项目混在一起。
@@ -1243,7 +1255,8 @@ void shelf_model_run_action(ShelfModel *model, const QuickAction *action, ShelfI
         shelf_model_convert_to_files(model, items, count);
         for (int index = 0; index < count; index++)
         {
-            if (shelf_item_is_file_system(items[index]) || shelf_model_contains(model, items[index])) continue;
+            if (shelf_item_is_file_system(items[index]) || shelf_model_contains(model, items[index]))
+                continue;
             for (int at = 0; at < model->count; at++)
             {
                 if (!wcs_equal(model->items[at]->id, items[index]->id)) continue;
@@ -1325,7 +1338,8 @@ static void availability_work(void *data)
     {
         check->present[index] = shelf_item_exists_on_disk(check->kinds[index], check->paths[index]);
         // 原来的路径找不到了：看看是不是在别处被改名或移动了。
-        if (!check->present[index]) check->moved[index] = find_moved_path(check->kinds[index], check->paths[index], &check->identities[index]);
+        if (!check->present[index])
+            check->moved[index] = find_moved_path(check->kinds[index], check->paths[index], &check->identities[index]);
     }
 }
 
@@ -1442,7 +1456,8 @@ wchar_t *shelf_model_stack_detail(ShelfModel *model)
     if (model->count == 1) return wcs_dup(shelf_item_detail(model->items[0]));
     long long total = 0;
     for (int index = 0; index < model->count; index++)
-        if (shelf_item_is_file_system(model->items[index]) && model->items[index]->has_size) total += model->items[index]->size_bytes;
+        if (shelf_item_is_file_system(model->items[index]) && model->items[index]->has_size)
+            total += model->items[index]->size_bytes;
     return total > 0 ? format_size(total) : wcs_dup(L"");
 }
 

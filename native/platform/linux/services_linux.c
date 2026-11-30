@@ -207,7 +207,8 @@ static bool launch_program(const wchar_t *program, const wchar_t *arguments_temp
     if (ok && !expanded_files) add_paths(argv, paths, NULL);
 
     g_ptr_array_add(argv, NULL);
-    if (ok) ok = g_spawn_async(NULL, (char **)argv->pdata, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error);
+    if (ok)
+        ok = g_spawn_async(NULL, (char **)argv->pdata, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error);
     g_ptr_array_free(argv, TRUE);
     if (!ok && error)
     {
@@ -441,7 +442,8 @@ static void image_work(void *data)
     }
     if (done == 0)
     {
-        if (failed > 0) quick_action_result_fail(result, compress ? STR_ImageCompressFailed : STR_ImageConvertFailed);
+        if (failed > 0)
+            quick_action_result_fail(result, compress ? STR_ImageCompressFailed : STR_ImageConvertFailed);
         else if (compress)
         {
             wchar_t *size = str_image_size_text(custom->image_size_kb);
@@ -557,7 +559,8 @@ static void execute_fast(ExecuteFast *job)
             wstr_append(&text, paths->items[index]);
         }
         int count = paths->count;
-        if (count == 0) quick_action_result_fail(&result, request->has_temporary_files ? STR_AttachmentSaveFailed : STR_NoFilesToProcess);
+        if (count == 0)
+            quick_action_result_fail(&result, request->has_temporary_files ? STR_AttachmentSaveFailed : STR_NoFilesToProcess);
         else if (clipboard_set_text(text.data ? text.data : L""))
             quick_action_result_set(&result, true, count > 1 ? str_copied_paths(count) : wcs_dup(S(STR_CopiedPath)));
         else quick_action_result_fail(&result, STR_ClipboardBusyOtherApp);
@@ -567,7 +570,8 @@ static void execute_fast(ExecuteFast *job)
     else if (!request->action.is_custom && request->action.type == QUICK_ACTION_COMPRESS_ZIP)
     {
         wchar_t *directory = request->has_temporary_files ? persistent_output_directory() : NULL;
-        if (request->has_temporary_files && !directory) quick_action_result_fail(&result, STR_OutputFolderUnavailable);
+        if (request->has_temporary_files && !directory)
+            quick_action_result_fail(&result, STR_OutputFolderUnavailable);
         else
         {
             start_work(job, directory, false, true);
@@ -612,7 +616,8 @@ static void execute_fast(ExecuteFast *job)
     }
     else if (!request->action.is_custom && request->action.type == QUICK_ACTION_REVEAL)
     {
-        if (shell_open_folder_and_select(&request->paths)) quick_action_result_set(&result, true, wcs_dup(S(STR_ShownInExplorer)));
+        if (shell_open_folder_and_select(&request->paths))
+            quick_action_result_set(&result, true, wcs_dup(S(STR_ShownInExplorer)));
         else quick_action_result_fail(&result, STR_CannotOpenFolder);
     }
     else if (request->action.is_custom && (request->action.custom.kind == CUSTOM_ACTION_COMPRESS_IMAGE ||
@@ -652,7 +657,8 @@ void quick_action_execute(QuickActionRequest *request, QuickActionDone done, voi
     // 和 Windows 版一样，先把不存在（已移动、已删除）的项目去掉。
     StrList available = {0};
     for (int index = 0; index < job->request.paths.count; index++)
-        if (path_is_available(job->request.paths.items[index])) strlist_add(&available, job->request.paths.items[index]);
+        if (path_is_available(job->request.paths.items[index]))
+            strlist_add(&available, job->request.paths.items[index]);
     strlist_clear(&job->request.paths);
     job->request.paths = available;
     if (available.count == 0)

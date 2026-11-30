@@ -131,7 +131,8 @@ int shelf_peek_stack(int top, int height, RECT work, const int *busy, int busy_c
         for (int other = 0; other < busy_count && free_here; other++)
             free_here = candidate >= busy[2 * other + 1] || candidate + height <= busy[2 * other];
         int distance = abs(candidate - top);
-        if (!free_here || (best_distance >= 0 && (distance > best_distance || (distance == best_distance && candidate < best)))) continue;
+        if (!free_here || (best_distance >= 0 && (distance > best_distance || (distance == best_distance && candidate < best))))
+            continue;
         best = candidate;
         best_distance = distance;
     }
@@ -169,7 +170,8 @@ static Pose shelf_pose(const Peek *peek, GfxSize size)
     // 平时：转过 REST_ANGLE，左下的圆角露出 REST_OUT；露出的三角形（按没有圆角算）上下居中。
     float sharp_out = REST_OUT + r * (c + s - 1);
     float corner_y = middle + sharp_out * (c / s - s / c) / 2;
-    float rest_x = edge_x - REST_OUT + r + (a - r) * c + (b - r) * s, rest_y = corner_y + a * s - b * c;
+    float rest_x = edge_x - REST_OUT + r + (a - r) * c + (b - r) * s;
+    float rest_y = corner_y + a * s - b * c;
     // 悬停：转正，露出 HOVER_OUT 宽的一条，上下居中。中间那几帧露出来的是梯形。
     float hover_x = edge_x - HOVER_OUT + a;
     float t = (float)peek->hover.value;
@@ -210,7 +212,8 @@ static void count_text(const Peek *peek, wchar_t *text, size_t size)
 
 static void draw_fitted(GfxImage *image, float center_x, float center_y, float box)
 {
-    float width = (float)gfx_image_width(image), height = (float)gfx_image_height(image);
+    float width = (float)gfx_image_width(image);
+    float height = (float)gfx_image_height(image);
     float fit = width > 0 && height > 0 ? fminf(box / width, box / height) : 1;
     width *= fit;
     height *= fit;
@@ -247,7 +250,8 @@ static void paint_shelf_corner(const Peek *peek, GfxSize size)
     gfx_stroke_rounded(rect, RADIUS, theme_color(THEME_FLYOUT_BORDER), 1);
     // 图标：平时在露出来的那个圆角里，转正后在露出来的那一条中间。先按贴右边、露出下面的角算，再镜像。
     float t = (float)peek->hover.value;
-    float x = -SHELF_WIDTH / 2 + CORNER_INSET + (HOVER_OUT / 2 - CORNER_INSET) * t, y = (SHELF_HEIGHT / 2 - CORNER_INSET) * (1 - t);
+    float x = -SHELF_WIDTH / 2 + CORNER_INSET + (HOVER_OUT / 2 - CORNER_INSET) * t;
+    float y = (SHELF_HEIGHT / 2 - CORNER_INSET) * (1 - t);
     // 数量在图标靠露出的那条长边的一侧：平时三角形沿着这条边伸得最长。
     float badge_x = x - 3, badge_y = y - 20;
     if (!peek->lower) y = -y, badge_y = -badge_y;
@@ -528,14 +532,16 @@ static void place(Peek *peek)
     {
         probe = (POINT){ anchor_rect.left + (anchor_rect.right - anchor_rect.left) / 2, anchor_rect.top + (anchor_rect.bottom - anchor_rect.top) / 2 };
         // 光标在同一块屏幕上时还是和光标一样高。
-        if (MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST) == MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST)) probe.y = cursor.y;
+        if (MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST) == MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST))
+            probe.y = cursor.y;
     }
     else anchor = NULL;
     HMONITOR monitor = MonitorFromPoint(probe, MONITOR_DEFAULTTONEAREST);
     MONITORINFO info = { .cbSize = sizeof(info) };
     GetMonitorInfoW(monitor, &info);
     double scale = scale_of(monitor);
-    int width = (int)lround(WINDOW_WIDTH * scale), height = (int)lround(WINDOW_HEIGHT * scale);
+    int width = (int)lround(WINDOW_WIDTH * scale);
+    int height = (int)lround(WINDOW_HEIGHT * scale);
     POINT at = shelf_peek_place(probe, info.rcWork, width, height, &peek->edge);
     if (anchor)
     {
@@ -547,7 +553,8 @@ static void place(Peek *peek)
     {
         Peek *other = &peeks[index];
         RECT rect;
-        if (other == peek || !other->shown || other->edge != peek->edge || !GetWindowRect(ui_window_handle(other->window), &rect)) continue;
+        if (other == peek || !other->shown || other->edge != peek->edge || !GetWindowRect(ui_window_handle(other->window), &rect))
+            continue;
         if (MonitorFromPoint((POINT){ rect.left, rect.top }, MONITOR_DEFAULTTONEAREST) != monitor) continue;
         busy[2 * busy_count] = rect.top;
         busy[2 * busy_count++ + 1] = rect.bottom;
@@ -598,7 +605,8 @@ static void add_to(Peek *peek, const StrList *added)
 {
     int before = peek->paths.count;
     for (int index = 0; index < added->count; index++)
-        if (strlist_index_of(&peek->paths, added->items[index], PATHS_IGNORE_CASE) < 0) strlist_add(&peek->paths, added->items[index]);
+        if (strlist_index_of(&peek->paths, added->items[index], PATHS_IGNORE_CASE) < 0)
+            strlist_add(&peek->paths, added->items[index]);
     if (peek->paths.count == 0 || (peek->shown && peek->paths.count == before)) return;
     FileSuit *suits = xalloc((size_t)peek->paths.count * sizeof(FileSuit));
     for (int index = 0; index < peek->paths.count; index++) suits[index] = file_suit_of_path(peek->paths.items[index]);
@@ -624,7 +632,8 @@ static Peek *free_peek(void)
 static bool already_shown(const wchar_t *path)
 {
     for (int index = 0; index < SHELF_PEEK_MAXIMUM; index++)
-        if (peeks[index].shown && strlist_index_of(&peeks[index].paths, path, PATHS_IGNORE_CASE) >= 0) return true;
+        if (peeks[index].shown && strlist_index_of(&peeks[index].paths, path, PATHS_IGNORE_CASE) >= 0)
+            return true;
     return false;
 }
 
@@ -675,7 +684,8 @@ void shelf_peek_add(const StrList *added)
     if (!shelf_peek_is_shown() && user_is_busy())
     {
         for (int index = 0; index < added->count; index++)
-            if (strlist_index_of(&waiting, added->items[index], PATHS_IGNORE_CASE) < 0) strlist_add(&waiting, added->items[index]);
+            if (strlist_index_of(&waiting, added->items[index], PATHS_IGNORE_CASE) < 0)
+                strlist_add(&waiting, added->items[index]);
         if (!waiting_scheduled)
         {
             waiting_scheduled = true;
@@ -751,7 +761,8 @@ void shelf_peek_apply_look(void)
             RECT rect;
             GetWindowRect(ui_window_handle(peek->window), &rect);
             float scale = ui_window_scale(peek->window);
-            int width = (int)lround(WINDOW_WIDTH * scale), height = (int)lround(WINDOW_HEIGHT * scale);
+            int width = (int)lround(WINDOW_WIDTH * scale);
+            int height = (int)lround(WINDOW_HEIGHT * scale);
             int x = peek->edge == EDGE_LEFT ? rect.left : rect.right - width;
             int y = (rect.top + rect.bottom) / 2 - height / 2;
             ui_window_place(peek->window, x, y, WINDOW_WIDTH, WINDOW_HEIGHT);

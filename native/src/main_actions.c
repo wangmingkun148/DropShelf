@@ -175,7 +175,8 @@ static void card_paint(UiElement *element, double time)
     bool cards = theme_is_cards();
     gfx_fill_rounded(bounds, 6, theme_color(card->drop_target ? THEME_ACCENT_FAINT : cards ? THEME_SETTING_ROW : THEME_CARD));
     gfx_stroke_rounded(bounds, 6, theme_color(card->drop_target ? THEME_ACCENT : cards ? THEME_SETTING_ROW_BORDER : THEME_CARD_BORDER), 1);
-    Color primary = theme_color(THEME_TEXT_PRIMARY), secondary = theme_color(THEME_TEXT_SECONDARY);
+    Color primary = theme_color(THEME_TEXT_PRIMARY);
+    Color secondary = theme_color(THEME_TEXT_SECONDARY);
     if (card->slot >= 0)
     {
         float y = bounds.top + 14;
@@ -189,7 +190,8 @@ static void card_paint(UiElement *element, double time)
             // 拖到上面时位置换成“替换/交换”。
             GfxTextStyle glyph = { GFX_FONT_ICON, 11, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
             GfxTextStyle text = { GFX_FONT_TEXT, 12, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
-            float glyph_width = gfx_text_measure(GLYPH_SWAP, &glyph, 0).width, text_width = gfx_text_measure(S(card->drop_hint), &text, 0).width;
+            float glyph_width = gfx_text_measure(GLYPH_SWAP, &glyph, 0).width;
+            float text_width = gfx_text_measure(S(card->drop_hint), &text, 0).width;
             float width = 8 + glyph_width + 5 + text_width + 10;
             float left = (row.left + row.right - width) / 2;
             GfxRect pill = { left, row.top, left + width, row.bottom };
@@ -207,11 +209,13 @@ static void card_paint(UiElement *element, double time)
         glyph.vertical = GFX_ALIGN_CENTER;
         float glyph_width = gfx_text_measure(card->glyph_text, &glyph, 0).width;
         gfx_text_draw(card->glyph_text, (GfxRect){ bounds.left + 16, bounds.top, bounds.left + 16 + glyph_width + 1, bounds.bottom }, &glyph, primary);
-        float left = bounds.left + 16 + glyph_width + 16, right = bounds.right - 12 - (card->edit ? 68 + 12 : 12);
+        float left = bounds.left + 16 + glyph_width + 16;
+        float right = bounds.right - 12 - (card->edit ? 68 + 12 : 12);
         GfxTextStyle title = title_style, description = small_style;
         title.align = description.align = GFX_ALIGN_START;
         description.vertical = GFX_ALIGN_START;
-        float title_height = line_height(&title), description_height = line_height(&description);
+        float title_height = line_height(&title);
+        float description_height = line_height(&description);
         float top = (bounds.top + bounds.bottom - title_height - 2 - description_height) / 2;
         gfx_text_draw(card->title, (GfxRect){ left, top, right, top + title_height }, &title, primary);
         top += title_height + 2;
@@ -490,7 +494,8 @@ static ActionCard *slot_at(float x, float y)
         float lx = x, ly = y;
         ui_element_to_local(child, &lx, &ly);
         GfxRect bounds = child->bounds;
-        if (lx >= bounds.left && lx < bounds.right && ly >= bounds.top && ly < bounds.bottom) return (ActionCard *)child;
+        if (lx >= bounds.left && lx < bounds.right && ly >= bounds.top && ly < bounds.bottom)
+            return (ActionCard *)child;
     }
     return NULL;
 }
@@ -601,7 +606,8 @@ void actions_paint_overlay(double time)
             GfxTextStyle text_style = { GFX_FONT_TEXT, 13, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
             float glyph_width = gfx_text_measure(glyph, &glyph_style_small, 0).width;
             GfxSize text_size = gfx_text_measure(text, &text_style, 0);
-            float width = 12 + glyph_width + 8 + text_size.width + 14, height = text_size.height + 11;
+            float width = 12 + glyph_width + 8 + text_size.width + 14;
+            float height = text_size.height + 11;
             float left = (size.width - width) / 2, top = size.height - 28 - height;
             gfx_push_opacity(hint);
             gfx_fill_rounded((GfxRect){ left, top, left + width, top + height }, 14, color);
@@ -618,7 +624,8 @@ void actions_paint_overlay(double time)
         GfxTextStyle text = { GFX_FONT_TEXT, 13, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
         float glyph_width = gfx_text_measure(ghost_glyph, &glyph, 0).width;
         GfxSize text_size = gfx_text_measure(ghost_title, &text, 0);
-        float width = 12 + glyph_width + 10 + text_size.width + 16, height = text_size.height + 17;
+        float width = 12 + glyph_width + 10 + text_size.width + 16;
+        float height = text_size.height + 17;
         GfxRect rect = { ghost_x, ghost_y, ghost_x + width, ghost_y + height };
         gfx_push_opacity(opacity);
         gfx_shadow(rect, 8, 18, 0, 4, COLOR_ARGB(56, 0, 0, 0));

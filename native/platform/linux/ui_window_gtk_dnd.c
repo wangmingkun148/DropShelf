@@ -29,7 +29,8 @@ static GdkDragAction drop_enter_motion(UiWindow *window, GdkDrop *drop, double x
     if (!window->drop_handler) return 0;
     GdkDragAction action = gdk_drop_get_actions(drop);
     if (!(action & (GDK_ACTION_COPY | GDK_ACTION_MOVE))) action = GDK_ACTION_COPY | GDK_ACTION_MOVE;
-    if (!window->drop_handler(window, window->drop_context, enter ? UI_DROP_ENTER : UI_DROP_MOTION, drop, NULL, x, y, &action)) return 0;
+    if (!window->drop_handler(window, window->drop_context, enter ? UI_DROP_ENTER : UI_DROP_MOTION, drop, NULL, x, y, &action))
+        return 0;
     // GTK 要一个确定的动作：处理函数没挑时，和 Windows 版一样优先复制。
     if (action & GDK_ACTION_COPY) return GDK_ACTION_COPY;
     if (action & GDK_ACTION_MOVE) return GDK_ACTION_MOVE;
@@ -158,7 +159,8 @@ static gboolean drag_guard_tick(gpointer data)
         window->drag_guard = 0;
         return G_SOURCE_REMOVE;
     }
-    if (g_get_monotonic_time() - window->drag_began_at < DRAG_GUARD_GRACE_MICROSECONDS) return G_SOURCE_CONTINUE;
+    if (g_get_monotonic_time() - window->drag_began_at < DRAG_GUARD_GRACE_MICROSECONDS)
+        return G_SOURCE_CONTINUE;
     if (take_over_for_x11())
     {
         window->drag_guard = 0;
@@ -174,7 +176,8 @@ static gboolean drag_guard_tick(gpointer data)
     }
     if (buttons != 0 || !window->drag_saw_button) return G_SOURCE_CONTINUE;
     if (!window->drag_released_at) window->drag_released_at = g_get_monotonic_time();
-    if (g_get_monotonic_time() - window->drag_released_at < DRAG_GUARD_RELEASE_DELAY_MICROSECONDS) return G_SOURCE_CONTINUE;
+    if (g_get_monotonic_time() - window->drag_released_at < DRAG_GUARD_RELEASE_DELAY_MICROSECONDS)
+        return G_SOURCE_CONTINUE;
     log_info(L"GTK 拖动没有收到结束通知：左键已经松开，按拖动结束收尾（动作 0x%x，数据源留着让接收方取完）",
         (unsigned)drag_result(window, window->drag));
     window->drag_guard = 0;
@@ -254,7 +257,8 @@ static void finish_stale_drag(UiWindow *window)
     xdnd_source_assist_finish();
     if (drag) gdk_drag_drop_done(drag, TRUE);
     release_drag_icon_label(window);
-    if (window->drag_end && data) window->drag_end(window, window->drag_context, data, drag_result(window, drag));
+    if (window->drag_end && data)
+        window->drag_end(window, window->drag_context, data, drag_result(window, drag));
 }
 
 static void release_drag_icon_label(UiWindow *window)
@@ -281,7 +285,8 @@ void ui_gtk_dnd_release_active(UiWindow *window)
 
 bool ui_drag_take_over(UiWindow *window)
 {
-    if (!window || window->destroyed || !window->drag_active || !window->drag_data || !window->drag_source) return false;
+    if (!window || window->destroyed || !window->drag_active || !window->drag_data || !window->drag_source)
+        return false;
     GtkDragSource *drag_source = window->drag_source;
     window->drag_taken_over = true;
     window->drag_active = false;
@@ -473,7 +478,8 @@ static void on_drag_begin(GtkDragSource *source, GdkDrag *drag, gpointer data)
         GtkWidget *icon = gtk_drag_icon_get_for_drag(drag);
         if (icon) gtk_drag_icon_set_child(GTK_DRAG_ICON(icon), window->drag_icon_label);
     }
-    if (!window->drag_guard) window->drag_guard = g_timeout_add(DRAG_GUARD_POLL_MILLISECONDS, drag_guard_tick, window);
+    if (!window->drag_guard)
+        window->drag_guard = g_timeout_add(DRAG_GUARD_POLL_MILLISECONDS, drag_guard_tick, window);
 }
 
 static gboolean on_drag_cancel(GtkDragSource *source, GdkDrag *drag, GdkDragCancelReason reason, gpointer data)
@@ -666,7 +672,8 @@ void ui_gtk_update_editor(UiWindow *window)
         const wchar_t *text = ui_textbox_text(focused);
         char *utf8 = utf8_from_wide(text ? text : L"", NULL);
         const char *current = gtk_editable_get_text(GTK_EDITABLE(window->editor));
-        if (utf8 && (!current || strcmp(current, utf8) != 0)) gtk_editable_set_text(GTK_EDITABLE(window->editor), utf8);
+        if (utf8 && (!current || strcmp(current, utf8) != 0))
+            gtk_editable_set_text(GTK_EDITABLE(window->editor), utf8);
         free(utf8);
     }
     editor_place(window);

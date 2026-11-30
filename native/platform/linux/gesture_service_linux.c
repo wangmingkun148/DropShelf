@@ -328,7 +328,8 @@ static void on_tick(void)
         if (edge_enabled && check_edge(x, y, now)) return;
         if (!shake_enabled) return;
         apply_sensitivity_if_changed();
-        if (!shake_detector_add_raw_sample(&detector, x, y, now, near_outer_edge(screen, screen_count, x, y))) return;
+        if (!shake_detector_add_raw_sample(&detector, x, y, now, near_outer_edge(screen, screen_count, x, y)))
+            return;
         triggered = true;
         notify(GESTURE_SHAKE, EDGE_NONE, (POINT){ x, y });
     }

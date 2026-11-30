@@ -284,13 +284,15 @@ wchar_t *quick_action_tooltip(const QuickAction *action)
 
 bool quick_action_shows_progress(const QuickAction *action)
 {
-    if (!action->is_custom) return action->type == QUICK_ACTION_COMPRESS_ZIP || action->type == QUICK_ACTION_MOVE_TO;
+    if (!action->is_custom)
+        return action->type == QUICK_ACTION_COMPRESS_ZIP || action->type == QUICK_ACTION_MOVE_TO;
     return action->custom.kind != CUSTOM_ACTION_OPEN_WITH;
 }
 
 bool quick_action_takes_text(const QuickAction *action)
 {
-    if (!action->is_custom) return action->type == QUICK_ACTION_COMPRESS_ZIP || action->type == QUICK_ACTION_MOVE_TO;
+    if (!action->is_custom)
+        return action->type == QUICK_ACTION_COMPRESS_ZIP || action->type == QUICK_ACTION_MOVE_TO;
     return action->custom.kind == CUSTOM_ACTION_FOLDER || action->custom.kind == CUSTOM_ACTION_OPEN_WITH;
 }
 

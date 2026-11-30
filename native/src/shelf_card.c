@@ -266,7 +266,8 @@ static double tilt_of(ScreenEdge edge)
 
 static CardKey edge_key(ScreenEdge edge, double tilt, EdgeStep step)
 {
-    double out_x = edge == EDGE_LEFT ? -1 : edge == EDGE_TOP ? 0 : 1, out_y = edge == EDGE_TOP ? -1 : 0;
+    double out_x = edge == EDGE_LEFT ? -1 : edge == EDGE_TOP ? 0 : 1;
+    double out_y = edge == EDGE_TOP ? -1 : 0;
     // 左右两边沿竖直方向偏，顶边沿水平方向偏。
     double across_x = fabs(out_y), across_y = fabs(out_x);
     CardKey result = key(step.ms, out_x * step.out + across_x * step.across, out_y * step.out + across_y * step.across, step.scale,
@@ -280,8 +281,10 @@ static CardKey edge_key(ScreenEdge edge, double tilt, EdgeStep step)
 static double outside(ScreenEdge edge, RECT target, RECT work, double dpi_scale, double angle, double grow)
 {
     double radians = angle * PI / 180;
-    double half_width = (target.right - target.left) / 2.0 / dpi_scale, half_height = (target.bottom - target.top) / 2.0 / dpi_scale;
-    double center_x = target.left + (target.right - target.left) / 2.0, center_y = target.top + (target.bottom - target.top) / 2.0;
+    double half_width = (target.right - target.left) / 2.0 / dpi_scale;
+    double half_height = (target.bottom - target.top) / 2.0 / dpi_scale;
+    double center_x = target.left + (target.right - target.left) / 2.0;
+    double center_y = target.top + (target.bottom - target.top) / 2.0;
     double across = cos(radians) * half_width + sin(radians) * half_height;
     double down = sin(radians) * half_width + cos(radians) * half_height;
     double gap, extent;
@@ -315,8 +318,10 @@ CardMotion card_motion_edge_in(ScreenEdge edge, RECT target, RECT work, double d
 
 CardMotion card_motion_peek_pop(RECT target, double dpi_scale, POINT from, double from_width, double from_height, double from_angle, ScreenEdge edge)
 {
-    double width = (target.right - target.left) / dpi_scale, height = (target.bottom - target.top) / dpi_scale;
-    double x = (from.x - (target.left + target.right) / 2.0) / dpi_scale, y = (from.y - (target.top + target.bottom) / 2.0) / dpi_scale;
+    double width = (target.right - target.left) / dpi_scale;
+    double height = (target.bottom - target.top) / dpi_scale;
+    double x = (from.x - (target.left + target.right) / 2.0) / dpi_scale;
+    double y = (from.y - (target.top + target.bottom) / 2.0) / dpi_scale;
     // 起手和角一样大（按面积算，两者长宽比不同）。
     double scale = width > 0 && height > 0 ? fmin(1, sqrt(from_width * from_height / (width * height))) : 0.3;
     // 像轮子一样往外滚：从右边出来逆时针转，从左边出来顺时针转，最后多转一点再回来。
@@ -603,14 +608,20 @@ void shelf_card_prewarm(void)
 // 逐帧取样而不是只看关键帧：转一整圈时中间斜着的那几帧比两头都宽。
 static RECT card_bounds(RECT target, RECT area, double dpi_scale, const CardMotion *motion)
 {
-    double center_x = target.left + (target.right - target.left) / 2.0, center_y = target.top + (target.bottom - target.top) / 2.0;
-    double half_width = (target.right - target.left) / 2.0, half_height = (target.bottom - target.top) / 2.0;
-    double left = target.left, top = target.top, right = target.right, bottom = target.bottom;
+    double center_x = target.left + (target.right - target.left) / 2.0;
+    double center_y = target.top + (target.bottom - target.top) / 2.0;
+    double half_width = (target.right - target.left) / 2.0;
+    double half_height = (target.bottom - target.top) / 2.0;
+    double left = target.left;
+    double top = target.top;
+    double right = target.right;
+    double bottom = target.bottom;
     double duration = card_motion_duration(motion);
     for (double ms = 0;; ms += 8)
     {
         CardKey key = card_motion_at(motion, fmin(ms, duration));
-        double cosine = fabs(cos(key.angle * PI / 180)), sine = fabs(sin(key.angle * PI / 180));
+        double cosine = fabs(cos(key.angle * PI / 180));
+        double sine = fabs(sin(key.angle * PI / 180));
         double grow = key.scale * CARD_LIFT;
         double extent_x = (cosine * half_width + sine * half_height) * grow;
         double extent_y = (sine * half_width + cosine * half_height) * grow;

@@ -100,7 +100,8 @@ void ui_element_to_local(const UiElement *element, float *x, float *y)
     for (int index = depth - 1; index >= 0; index--)
     {
         GfxMatrix inverse;
-        if (chain[index]->transformed && gfx_matrix_invert(chain[index]->transform, &inverse)) gfx_matrix_apply(inverse, x, y);
+        if (chain[index]->transformed && gfx_matrix_invert(chain[index]->transform, &inverse))
+            gfx_matrix_apply(inverse, x, y);
     }
 }
 
@@ -209,7 +210,8 @@ void ui_paint(UiElement *element, double time)
     if (element->clip)
     {
         GfxRect clip = clip_bounds(element);
-        if (element->clip_radius > 0) gfx_push_layer(clip, element->clip_radius, merged ? element->opacity : 1);
+        if (element->clip_radius > 0)
+            gfx_push_layer(clip, element->clip_radius, merged ? element->opacity : 1);
         else gfx_push_clip(clip);
     }
     if (!element->type->paints_children)
@@ -351,7 +353,8 @@ static void stack_arrange(UiElement *element)
         element->bounds.left + stack->padding_left, element->bounds.top + stack->padding_top,
         element->bounds.right - stack->padding_right, element->bounds.bottom - stack->padding_bottom
     };
-    float inner_width = maximum(inner.right - inner.left, 0), inner_height = maximum(inner.bottom - inner.top, 0);
+    float inner_width = maximum(inner.right - inner.left, 0);
+    float inner_height = maximum(inner.bottom - inner.top, 0);
     int count = visible_children(element);
     float gaps = count > 1 ? stack->spacing * (count - 1) : 0;
 
@@ -386,7 +389,8 @@ static void stack_arrange(UiElement *element)
                                               : inner_width - child->margin_left - child->margin_right;
         float cross_size = stack->horizontal ? child->desired.height : child->desired.width;
         float cross_start = stack->horizontal ? inner.top + child->margin_top : inner.left + child->margin_left;
-        if (child->cross == UI_CROSS_STRETCH || cross_size > cross_space) cross_size = maximum(cross_space, 0);
+        if (child->cross == UI_CROSS_STRETCH || cross_size > cross_space)
+            cross_size = maximum(cross_space, 0);
         else if (child->cross == UI_CROSS_CENTER) cross_start += (cross_space - cross_size) / 2;
         else if (child->cross == UI_CROSS_END) cross_start += cross_space - cross_size;
 
@@ -577,7 +581,8 @@ static GfxSize button_measure(UiElement *element, float available)
     (void)available;
     UiButton *button = (UiButton *)element;
     if (button->kind == UI_BUTTON_ICON) return (GfxSize){ 32, 32 };
-    if (button->kind == UI_BUTTON_CAPTION || button->kind == UI_BUTTON_CAPTION_CLOSE) return (GfxSize){ 46, 32 };
+    if (button->kind == UI_BUTTON_CAPTION || button->kind == UI_BUTTON_CAPTION_CLOSE)
+        return (GfxSize){ 46, 32 };
     GfxTextStyle style = button_text_style(button);
     GfxSize text = gfx_text_measure(text_get(&button->text), &style, 0);
     float glyph = button->glyph ? button->glyph_size + 8 : 0;
@@ -590,8 +595,11 @@ static void button_paint(UiElement *element, double time)
 {
     (void)time;
     UiButton *button = (UiButton *)element;
-    Color fill = COLOR_TRANSPARENT, border = COLOR_TRANSPARENT, text = theme_color(THEME_TEXT_PRIMARY);
-    bool hovered = element->hovered && !element->disabled, pressed = element->pressed && element->hovered;
+    Color fill = COLOR_TRANSPARENT;
+    Color border = COLOR_TRANSPARENT;
+    Color text = theme_color(THEME_TEXT_PRIMARY);
+    bool hovered = element->hovered && !element->disabled;
+    bool pressed = element->pressed && element->hovered;
     float radius = theme_is_cards() ? 6.0f : 4.0f;
     switch (button->kind)
     {
@@ -625,7 +633,8 @@ static void button_paint(UiElement *element, double time)
             }
             break;
     }
-    if (button->color != THEME_COLOR_COUNT && !element->disabled && !pressed) text = theme_color(button->color);
+    if (button->color != THEME_COLOR_COUNT && !element->disabled && !pressed)
+        text = theme_color(button->color);
     if (element->disabled) text = theme_color(THEME_TEXT_DISABLED);
     gfx_fill_rounded(element->bounds, radius, fill);
     gfx_stroke_rounded(element->bounds, radius, border, 1);

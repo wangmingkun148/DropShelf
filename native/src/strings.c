@@ -284,13 +284,15 @@ wchar_t *str_status_running_detail(int trigger, const wchar_t *hotkey)
             chinese_template = L"拖住文件并快速晃动鼠标{0}";
             english_template = L"Drag a file and shake the mouse{0}";
             if (hotkey) swprintf(chinese_tail, ARRAYSIZE(chinese_tail), L"，或按 %ls 打开置物架", hotkey);
-            if (hotkey) swprintf(english_tail, ARRAYSIZE(english_tail), L", or press %ls to open a shelf", hotkey);
+            if (hotkey)
+                swprintf(english_tail, ARRAYSIZE(english_tail), L", or press %ls to open a shelf", hotkey);
             break;
         case TRIGGER_EDGE:
             chinese_template = L"把文件拖到屏幕边缘停一下{0}";
             english_template = L"Drag a file to the edge of the screen and pause{0}";
             if (hotkey) swprintf(chinese_tail, ARRAYSIZE(chinese_tail), L"，或按 %ls 打开置物架", hotkey);
-            if (hotkey) swprintf(english_tail, ARRAYSIZE(english_tail), L", or press %ls to open a shelf", hotkey);
+            if (hotkey)
+                swprintf(english_tail, ARRAYSIZE(english_tail), L", or press %ls to open a shelf", hotkey);
             break;
         default:
             chinese_template = L"拖住文件晃一晃，或拖到屏幕边缘停一下{0}";

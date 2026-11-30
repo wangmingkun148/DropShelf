@@ -242,7 +242,8 @@ static void on_move(void)
     if (edge_enabled && check_edge(point, now)) return;
     if (!shake_enabled) return;
     apply_sensitivity_if_changed();
-    if (!shake_detector_add_raw_sample(&detector, point.x, point.y, now, is_near_outer_screen_edge(point))) return;
+    if (!shake_detector_add_raw_sample(&detector, point.x, point.y, now, is_near_outer_screen_edge(point)))
+        return;
 
     triggered = true;
     stop_edge_timer();

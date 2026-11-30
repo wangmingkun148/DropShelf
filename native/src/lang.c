@@ -182,7 +182,8 @@ bool language_resolve_is_chinese(int mode, LANGID ui_language)
 
 bool language_is_chinese(void)
 {
-    if (current_is_chinese < 0) current_is_chinese = language_resolve_is_chinese(current_mode, GetUserDefaultUILanguage());
+    if (current_is_chinese < 0)
+        current_is_chinese = language_resolve_is_chinese(current_mode, GetUserDefaultUILanguage());
     return current_is_chinese == 1;
 }
 
@@ -266,7 +267,8 @@ void language_packs_reload(const wchar_t *user_directory)
     load_packs_from(user_directory);
     free(bundled);
     free(base);
-    if (available_count > 1) qsort(available_packs, (size_t)available_count, sizeof(LanguagePack *), compare_pack_names);
+    if (available_count > 1)
+        qsort(available_packs, (size_t)available_count, sizeof(LanguagePack *), compare_pack_names);
 }
 
 int language_packs_count(void)
@@ -357,9 +359,11 @@ wchar_t *trf(const LocFormat *chinese, const LocFormat *english)
     {
         source = current_pack->from_chinese ? chinese : english;
         const wchar_t *translated = language_pack_find(current_pack, source->template_text);
-        if (translated && loc_format(&text, translated, source->arguments, source->count)) return wstr_take(&text);
+        if (translated && loc_format(&text, translated, source->arguments, source->count))
+            return wstr_take(&text);
     }
-    if (!loc_format(&text, source->template_text, source->arguments, source->count)) wstr_append(&text, source->template_text);
+    if (!loc_format(&text, source->template_text, source->arguments, source->count))
+        wstr_append(&text, source->template_text);
     return wstr_take(&text);
 }
 

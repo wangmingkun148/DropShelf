@@ -60,7 +60,8 @@ bool shelves_contain_point(POINT point)
     for (ShelfWindow *shelf = open_shelves; shelf; shelf = shelf->next)
     {
         RECT rect;
-        if (shelf_window_is_visible(shelf) && GetWindowRect(shelf->handle, &rect) && PtInRect(&rect, point)) return true;
+        if (shelf_window_is_visible(shelf) && GetWindowRect(shelf->handle, &rect) && PtInRect(&rect, point))
+            return true;
     }
     return false;
 }
@@ -87,7 +88,8 @@ void shelves_on_closed(ShelfWindow *shelf)
 static bool any_busy(void)
 {
     for (ShelfWindow *shelf = open_shelves; shelf; shelf = shelf->next)
-        if (shelf_window_is_animating(shelf) || (shelf->model->opened_by_gesture && shelf_window_is_reusable(shelf))) return true;
+        if (shelf_window_is_animating(shelf) || (shelf->model->opened_by_gesture && shelf_window_is_reusable(shelf)))
+            return true;
     return false;
 }
 
@@ -176,12 +178,15 @@ ShelfWindow *shelves_open_from_peek(ScreenEdge edge, const ShelfPopOrigin *origi
     double offset = (PEEK_GAP + width / 2) * scale;
     POINT center = { (LONG)lround(edge == EDGE_LEFT ? info.rcWork.left + offset : info.rcWork.right - offset), origin->center.y };
     // 不盖住已经开着的置物架（一个文件一个置物架时可能接连点开好几个）：上下挪到最近的空处，隔开一点。
-    int pixel_width = (int)lround(width * scale), pixel_height = (int)lround(height * scale), gap = (int)lround(PEEK_SPACING * scale);
+    int pixel_width = (int)lround(width * scale);
+    int pixel_height = (int)lround(height * scale);
+    int gap = (int)lround(PEEK_SPACING * scale);
     int busy[2 * 16], busy_count = 0;
     for (ShelfWindow *other = open_shelves; other && busy_count < 16; other = other->next)
     {
         RECT rect;
-        if (other == shelf || !shelf_window_is_visible(other) || !GetWindowRect(other->handle, &rect)) continue;
+        if (other == shelf || !shelf_window_is_visible(other) || !GetWindowRect(other->handle, &rect))
+            continue;
         if (rect.right <= center.x - pixel_width / 2 || rect.left >= center.x + pixel_width / 2) continue;
         busy[2 * busy_count] = rect.top - gap;
         busy[2 * busy_count++ + 1] = rect.bottom + gap;
@@ -264,7 +269,8 @@ static void close_unused(void *data)
     ShelfWindow *closing[32];
     int count = 0;
     for (ShelfWindow *shelf = open_shelves; shelf && count < 32; shelf = shelf->next)
-        if (shelf->model->opened_by_gesture && shelf_window_is_reusable(shelf) && !shelf->dragging_out) closing[count++] = shelf_window_retain(shelf);
+        if (shelf->model->opened_by_gesture && shelf_window_is_reusable(shelf) && !shelf->dragging_out)
+            closing[count++] = shelf_window_retain(shelf);
     for (int index = 0; index < count; index++)
     {
         shelf_window_close_animated(closing[index]);

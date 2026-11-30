@@ -41,7 +41,8 @@ static DWORD preferred_effect(DWORD allowed)
 static void set_description(ShelfWindow *shelf, DropImageType type, const wchar_t *message)
 {
     // 拖动途中系统不停地来问，说明没变时不用重新设置。
-    if (shelf->has_last_description && shelf->last_description_type == type && wcs_equal(shelf->last_description, message)) return;
+    if (shelf->has_last_description && shelf->last_description_type == type && wcs_equal(shelf->last_description, message))
+        return;
     shelf->has_last_description = true;
     shelf->last_description_type = type;
     shelf->last_description = message;
@@ -105,7 +106,8 @@ static int hit_test_tiles(ShelfWindow *shelf, float x, float y)
     for (int index = 0; index < shelf->actions.count; index++)
     {
         GfxRect tile = shelf->layout.tiles[index];
-        if (x >= tile.left - 3 && y >= tile.top - 3 && x <= tile.right + 3 && y <= tile.bottom + 3) return index;
+        if (x >= tile.left - 3 && y >= tile.top - 3 && x <= tile.right + 3 && y <= tile.bottom + 3)
+            return index;
     }
     return -1;
 }
@@ -329,9 +331,11 @@ static HRESULT STDMETHODCALLTYPE target_drag_enter(IDropTarget *self, IDataObjec
         shelf->drag_from_shelf = !shelf->drag_from_self && shelf_drag_session_from(data) != NULL;
         shelf->drag_kind = shelf->drag_from_self ? DROP_NONE : drop_classify(data);
 #ifdef LOOK_VARIANT_CARDS
-        if (!shelf->drag_from_self && shelf->drag_kind != DROP_NONE && !shelf->model->busy) shelf_show_drop_overlay(shelf, data, 0);
+        if (!shelf->drag_from_self && shelf->drag_kind != DROP_NONE && !shelf->model->busy)
+            shelf_show_drop_overlay(shelf, data, 0);
 #else
-        if (!shelf->drag_from_self && shelf->drag_kind != DROP_NONE && !shelf->model->busy) shelf_show_drop_overlay(shelf);
+        if (!shelf->drag_from_self && shelf->drag_kind != DROP_NONE && !shelf->model->busy)
+            shelf_show_drop_overlay(shelf);
 #endif
     }
     // 出场期间拖出窗口又回来时，拖入的状态还留着，只需要重新接上拖动图像和说明。
@@ -568,7 +572,8 @@ void shelf_begin_drag_out(ShelfWindow *shelf, ShelfItem **items, int count)
         {
             // 聊天软件和浏览器常在放下之后才读取文件，临时附件要多保留一会儿。
             for (int index = 0; index < dragged_count; index++)
-                if (dragged[index]->temporary || !shelf_item_is_file_system(dragged[index])) shelf_model_keep_temporary_files(model);
+                if (dragged[index]->temporary || !shelf_item_is_file_system(dragged[index]))
+                    shelf_model_keep_temporary_files(model);
             shelf_model_apply_drag_out(model, dragged, dragged_count, outcome.result, shelf_close_when_empty());
         }
         else if (outcome.refused && dragged_count > 0)
@@ -577,7 +582,8 @@ void shelf_begin_drag_out(ShelfWindow *shelf, ShelfItem **items, int count)
             for (int index = 0; index < dragged_count && all_text; index++) all_text = !shelf_item_is_file_system(dragged[index]);
             POINT cursor;
             GetCursorPos(&cursor);
-            if (all_text && !shelves_contain_point(cursor)) shelf_offer_convert(shelf, dragged, dragged_count);
+            if (all_text && !shelves_contain_point(cursor))
+                shelf_offer_convert(shelf, dragged, dragged_count);
         }
     }
     model->dragging_out = false;
@@ -1155,7 +1161,8 @@ static void drag_out_finished(UiWindow *window, void *context, void *data, GdkDr
                 for (int index = 0; index < out->count; index++)
                 {
                     int part = out->parts ? out->parts[index] : 0;
-                    if (part >= 0 && part < 32 && (delivered >> part & 1u)) sent[sent_count++] = out->items[index];
+                    if (part >= 0 && part < 32 && (delivered >> part & 1u))
+                        sent[sent_count++] = out->items[index];
                 }
                 log_info(L"拖出：X11 拖动源确认送到 %d / %d 项", sent_count, out->count);
             }
@@ -1163,7 +1170,8 @@ static void drag_out_finished(UiWindow *window, void *context, void *data, GdkDr
             for (int index = 0; index < sent_count; index++)
                 if (sent[index]->temporary || !shelf_item_is_file_system(sent[index]))
                     shelf_model_keep_temporary_files(shelf->model);
-            if (sent_count > 0) shelf_model_apply_drag_out(shelf->model, sent, sent_count, result, shelf_close_when_empty());
+            if (sent_count > 0)
+                shelf_model_apply_drag_out(shelf->model, sent, sent_count, result, shelf_close_when_empty());
             if (sent != out->items) free(sent);
         }
         shelf_restore_dimmed(shelf);

@@ -200,13 +200,15 @@ wchar_t *persistent_output_directory(void)
 {
     wchar_t *directory = NULL;
     PWSTR known = NULL;
-    if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_CREATE, NULL, &known)) && known && *known) directory = wcs_dup(known);
+    if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_CREATE, NULL, &known)) && known && *known)
+        directory = wcs_dup(known);
     CoTaskMemFree(known);
     if (!directory)
     {
         wchar_t *profile = env_get(L"USERPROFILE");
         if (profile) directory = path_join(profile, L"Downloads");
-        else if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Documents, 0, NULL, &known)) && known) directory = wcs_dup(known);
+        else if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Documents, 0, NULL, &known)) && known)
+            directory = wcs_dup(known);
         if (!profile) CoTaskMemFree(known);
         free(profile);
     }
@@ -349,7 +351,8 @@ static FileOpResults run_each(const StrList *sources, const wchar_t *destination
             bool inside = path_is_same_or_inside(destination, source);
             if (!inside)
             {
-                wchar_t *real_destination = resolve_links(destination), *real_source = resolve_links(source);
+                wchar_t *real_destination = resolve_links(destination);
+                wchar_t *real_source = resolve_links(source);
                 inside = same_or_inside(real_destination, real_source);
                 free(real_destination);
                 free(real_source);

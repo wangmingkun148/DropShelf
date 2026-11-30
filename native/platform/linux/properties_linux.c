@@ -34,8 +34,10 @@ static wchar_t *format_size(long long bytes)
 {
     wchar_t text[64];
     if (bytes < 1024) swprintf(text, 64, L"%lld B", bytes);
-    else if (bytes < 1024LL * 1024) swprintf(text, 64, L"%lld.%lld KB", bytes / 1024, bytes % 1024 * 10 / 1024);
-    else if (bytes < 1024LL * 1024 * 1024) swprintf(text, 64, L"%lld.%lld MB", bytes / (1024 * 1024), bytes % (1024 * 1024) * 10 / (1024 * 1024));
+    else if (bytes < 1024LL * 1024)
+        swprintf(text, 64, L"%lld.%lld KB", bytes / 1024, bytes % 1024 * 10 / 1024);
+    else if (bytes < 1024LL * 1024 * 1024)
+        swprintf(text, 64, L"%lld.%lld MB", bytes / (1024 * 1024), bytes % (1024 * 1024) * 10 / (1024 * 1024));
     else swprintf(text, 64, L"%lld.%lld GB", bytes / (1024LL * 1024 * 1024), bytes % (1024LL * 1024 * 1024) * 10 / (1024LL * 1024 * 1024));
     return wcs_dup(text);
 }
@@ -57,7 +59,8 @@ static wchar_t *type_text(const wchar_t *path)
     if (!dot || !dot[1]) return wcs_dup(S(STR_PropertiesFile));
     wchar_t extension[16];
     size_t length = wcslen(dot + 1);
-    if (length >= sizeof(extension) / sizeof(extension[0])) length = sizeof(extension) / sizeof(extension[0]) - 1;
+    if (length >= sizeof(extension) / sizeof(extension[0]))
+        length = sizeof(extension) / sizeof(extension[0]) - 1;
     for (size_t index = 0; index < length; index++) extension[index] = (wchar_t)towupper((wint_t)dot[index + 1]);
     extension[length] = 0;
     return str_file_type(extension);

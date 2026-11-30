@@ -266,7 +266,8 @@ static void remember_gone(WatchState *state, const wchar_t *path, bool was_pendi
 static bool was_replaced(WatchState *state, const wchar_t *path, ULONGLONG now)
 {
     for (int index = state->gone_count - 1; index >= 0; index--)
-        if (now - state->gone[index].at <= GONE_MEMORY && _wcsicmp(state->gone[index].path, path) == 0) return !state->gone[index].was_pending;
+        if (now - state->gone[index].at <= GONE_MEMORY && _wcsicmp(state->gone[index].path, path) == 0)
+            return !state->gone[index].was_pending;
     return false;
 }
 
@@ -312,7 +313,8 @@ static void handle_change(WatchState *state, Watch *watch, DWORD action, const w
                 }
             }
             // 从临时的名字改成正式的名字是下载完成；把一个原有的文件改个名不算新文件。
-            else if (old_name && !is_candidate(old_name) && !was_replaced(state, path, now)) consider(state, path, now);
+            else if (old_name && !is_candidate(old_name) && !was_replaced(state, path, now))
+                consider(state, path, now);
             free(old_path);
             free(watch->renamed_from);
             watch->renamed_from = NULL;
@@ -419,7 +421,8 @@ static Readiness check(Pending *pending, ULONGLONG now)
     if (now - pending->first_seen > PENDING_LIMIT) return DROPPED;
     WIN32_FILE_ATTRIBUTE_DATA data;
     if (!io_get_attributes_ex(pending->path, GetFileExInfoStandard, &data)) return DROPPED;
-    if (data.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_TEMPORARY)) return DROPPED;
+    if (data.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_TEMPORARY))
+        return DROPPED;
     bool directory = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
     if (!directory && has_partial_sibling(pending->path))
     {
@@ -494,7 +497,8 @@ static bool apply_wanted(WatchState *state)
     int kept = 0;
     for (int index = 0; index < state->watch_count; index++)
     {
-        if (strlist_index_of(&wanted, state->watches[index]->folder, true) >= 0) state->watches[kept++] = state->watches[index];
+        if (strlist_index_of(&wanted, state->watches[index]->folder, true) >= 0)
+            state->watches[kept++] = state->watches[index];
         else free_watch(state->watches[index]);
     }
     state->watch_count = kept;
@@ -551,7 +555,8 @@ static DWORD WINAPI watch_thread(void *data)
         {
             if (!apply_wanted(state)) break;
         }
-        else if (result > WAIT_OBJECT_0 && result < WAIT_OBJECT_0 + count) finish_read(state, state->watches[owners[result - WAIT_OBJECT_0]]);
+        else if (result > WAIT_OBJECT_0 && result < WAIT_OBJECT_0 + count)
+            finish_read(state, state->watches[owners[result - WAIT_OBJECT_0]]);
         else if (result == WAIT_FAILED)
         {
             log_win32_error(L"等待文件夹变化失败", GetLastError());
@@ -634,7 +639,8 @@ void folder_watch_set(const StrList *folders, FolderWatchHandler handler)
     watch_handler = handler;
     StrList list = {0};
     for (int index = 0; folders && index < folders->count && list.count < FOLDER_WATCH_MAXIMUM; index++)
-        if (!wcs_is_blank(folders->items[index]) && strlist_index_of(&list, folders->items[index], true) < 0) strlist_add(&list, folders->items[index]);
+        if (!wcs_is_blank(folders->items[index]) && strlist_index_of(&list, folders->items[index], true) < 0)
+            strlist_add(&list, folders->items[index]);
     if (list.count == 0)
     {
         folder_watch_stop();
@@ -771,7 +777,8 @@ void folder_watch_drag_begin(const StrList *paths)
     for (int index = 0; index < drag_count; index++)
     {
         bool expired = drags[index].end && now - drags[index].end > DRAG_MEMORY;
-        if (expired || (kept == 0 && drag_count == DRAG_RECORDS && index == 0)) strlist_clear(&drags[index].stems);
+        if (expired || (kept == 0 && drag_count == DRAG_RECORDS && index == 0))
+            strlist_clear(&drags[index].stems);
         else drags[kept++] = drags[index];
     }
     drag_count = kept;

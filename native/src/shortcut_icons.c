@@ -17,7 +17,8 @@ typedef struct SyncJob
 static void sync_link(const wchar_t *path, const SyncJob *job)
 {
     IShellLinkW *link = NULL;
-    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&link))) return;
+    if (FAILED(CoCreateInstance(&CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, &IID_IShellLinkW, (void **)&link)))
+        return;
     IPersistFile *file = NULL;
     if (SUCCEEDED(IShellLinkW_QueryInterface(link, &IID_IPersistFile, (void **)&file)) && SUCCEEDED(IPersistFile_Load(file, path, STGM_READWRITE)))
     {
@@ -65,7 +66,8 @@ static void sync_known_folder(REFKNOWNFOLDERID id, const wchar_t *below, int dep
     if (SUCCEEDED(SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, NULL, &base)))
     {
         wchar_t folder[MAX_PATH];
-        if (swprintf(folder, MAX_PATH, below ? L"%ls\\%ls" : L"%ls", base, below) >= 0) sync_folder(folder, depth, job);
+        if (swprintf(folder, MAX_PATH, below ? L"%ls\\%ls" : L"%ls", base, below) >= 0)
+            sync_folder(folder, depth, job);
     }
     CoTaskMemFree(base);
 }

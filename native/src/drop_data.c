@@ -320,7 +320,8 @@ static void append_format_name(WStr *names, CLIPFORMAT format)
     };
     wchar_t name[256];
     if (format < COUNT_OF(standard) && standard[format]) wstr_append(names, standard[format]);
-    else if (format >= 0xC000 && GetClipboardFormatNameW(format, name, COUNT_OF(name)) > 0) wstr_append(names, name);
+    else if (format >= 0xC000 && GetClipboardFormatNameW(format, name, COUNT_OF(name)) > 0)
+        wstr_append(names, name);
     else wstr_appendf(names, L"Format%u", (unsigned)format);
 }
 
@@ -657,7 +658,8 @@ void chat_parse_html_local_images(const wchar_t *html, StrList *paths)
         const wchar_t *value = NULL, *value_end = NULL;
         for (const wchar_t *s = tag_end - 1; s >= tag && !value; s--)
         {
-            if (!(s == fragment || !is_word_character(s[-1])) || !starts_with_ignore_case(s, end, L"src")) continue;
+            if (!(s == fragment || !is_word_character(s[-1])) || !starts_with_ignore_case(s, end, L"src"))
+                continue;
             const wchar_t *c = s + 3;
             while (c < end && wchar_is_white_space(*c)) c++;
             if (c >= end || *c != L'=') continue;

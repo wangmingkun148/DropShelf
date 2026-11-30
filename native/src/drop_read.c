@@ -168,7 +168,8 @@ static void finish_job(void *data)
         {
             // 后台线程没有取走封送的流时，在这里取回并释放，否则会留下一个引用。
             IStream *stream = NULL;
-            if (SUCCEEDED(CoGetInterfaceAndReleaseStream((IStream *)file->marshaled, &IID_IStream, (void **)&stream)) && stream) IStream_Release(stream);
+            if (SUCCEEDED(CoGetInterfaceAndReleaseStream((IStream *)file->marshaled, &IID_IStream, (void **)&stream)) && stream)
+                IStream_Release(stream);
         }
         ReleaseStgMedium(&file->medium);
         free(file->destination);
@@ -251,7 +252,8 @@ static void copy_snapshots(ReadJob *job)
         {
             ok = copy_handle(snapshot->file, output, NULL);
             FILETIME created, accessed, written;
-            if (ok && GetFileTime(snapshot->file, &created, &accessed, &written)) SetFileTime(output, NULL, NULL, &written);
+            if (ok && GetFileTime(snapshot->file, &created, &accessed, &written))
+                SetFileTime(output, NULL, NULL, &written);
             CloseHandle(output);
         }
         if (ok)
@@ -279,7 +281,8 @@ static void work_files(ReadJob *job)
 {
     DropReadResult *result = job->result;
     for (int index = 0; index < result->count; index++)
-        if (!job->volatile_paths[index] && path_is_directory(result->entries[index].value)) result->entries[index].kind = ITEM_FOLDER;
+        if (!job->volatile_paths[index] && path_is_directory(result->entries[index].value))
+            result->entries[index].kind = ITEM_FOLDER;
     if (job->snapshot_cache) copy_snapshots(job);
 }
 
@@ -361,7 +364,8 @@ static void work_virtual(ReadJob *job)
     HRESULT initialized = CoInitializeEx(NULL, COINIT_MULTITHREADED);
     ULARGE_INTEGER free_bytes;
     WriteBudget budget = { LLONG_MAX, job };
-    if (io_disk_free_space(job->cache, &free_bytes, NULL, NULL)) budget.remaining = (long long)free_bytes.QuadPart - DISK_RESERVE;
+    if (io_disk_free_space(job->cache, &free_bytes, NULL, NULL))
+        budget.remaining = (long long)free_bytes.QuadPart - DISK_RESERVE;
     for (int index = 0; index < job->file_count; index++)
     {
         VirtualFile *file = &job->files[index];
@@ -395,11 +399,13 @@ static bool encode_png(const unsigned char *bmp, size_t size, const wchar_t *pat
     HRESULT hr = CoCreateInstance(&CLSID_WICImagingFactory, NULL, CLSCTX_INPROC_SERVER, &IID_IWICImagingFactory, (void **)&factory);
     if (SUCCEEDED(hr)) hr = IWICImagingFactory_CreateStream(factory, &input);
     if (SUCCEEDED(hr)) hr = IWICStream_InitializeFromMemory(input, (BYTE *)bmp, (DWORD)size);
-    if (SUCCEEDED(hr)) hr = IWICImagingFactory_CreateDecoderFromStream(factory, (IStream *)input, NULL, WICDecodeMetadataCacheOnLoad, &decoder);
+    if (SUCCEEDED(hr))
+        hr = IWICImagingFactory_CreateDecoderFromStream(factory, (IStream *)input, NULL, WICDecodeMetadataCacheOnLoad, &decoder);
     if (SUCCEEDED(hr)) hr = IWICBitmapDecoder_GetFrame(decoder, 0, &frame);
     if (SUCCEEDED(hr)) hr = IWICImagingFactory_CreateStream(factory, &output);
     if (SUCCEEDED(hr)) hr = IWICStream_InitializeFromFilename(output, path, GENERIC_WRITE);
-    if (SUCCEEDED(hr)) hr = IWICImagingFactory_CreateEncoder(factory, &GUID_ContainerFormatPng, NULL, &encoder);
+    if (SUCCEEDED(hr))
+        hr = IWICImagingFactory_CreateEncoder(factory, &GUID_ContainerFormatPng, NULL, &encoder);
     if (SUCCEEDED(hr)) hr = IWICBitmapEncoder_Initialize(encoder, (IStream *)output, WICBitmapEncoderNoCache);
     if (SUCCEEDED(hr)) hr = IWICBitmapEncoder_CreateNewFrame(encoder, &target, NULL);
     if (SUCCEEDED(hr)) hr = IWICBitmapFrameEncode_Initialize(target, NULL);
@@ -721,7 +727,8 @@ static unsigned char *dib_from_bitmap(IDataObject *data, size_t *size)
     BITMAP info;
     if (medium.hBitmap && GetObjectW(medium.hBitmap, sizeof(info), &info) && info.bmWidth > 0 && info.bmHeight != 0)
     {
-        int width = info.bmWidth, height = info.bmHeight < 0 ? -info.bmHeight : info.bmHeight;
+        int width = info.bmWidth;
+        int height = info.bmHeight < 0 ? -info.bmHeight : info.bmHeight;
         BITMAPINFOHEADER header = { sizeof(BITMAPINFOHEADER), width, height, 1, 32, BI_RGB };
         *size = sizeof(header) + (size_t)width * height * 4;
         dib = xalloc(*size);
@@ -929,6 +936,7 @@ void drop_read_paths(const StrList *paths, DropReadDone done, void *context)
     job->result = xcalloc(1, sizeof(DropReadResult));
     job->kind = READ_DONE;
     for (int index = 0; index < paths->count; index++)
-        if (!wcs_is_blank(paths->items[index])) add_entry(job->result, ITEM_FILE, paths->items[index], NULL, false);
+        if (!wcs_is_blank(paths->items[index]))
+            add_entry(job->result, ITEM_FILE, paths->items[index], NULL, false);
     task_run(work, finish_job, job);
 }

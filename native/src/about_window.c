@@ -50,7 +50,8 @@ static void open_folder(const wchar_t *path)
 #ifdef _WIN32
     WStr arguments = {0};
     wstr_appendf(&arguments, L"\"%ls\"", path);
-    if ((INT_PTR)ShellExecuteW(NULL, L"open", L"explorer.exe", arguments.data, NULL, SW_SHOWNORMAL) <= 32) log_error(L"打开文件夹失败\r\n%ls", path);
+    if ((INT_PTR)ShellExecuteW(NULL, L"open", L"explorer.exe", arguments.data, NULL, SW_SHOWNORMAL) <= 32)
+        log_error(L"打开文件夹失败\r\n%ls", path);
     wstr_free(&arguments);
 #else
     if (!platform_open_external(path)) log_error(L"打开文件夹失败\r\n%ls", path);
@@ -182,7 +183,8 @@ static void on_check_update(void *context)
     if (update_state == STATE_AVAILABLE && update_url)
     {
         #ifdef _WIN32
-        if ((INT_PTR)ShellExecuteW(NULL, L"open", update_url, NULL, NULL, SW_SHOWNORMAL) <= 32) log_error(L"打开下载页失败");
+        if ((INT_PTR)ShellExecuteW(NULL, L"open", update_url, NULL, NULL, SW_SHOWNORMAL) <= 32)
+            log_error(L"打开下载页失败");
 #else
         if (!platform_open_external(update_url)) log_error(L"打开下载页失败");
 #endif
@@ -439,8 +441,10 @@ void about_window_show(HWND owner)
     float scale = ui_window_scale(window);
     if (owner && GetWindowRect(owner, &anchor))
     {
-        int width_pixels = (int)(WINDOW_WIDTH * scale), height_pixels = (int)(height * scale);
-        int x = anchor.left + (anchor.right - anchor.left - width_pixels) / 2, y = anchor.top + (anchor.bottom - anchor.top - height_pixels) / 2;
+        int width_pixels = (int)(WINDOW_WIDTH * scale);
+        int height_pixels = (int)(height * scale);
+        int x = anchor.left + (anchor.right - anchor.left - width_pixels) / 2;
+        int y = anchor.top + (anchor.bottom - anchor.top - height_pixels) / 2;
         ui_window_place(window, x, y, WINDOW_WIDTH, height);
     }
     else

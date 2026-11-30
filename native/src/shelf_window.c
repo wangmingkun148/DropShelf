@@ -96,7 +96,8 @@ static RECT work_area_at(POINT point, double *scale)
     MONITORINFO info = { .cbSize = sizeof(info) };
     GetMonitorInfoW(monitor, &info);
     UINT dpi_x = 96, dpi_y = 96;
-    if (scale) *scale = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y) == S_OK && dpi_x > 0 ? dpi_x / 96.0 : 1.0;
+    if (scale)
+        *scale = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y) == S_OK && dpi_x > 0 ? dpi_x / 96.0 : 1.0;
     return info.rcWork;
 }
 
@@ -111,7 +112,8 @@ void shelf_keep_in_work_area(ShelfWindow *shelf)
     int max_top = work.bottom - height > work.top ? work.bottom - height : work.top;
     int left = rect.left < work.left ? work.left : rect.left > max_left ? max_left : rect.left;
     int top = rect.top < work.top ? work.top : rect.top > max_top ? max_top : rect.top;
-    if (left != rect.left || top != rect.top) SetWindowPos(shelf->handle, NULL, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (left != rect.left || top != rect.top)
+        SetWindowPos(shelf->handle, NULL, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void shelf_fit_resized(RECT rect, int width, int height, int *left, int *top)
@@ -134,7 +136,8 @@ void shelf_update_window_size(ShelfWindow *shelf)
     RECT rect;
     if (!shelf->handle || !GetWindowRect(shelf->handle, &rect)) return;
     float scale = shelf_scale(shelf);
-    int pixel_width = (int)lroundf(width * scale), pixel_height = (int)lroundf(height * scale);
+    int pixel_width = (int)lroundf(width * scale);
+    int pixel_height = (int)lroundf(height * scale);
     if (rect.right - rect.left != pixel_width || rect.bottom - rect.top != pixel_height)
         SetWindowPos(shelf->handle, NULL, 0, 0, pixel_width, pixel_height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     // 滑入动画结束时会再检查一次，动画进行中不要把窗口拉回原处。
@@ -655,12 +658,15 @@ void shelf_refresh_views(ShelfWindow *shelf)
         if (!shelf->hold_size && lead == 0) shelf_update_window_size(shelf);
         // 不播动画时展开列表也停在最新的项目上。
 #endif
-        if (switched && shelf->model->expanded && shelf->model->count > 0) shelf_scroll_into_view(shelf, shelf->model->count - 1);
+        if (switched && shelf->model->expanded && shelf->model->count > 0)
+            shelf_scroll_into_view(shelf, shelf->model->count - 1);
 #ifdef LOOK_VARIANT_CARDS
-        if (returning && animate) shelf_play_return(shelf, shelf->returning_x, shelf->returning_y, returning_items, returning_count);
+        if (returning && animate)
+            shelf_play_return(shelf, shelf->returning_x, shelf->returning_y, returning_items, returning_count);
 #else
         bool played = false;
-        if (returning && animate) played |= shelf_play_return(shelf, shelf->returning_x, shelf->returning_y, returning_items, returning_count, lead);
+        if (returning && animate)
+            played |= shelf_play_return(shelf, shelf->returning_x, shelf->returning_y, returning_items, returning_count, lead);
 #endif
         if (landing && animate)
 #ifdef LOOK_VARIANT_CARDS
@@ -699,7 +705,8 @@ static void on_model_changed(void *context, ShelfChange change)
             {
 #ifdef LOOK_VARIANT_CARDS
                 // 新牌落进这一摞：牌角的数字从下面滚上来。
-                if (shelf->model->count > shelf->shown_count && shelf->shown_count > 0) shelf_roll_rank(shelf);
+                if (shelf->model->count > shelf->shown_count && shelf->shown_count > 0)
+                    shelf_roll_rank(shelf);
 #endif
                 shelf->shown_count = shelf->model->count;
                 shelf->count_changed = true;
@@ -756,7 +763,8 @@ static void on_closed(UiWindow *window, void *context)
     shelf_finish_motion(shelf);
     shelf_revoke_drop_target(shelf);
     // 关闭时仍有文件的置物架记入最近关闭，误关或退出后可以恢复；合并到别的置物架之后关闭的不记，项目已经在那边了。
-    if (!shelf->merged_away && shelf->model->count > 0) shelf_history_record(shelf->model->items, shelf->model->count);
+    if (!shelf->merged_away && shelf->model->count > 0)
+        shelf_history_record(shelf->model->items, shelf->model->count);
     power_hold(shelf, false);
     shelf->ui = NULL;
     shelf->handle = NULL;
@@ -976,7 +984,8 @@ static void center_on(ShelfWindow *shelf, POINT center)
     shelf_target_size(shelf, shelf->model->expanded, &width, &height);
     double scale;
     RECT work = work_area_at(center, &scale);
-    int pixel_width = (int)lround(width * scale), pixel_height = (int)lround(height * scale);
+    int pixel_width = (int)lround(width * scale);
+    int pixel_height = (int)lround(height * scale);
     POINT place = probe_place(center, work, pixel_width, pixel_height);
     SetWindowPos(shelf->handle, NULL, place.x, place.y, pixel_width, pixel_height, SWP_NOZORDER | SWP_NOACTIVATE);
     RECT actual;
@@ -1068,7 +1077,8 @@ void shelf_window_close_animated(ShelfWindow *shelf)
 #endif
     shelf_stop_motion(shelf);
 #ifdef LOOK_VARIANT_CARDS
-    if (!anim_enabled() || !shelf_window_is_visible(shelf) || !shelf_play_exit(shelf)) task_post(close_posted, shelf_window_retain(shelf));
+    if (!anim_enabled() || !shelf_window_is_visible(shelf) || !shelf_play_exit(shelf))
+        task_post(close_posted, shelf_window_retain(shelf));
 #else
     if (!anim_enabled() || !shelf_window_is_visible(shelf))
     {

@@ -105,7 +105,8 @@ static int on_command_line(GApplication *app, GApplicationCommandLine *command_l
     for (int index = 1; index < argc; index++)
     {
         if (strcmp(argv[index], "--shelf") == 0) show_shelf = true;
-        else if (strcmp(argv[index], "--version") == 0 || strcmp(argv[index], "-v") == 0) print_version = true;
+        else if (strcmp(argv[index], "--version") == 0 || strcmp(argv[index], "-v") == 0)
+            print_version = true;
         else if (strcmp(argv[index], "--cursor") == 0) show_cursor = true;
         else if (strcmp(argv[index], "--monitors") == 0) show_monitors = true;
         else if (strcmp(argv[index], "--foreground") == 0) show_foreground = true;

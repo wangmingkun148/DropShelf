@@ -48,7 +48,8 @@ static size_t write_archive(void *opaque, mz_uint64 offset, const void *buffer, 
     size_t written = 0;
     while (written < count)
     {
-        DWORD chunk = count - written > (1u << 30) ? (1u << 30) : (DWORD)(count - written), done = 0;
+        DWORD chunk = count - written > (1u << 30) ? (1u << 30) : (DWORD)(count - written);
+        DWORD done = 0;
         if (!WriteFile(writer->file, (const char *)buffer + written, chunk, &done, NULL) || done == 0) break;
         written += done;
     }
@@ -74,7 +75,8 @@ static size_t read_file_at(void *opaque, mz_uint64 offset, void *buffer, size_t 
     size_t total = 0;
     while (total < count)
     {
-        DWORD chunk = count - total > (1u << 30) ? (1u << 30) : (DWORD)(count - total), done = 0;
+        DWORD chunk = count - total > (1u << 30) ? (1u << 30) : (DWORD)(count - total);
+        DWORD done = 0;
         if (!ReadFile(reader->file, (char *)buffer + total, chunk, &done, NULL) || done == 0) break;
         total += done;
     }
@@ -365,7 +367,8 @@ static size_t write_limited(void *opaque, mz_uint64 offset, const void *buffer, 
     size_t total = 0;
     while (total < count)
     {
-        DWORD chunk = count - total > (1u << 30) ? (1u << 30) : (DWORD)(count - total), done = 0;
+        DWORD chunk = count - total > (1u << 30) ? (1u << 30) : (DWORD)(count - total);
+        DWORD done = 0;
         if (!WriteFile(writer->file, (const char *)buffer + total, chunk, &done, NULL) || done == 0) break;
         total += done;
     }
@@ -490,7 +493,8 @@ static void extract_zip(const wchar_t *source, const wchar_t *output_directory, 
     wchar_t *temporary = parent ? temporary_name(parent, L"") : NULL;
     free(stem);
     bool created = destination && io_create_directory(temporary, NULL);
-    if (created && extract_zip_safely(source, temporary)) finish_extraction(source, temporary, destination, result);
+    if (created && extract_zip_safely(source, temporary))
+        finish_extraction(source, temporary, destination, result);
     if (!result->succeeded)
     {
         log_error(L"快速解压失败：%ls", source);
@@ -590,7 +594,8 @@ static TarRun run_tar(const wchar_t *tar, const wchar_t *const *arguments, int a
     // 这边的 tar 结束后管道迟迟不断开，读取输出的线程就一直等着。
     HANDLE inherited[2];
     int inherited_count = 0;
-    if (startup.StartupInfo.hStdOutput && startup.StartupInfo.hStdOutput != INVALID_HANDLE_VALUE) inherited[inherited_count++] = startup.StartupInfo.hStdOutput;
+    if (startup.StartupInfo.hStdOutput && startup.StartupInfo.hStdOutput != INVALID_HANDLE_VALUE)
+        inherited[inherited_count++] = startup.StartupInfo.hStdOutput;
     inherited[inherited_count++] = err_write;
     SIZE_T list_size = 0;
     InitializeProcThreadAttributeList(NULL, 1, 0, &list_size);
@@ -715,7 +720,8 @@ static bool contains_links(const wchar_t *directory)
             {
                 if (wcscmp(data.cFileName, L".") == 0 || wcscmp(data.cFileName, L"..") == 0) continue;
                 if (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) found = true;
-                else if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) strlist_add_owned(&pending, path_join(current, data.cFileName));
+                else if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                    strlist_add_owned(&pending, path_join(current, data.cFileName));
             } while (!found && FindNextFileW(find, &data));
             FindClose(find);
         }

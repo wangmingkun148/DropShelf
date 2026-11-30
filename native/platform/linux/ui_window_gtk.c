@@ -143,7 +143,8 @@ short GetKeyState(int key)
 {
     if (key == VK_LBUTTON) return left_button_down ? (short)-32768 : 0;
     if (key == VK_RBUTTON) return right_button_down ? (short)-32768 : 0;
-    if (key == VK_CONTROL || key == VK_LCONTROL || key == VK_RCONTROL) return control_down ? (short)-32768 : 0;
+    if (key == VK_CONTROL || key == VK_LCONTROL || key == VK_RCONTROL)
+        return control_down ? (short)-32768 : 0;
     if (key == VK_SHIFT || key == VK_LSHIFT || key == VK_RSHIFT) return shift_down ? (short)-32768 : 0;
     if (key == VK_MENU || key == VK_LMENU || key == VK_RMENU) return alt_down ? (short)-32768 : 0;
     if (key == VK_LWIN || key == VK_RWIN) return super_down ? (short)-32768 : 0;
@@ -352,7 +353,8 @@ static void draw_frame(UiWindow *window, cairo_t *cairo, int width, int height)
     {
         bool transparent = window->options.popup || window->cloaked;
         gfx_clear(transparent ? COLOR_TRANSPARENT : theme_color(window->options.background));
-        if (window->options.paint && !window->cloaked) window->options.paint(window, window->options.context, frames_time());
+        if (window->options.paint && !window->cloaked)
+            window->options.paint(window, window->options.context, frames_time());
         if (window->root && !window->cloaked) ui_paint(window->root, frames_time());
         gfx_end(window->surface);
     }
@@ -554,7 +556,8 @@ static void on_motion(GtkEventControllerMotion *controller, double x, double y, 
         }
         // 有定时器在按全局光标摆窗口时，这里不要再摆一次：两个来源的时机不同，
         // 一帧里挪两下反而会看出抖动。
-        if (!(window->move_by_cursor && window->move_source)) move_window_to_pointer(window, (float)x, (float)y);
+        if (!(window->move_by_cursor && window->move_source))
+            move_window_to_pointer(window, (float)x, (float)y);
         return;
     }
     UiMouseEvent event = { .kind = UI_MOUSE_MOVE, .x = (float)x, .y = (float)y };
@@ -710,7 +713,8 @@ static unsigned key_to_vk(guint keyval)
     if (keyval >= GDK_KEY_A && keyval <= GDK_KEY_Z) return (unsigned)keyval;
     if (keyval >= GDK_KEY_0 && keyval <= GDK_KEY_9) return (unsigned)keyval;
     if (keyval >= GDK_KEY_F1 && keyval <= GDK_KEY_F24) return VK_F1 + (unsigned)(keyval - GDK_KEY_F1);
-    if (keyval >= GDK_KEY_KP_0 && keyval <= GDK_KEY_KP_9) return VK_NUMPAD0 + (unsigned)(keyval - GDK_KEY_KP_0);
+    if (keyval >= GDK_KEY_KP_0 && keyval <= GDK_KEY_KP_9)
+        return VK_NUMPAD0 + (unsigned)(keyval - GDK_KEY_KP_0);
     switch (keyval)
     {
         case GDK_KEY_Escape: return VK_ESCAPE;
@@ -1399,7 +1403,8 @@ void ui_window_begin_move(UiWindow *window)
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window->window));
     if (!surface || !GDK_IS_TOPLEVEL(surface)) return;
     GdkDevice *pointer = gdk_seat_get_pointer(gdk_display_get_default_seat(gdk_display_get_default()));
-    if (pointer) gdk_toplevel_begin_move(GDK_TOPLEVEL(surface), pointer, 1, window->pointer_x, window->pointer_y, GDK_CURRENT_TIME);
+    if (pointer)
+        gdk_toplevel_begin_move(GDK_TOPLEVEL(surface), pointer, 1, window->pointer_x, window->pointer_y, GDK_CURRENT_TIME);
 }
 
 void ui_window_set_tooltip(UiWindow *window, const wchar_t *text)
@@ -1422,7 +1427,8 @@ bool ui_window_snapshot(UiWindow *window, const wchar_t *path)
     if (!window || window->destroyed || !path) return false;
     int scale = (int)lroundf(ui_window_scale(window));
     if (scale < 1) scale = 1;
-    int width = (int)lroundf(window->width) * scale, height = (int)lroundf(window->height) * scale;
+    int width = (int)lroundf(window->width) * scale;
+    int height = (int)lroundf(window->height) * scale;
     if (width <= 0 || height <= 0) return false;
     if (!gfx_begin_image(width, height, 96.0f * scale)) return false;
     gfx_clear(window->options.popup ? COLOR_TRANSPARENT : theme_color(window->options.background));
@@ -1442,7 +1448,8 @@ GfxImage *ui_window_capture(UiWindow *window)
     if (!window || window->destroyed) return NULL;
     int scale = (int)lroundf(ui_window_scale(window));
     if (scale < 1) scale = 1;
-    int width = (int)lroundf(window->width) * scale, height = (int)lroundf(window->height) * scale;
+    int width = (int)lroundf(window->width) * scale;
+    int height = (int)lroundf(window->height) * scale;
     if (width <= 0 || height <= 0) return NULL;
     if (!gfx_begin_image(width, height, 96.0f * scale)) return NULL;
     gfx_clear(window->options.popup ? COLOR_TRANSPARENT : theme_color(window->options.background));
