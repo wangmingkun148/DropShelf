@@ -662,6 +662,36 @@ void shelf_restore_dimmed(ShelfWindow *shelf);
 /// 立即移除（不播放动画）并做后续的事：手动移除时提示可以撤销，拖出后移空且设置为自动关闭时关闭置物架。
 void shelf_perform_remove(ShelfWindow *shelf, ShelfItem **items, int count, RemoveKind kind, bool expanded_before);
 
+// shelf_motion_common.c 与各风格动画文件的内部协作
+static inline void shelf_motion_clock_reset(MotionClock *clock)
+{
+    *clock = (MotionClock){0};
+}
+
+static inline double shelf_motion_max(double a, double b)
+{
+    return a > b ? a : b;
+}
+
+CardPose shelf_motion_lerp_pose(CardPose from, CardPose to, float t);
+CardPose shelf_motion_arc_pose(CardPose from, CardPose to, float control_x, float control_y, float t);
+void shelf_motion_request_frame(ShelfWindow *shelf);
+void shelf_motion_start_tween(ShelfWindow *shelf, Tween tween);
+Tween shelf_motion_make_tween(double delay, double duration, TweenApply apply);
+void shelf_motion_update_tweens(ShelfWindow *shelf, double time);
+void shelf_motion_apply_card_lerp(ShelfWindow *shelf, Tween *tween, float t);
+void shelf_motion_apply_card_arc(ShelfWindow *shelf, Tween *tween, float t);
+void shelf_motion_apply_mark_fade(ShelfWindow *shelf, Tween *tween, float t);
+void shelf_motion_tween_window_size(ShelfWindow *shelf, double delay, double duration);
+float shelf_motion_take_dimmed(ShelfWindow *shelf, ShelfItem *item);
+void shelf_motion_remember_removal(ShelfWindow *shelf, ShelfItem **items, int count, RemoveKind kind, bool remains);
+void shelf_motion_remove_expanded(ShelfWindow *shelf, ShelfItem **leaving, int count, RemoveKind kind, bool remains);
+void shelf_motion_close_up_expanded(ShelfWindow *shelf);
+void shelf_motion_slide_window(ShelfWindow *shelf, int from_x, int from_y, int to_x, int to_y,
+    double duration, Ease ease, bool keep_in_work_area);
+void shelf_motion_update_slide(ShelfWindow *shelf, double time);
+bool shelf_motion_update_common_anims(ShelfWindow *shelf, double time);
+
 // ───────────── shelves.c ─────────────
 
 void shelves_on_closed(ShelfWindow *shelf);

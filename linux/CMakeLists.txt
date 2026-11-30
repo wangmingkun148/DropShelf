@@ -117,6 +117,7 @@ set(LOOK_SOURCES
     "${DROPSHELF_SOURCE_DIR}/shelf_paint.c"
     "${DROPSHELF_SOURCE_DIR}/shelf_input.c"
     "${DROPSHELF_SOURCE_DIR}/shelf_drop.c"
+    "${DROPSHELF_SOURCE_DIR}/shelf_motion_common.c"
     "${DROPSHELF_SOURCE_DIR}/main_pages.c"
     "${DROPSHELF_SOURCE_DIR}/main_overview.c")
 add_library(look_simple OBJECT ${LOOK_SOURCES} "${DROPSHELF_SOURCE_DIR}/shelf_motion.c")
