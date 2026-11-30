@@ -88,6 +88,7 @@ add_library(dropshelf_core STATIC
     "${DROPSHELF_LINUX_DIR}/foreground_linux.c"
     "${DROPSHELF_LINUX_DIR}/probe_linux.c"
     "${DROPSHELF_LINUX_DIR}/xdnd_linux.c"
+    "${DROPSHELF_LINUX_DIR}/xdnd_source_linux.c"
     "${DROPSHELF_LINUX_DIR}/hotkey_linux.c"
     "${DROPSHELF_LINUX_DIR}/tray_linux.c"
     "${DROPSHELF_LINUX_DIR}/folder_watch_linux.c"
@@ -96,6 +97,7 @@ add_library(dropshelf_core STATIC
     "${DROPSHELF_LINUX_DIR}/shortcut_icons_linux.c"
     "${DROPSHELF_LINUX_DIR}/gfx_gtk.c"
     "${DROPSHELF_LINUX_DIR}/ui_window_gtk.c"
+    "${DROPSHELF_LINUX_DIR}/ui_window_gtk_dnd.c"
 )
 
 # 编译选项单独放在一个接口库里：下面两种风格的源文件也用同样的选项。
