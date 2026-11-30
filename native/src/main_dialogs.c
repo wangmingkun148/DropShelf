@@ -1,5 +1,4 @@
 // 主窗口里的三个对话框（Windows 11 对话框样式，盖在半透明的遮罩上）：添加或编辑自定义操作、确认删除、晃动示范校准。
-// 和 C# 版的 CustomActionEditorViewModel、ShakeCalibrationViewModel、MainWindow.Calibration.cs 以及 MainWindow.xaml 里的对话框对应。
 #include "main_window_internal.h"
 #include "card_face.h"
 #include "file_dialog.h"
@@ -13,7 +12,7 @@
 
 typedef enum DialogKind { DIALOG_NONE, DIALOG_EDITOR, DIALOG_CONFIRM, DIALOG_CALIBRATION } DialogKind;
 
-/// 一个对话框：上面是内容，下面一条底色不同的按钮栏。
+// 一个对话框：上面是内容，下面一条底色不同的按钮栏。
 typedef struct Dialog
 {
     UiElement base;
@@ -34,7 +33,7 @@ static UiElement *layer;
 static Overlay *overlays[4];
 static DialogKind open_kind;
 
-// ───────────── 对话框和遮罩 ─────────────
+/* 对话框和遮罩 */
 
 static GfxSize dialog_measure(UiElement *element, float available)
 {
@@ -113,7 +112,7 @@ static void overlay_paint(UiElement *element, double time)
 
 static void overlay_mouse(UiElement *element, const UiMouseEvent *event)
 {
-    // 遮罩挡住下面的内容；点在遮罩上不关闭对话框（和 C# 版一样）。
+    // 遮罩拦截下层点击，点击遮罩本身不关闭对话框。
     (void)element;
     (void)event;
 }
@@ -150,10 +149,10 @@ static void show_overlay(DialogKind kind, bool animate)
         anim_set(&overlay->opacity, 1);
         anim_set(&overlay->scale, 1);
     }
-    ui_window_set_focus(M->window, NULL);
+    ui_window_set_focus(main_shell.window, NULL);
     main_relayout();
     main_request_frame();
-    ui_window_update_hover(M->window);
+    ui_window_update_hover(main_shell.window);
 }
 
 static void hide_overlay(DialogKind kind, bool animate)
@@ -161,7 +160,7 @@ static void hide_overlay(DialogKind kind, bool animate)
     Overlay *overlay = overlays[kind];
     if (overlay->base.hidden) return;
     if (open_kind == kind) open_kind = DIALOG_NONE;
-    ui_window_set_focus(M->window, NULL);
+    ui_window_set_focus(main_shell.window, NULL);
     if (animate && anim_enabled())
     {
         overlay->closing = true;
@@ -172,7 +171,7 @@ static void hide_overlay(DialogKind kind, bool animate)
     }
     overlay->base.hidden = true;
     main_relayout();
-    ui_window_update_hover(M->window);
+    ui_window_update_hover(main_shell.window);
 }
 
 bool dialogs_open(void)
@@ -199,7 +198,7 @@ static UiElement *footer_buttons(Dialog *dialog, float width, int count)
     return grid;
 }
 
-// ───────────── 添加或编辑自定义操作 ─────────────
+/* 添加或编辑自定义操作 */
 
 static struct
 {
@@ -212,16 +211,16 @@ static struct
     UiElement *folder, *folder_mode, *size, *format, *program, *arguments, *name;
     UiElement *error_row, *error_text;
     UiElement *save;
-} E;
+} editor;
 
 static const int kind_order[4] = { CUSTOM_ACTION_FOLDER, CUSTOM_ACTION_COMPRESS_IMAGE, CUSTOM_ACTION_CONVERT_IMAGE, CUSTOM_ACTION_OPEN_WITH };
 
 static int editor_kind(void)
 {
     // 分段选择没有读取的接口，按显示的分区判断。
-    if (!E.folder_section->hidden) return CUSTOM_ACTION_FOLDER;
-    if (!E.size_section->hidden) return CUSTOM_ACTION_COMPRESS_IMAGE;
-    if (!E.format_section->hidden) return CUSTOM_ACTION_CONVERT_IMAGE;
+    if (!editor.folder_section->hidden) return CUSTOM_ACTION_FOLDER;
+    if (!editor.size_section->hidden) return CUSTOM_ACTION_COMPRESS_IMAGE;
+    if (!editor.format_section->hidden) return CUSTOM_ACTION_CONVERT_IMAGE;
     return CUSTOM_ACTION_OPEN_WITH;
 }
 
@@ -230,7 +229,7 @@ static int format_value = IMAGE_FORMAT_JPEG;
 
 static bool parse_size(int *size)
 {
-    wchar_t *text = wcs_trim_dup(ui_textbox_text(E.size));
+    wchar_t *text = wcs_trim_dup(ui_textbox_text(editor.size));
     bool ok = *text != 0;
     long value = 0;
     for (const wchar_t *cursor = text; ok && *cursor; cursor++)
@@ -246,7 +245,7 @@ static bool parse_size(int *size)
 
 static wchar_t *trimmed_program(void)
 {
-    wchar_t *text = wcs_trim_dup(ui_textbox_text(E.program));
+    wchar_t *text = wcs_trim_dup(ui_textbox_text(editor.program));
     // 去掉两边的引号。
     size_t length = wcslen(text);
     size_t start = 0;
@@ -257,17 +256,17 @@ static wchar_t *trimmed_program(void)
     return result;
 }
 
-/// 按对话框里填的内容生成操作；include_name 为 false 时名称留空（算出自动生成的名称）。
+// 按对话框里填的内容生成操作；include_name 为 false 时名称留空（算出自动生成的名称）。
 static void build_action(CustomAction *action, bool include_name)
 {
-    custom_action_clone(action, &E.original);
+    custom_action_clone(action, &editor.original);
     int kind = editor_kind();
     action->kind = kind;
     free(action->name);
     action->name = NULL;
-    if (include_name && !wcs_is_blank(ui_textbox_text(E.name))) action->name = wcs_trim_dup(ui_textbox_text(E.name));
+    if (include_name && !wcs_is_blank(ui_textbox_text(editor.name))) action->name = wcs_trim_dup(ui_textbox_text(editor.name));
     free(action->folder);
-    action->folder = kind == CUSTOM_ACTION_FOLDER ? wcs_trim_dup(ui_textbox_text(E.folder)) : NULL;
+    action->folder = kind == CUSTOM_ACTION_FOLDER ? wcs_trim_dup(ui_textbox_text(editor.folder)) : NULL;
     action->folder_mode = folder_mode_value;
     int size;
     action->image_size_kb = parse_size(&size) ? size : CUSTOM_ACTION_DEFAULT_IMAGE_KB;
@@ -275,18 +274,18 @@ static void build_action(CustomAction *action, bool include_name)
     free(action->program_path);
     action->program_path = kind == CUSTOM_ACTION_OPEN_WITH ? trimmed_program() : NULL;
     free(action->arguments);
-    action->arguments = kind == CUSTOM_ACTION_OPEN_WITH && !wcs_is_blank(ui_textbox_text(E.arguments)) ? wcs_trim_dup(ui_textbox_text(E.arguments)) : NULL;
+    action->arguments = kind == CUSTOM_ACTION_OPEN_WITH && !wcs_is_blank(ui_textbox_text(editor.arguments)) ? wcs_trim_dup(ui_textbox_text(editor.arguments)) : NULL;
 }
 
-/// 填得不对时的提示；没问题时返回 NULL。调用方 free。
+// 填得不对时的提示；没问题时返回 NULL。调用方 free。
 static wchar_t *validate(void)
 {
     switch (editor_kind())
     {
         case CUSTOM_ACTION_FOLDER:
         {
-            if (wcs_is_blank(ui_textbox_text(E.folder))) return wcs_dup(S(STR_ChooseFolderFirst));
-            wchar_t *folder = wcs_trim_dup(ui_textbox_text(E.folder));
+            if (wcs_is_blank(ui_textbox_text(editor.folder))) return wcs_dup(S(STR_ChooseFolderFirst));
+            wchar_t *folder = wcs_trim_dup(ui_textbox_text(editor.folder));
             bool exists = path_is_directory(folder);
             free(folder);
             return exists ? NULL : wcs_dup(S(STR_FolderNotFoundShort));
@@ -298,7 +297,7 @@ static wchar_t *validate(void)
         }
         case CUSTOM_ACTION_OPEN_WITH:
         {
-            if (wcs_is_blank(ui_textbox_text(E.program))) return wcs_dup(S(STR_ChooseProgramFirst));
+            if (wcs_is_blank(ui_textbox_text(editor.program))) return wcs_dup(S(STR_ChooseProgramFirst));
             wchar_t *program = trimmed_program();
             bool exists = path_exists(program) && !path_is_directory(program);
             free(program);
@@ -309,31 +308,31 @@ static wchar_t *validate(void)
     }
 }
 
-/// 名称留空时使用的名称显示成输入框的提示文字；第一次点保存之后才显示错误，避免刚打开对话框就是一片红字。
+// 名称留空时使用的名称显示成输入框的提示文字；第一次点保存之后才显示错误，避免刚打开对话框就是一片红字。
 static void editor_refresh(void)
 {
-    if (!E.name) return;
+    if (!editor.name) return;
     CustomAction action;
     build_action(&action, false);
     QuickAction quick = { action.id, QUICK_ACTION_CUSTOM, true, action };
     wchar_t *placeholder = quick_action_label(&quick);
-    ui_textbox_set_placeholder(E.name, UI_LIT(placeholder));
+    ui_textbox_set_placeholder(editor.name, UI_LIT(placeholder));
     free(placeholder);
     custom_action_free(&action);
-    ui_label_set_text(E.title, UI_STR(E.is_new ? STR_AddCustomAction : STR_EditCustomAction));
-    wchar_t *error = E.show_errors ? validate() : NULL;
-    E.error_row->hidden = error == NULL;
-    if (error) ui_label_set_text(E.error_text, UI_LIT(error));
+    ui_label_set_text(editor.title, UI_STR(editor.is_new ? STR_AddCustomAction : STR_EditCustomAction));
+    wchar_t *error = editor.show_errors ? validate() : NULL;
+    editor.error_row->hidden = error == NULL;
+    if (error) ui_label_set_text(editor.error_text, UI_LIT(error));
     free(error);
     main_relayout();
 }
 
 static void show_kind(int kind)
 {
-    E.folder_section->hidden = kind != CUSTOM_ACTION_FOLDER;
-    E.size_section->hidden = kind != CUSTOM_ACTION_COMPRESS_IMAGE;
-    E.format_section->hidden = kind != CUSTOM_ACTION_CONVERT_IMAGE;
-    E.program_section->hidden = kind != CUSTOM_ACTION_OPEN_WITH;
+    editor.folder_section->hidden = kind != CUSTOM_ACTION_FOLDER;
+    editor.size_section->hidden = kind != CUSTOM_ACTION_COMPRESS_IMAGE;
+    editor.format_section->hidden = kind != CUSTOM_ACTION_CONVERT_IMAGE;
+    editor.program_section->hidden = kind != CUSTOM_ACTION_OPEN_WITH;
 }
 
 static void on_kind(int index, void *context)
@@ -364,14 +363,14 @@ static void change_save_action(AppSettings *settings, void *context)
 static void close_editor(void)
 {
     hide_overlay(DIALOG_EDITOR, false);
-    custom_action_free(&E.original);
-    memset(&E.original, 0, sizeof(E.original));
+    custom_action_free(&editor.original);
+    memset(&editor.original, 0, sizeof(editor.original));
 }
 
 static void on_save(void *context)
 {
     (void)context;
-    E.show_errors = true;
+    editor.show_errors = true;
     wchar_t *error = validate();
     if (error)
     {
@@ -395,11 +394,11 @@ static void on_cancel_editor(void *context)
 static void on_browse_folder(void *context)
 {
     (void)context;
-    wchar_t *current = wcs_trim_dup(ui_textbox_text(E.folder));
-    wchar_t *folder = file_dialog_folder(ui_window_handle(M->window), S(STR_ChooseTargetFolder), path_is_directory(current) ? current : NULL);
+    wchar_t *current = wcs_trim_dup(ui_textbox_text(editor.folder));
+    wchar_t *folder = file_dialog_folder(ui_window_handle(main_shell.window), S(STR_ChooseTargetFolder), path_is_directory(current) ? current : NULL);
     if (folder)
     {
-        ui_textbox_set_text(E.folder, folder);
+        ui_textbox_set_text(editor.folder, folder);
         editor_refresh();
     }
     free(folder);
@@ -411,10 +410,10 @@ static void on_browse_program(void *context)
     (void)context;
     wchar_t *current = trimmed_program();
     wchar_t *directory = path_exists(current) ? path_directory(current) : NULL;
-    wchar_t *program = file_dialog_open(ui_window_handle(M->window), S(STR_ChooseProgram), S(STR_ProgramFilter), directory);
+    wchar_t *program = file_dialog_open(ui_window_handle(main_shell.window), S(STR_ChooseProgram), S(STR_ProgramFilter), directory);
     if (program)
     {
-        ui_textbox_set_text(E.program, program);
+        ui_textbox_set_text(editor.program, program);
         editor_refresh();
     }
     free(program);
@@ -436,91 +435,91 @@ static void build_editor(void)
     Overlay *overlay = overlay_new(DIALOG_EDITOR, 560);
     overlays[DIALOG_EDITOR] = overlay;
     UiElement *body = overlay->dialog->body;
-    E.title = ui_label(UI_STR(STR_AddCustomAction), UI_TEXT_SUBTITLE);
-    ui_add(body, E.title);
+    editor.title = ui_label(UI_STR(STR_AddCustomAction), UI_TEXT_SUBTITLE);
+    ui_add(body, editor.title);
     field_label(body, STR_ActionKind, 18);
     UiText kinds[4] = { UI_STR(STR_KindFolder), UI_STR(STR_KindCompressImage), UI_STR(STR_KindConvertImage), UI_STR(STR_KindOpenWith) };
-    E.kind = ui_segmented(kinds, 4, 0, on_kind, NULL);
-    E.kind->cross = UI_CROSS_START;
-    ui_add(body, E.kind);
+    editor.kind = ui_segmented(kinds, 4, 0, on_kind, NULL);
+    editor.kind->cross = UI_CROSS_START;
+    ui_add(body, editor.kind);
 
     // 文件夹
-    E.folder_section = ui_stack(false, 0);
-    field_label(E.folder_section, STR_FolderLabel, 16);
-    E.folder = ui_textbox(L"", UI_NO_TEXT, 0, on_field, on_save, NULL);
-    ui_add(E.folder_section, field_row(E.folder, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Browse), on_browse_folder, NULL)));
-    field_label(E.folder_section, STR_FolderModeLabel, 16);
+    editor.folder_section = ui_stack(false, 0);
+    field_label(editor.folder_section, STR_FolderLabel, 16);
+    editor.folder = ui_textbox(L"", UI_NO_TEXT, 0, on_field, on_save, NULL);
+    ui_add(editor.folder_section, field_row(editor.folder, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Browse), on_browse_folder, NULL)));
+    field_label(editor.folder_section, STR_FolderModeLabel, 16);
     UiText modes[2] = { UI_STR(STR_TransferMove), UI_STR(STR_TransferCopy) };
-    E.folder_mode = ui_segmented(modes, 2, 0, on_folder_mode, NULL);
-    E.folder_mode->cross = UI_CROSS_START;
-    ui_add(E.folder_section, E.folder_mode);
-    ui_add(body, E.folder_section);
+    editor.folder_mode = ui_segmented(modes, 2, 0, on_folder_mode, NULL);
+    editor.folder_mode->cross = UI_CROSS_START;
+    ui_add(editor.folder_section, editor.folder_mode);
+    ui_add(body, editor.folder_section);
 
     // 压缩图片
-    E.size_section = ui_stack(false, 0);
-    field_label(E.size_section, STR_ImageSizeLabel, 16);
+    editor.size_section = ui_stack(false, 0);
+    field_label(editor.size_section, STR_ImageSizeLabel, 16);
     UiElement *size_row = ui_stack(true, 0);
-    E.size = ui_textbox(L"", UI_NO_TEXT, 9, on_field, on_save, NULL);
-    E.size->width = 120;
-    ui_add(size_row, E.size);
+    editor.size = ui_textbox(L"", UI_NO_TEXT, 9, on_field, on_save, NULL);
+    editor.size->width = 120;
+    ui_add(size_row, editor.size);
     UiElement *unit = ui_label(UI_LIT(L"KB"), UI_TEXT_BODY);
     unit->cross = UI_CROSS_CENTER;
     ui_set_margin(unit, 10, 0, 0, 1);
     ui_add(size_row, unit);
-    ui_add(E.size_section, size_row);
+    ui_add(editor.size_section, size_row);
     UiElement *size_hint = ui_label(UI_STR(STR_ImageSizeHint), UI_TEXT_CAPTION);
     ui_set_margin(size_hint, 0, 6, 0, 0);
-    ui_add(E.size_section, size_hint);
-    ui_add(body, E.size_section);
+    ui_add(editor.size_section, size_hint);
+    ui_add(body, editor.size_section);
 
     // 转换图片
-    E.format_section = ui_stack(false, 0);
-    field_label(E.format_section, STR_ImageFormatLabel, 16);
+    editor.format_section = ui_stack(false, 0);
+    field_label(editor.format_section, STR_ImageFormatLabel, 16);
     UiText formats[2] = { UI_LIT(L"JPG"), UI_LIT(L"PNG") };
-    E.format = ui_segmented(formats, 2, 0, on_format, NULL);
-    E.format->cross = UI_CROSS_START;
-    ui_add(E.format_section, E.format);
+    editor.format = ui_segmented(formats, 2, 0, on_format, NULL);
+    editor.format->cross = UI_CROSS_START;
+    ui_add(editor.format_section, editor.format);
     UiElement *format_hint = ui_label(UI_STR(STR_ImageFormatHint), UI_TEXT_CAPTION);
     ui_set_margin(format_hint, 0, 6, 0, 0);
-    ui_add(E.format_section, format_hint);
-    ui_add(body, E.format_section);
+    ui_add(editor.format_section, format_hint);
+    ui_add(body, editor.format_section);
 
     // 用程序打开
-    E.program_section = ui_stack(false, 0);
-    field_label(E.program_section, STR_ProgramLabel, 16);
-    E.program = ui_textbox(L"", UI_NO_TEXT, 0, on_field, on_save, NULL);
-    ui_add(E.program_section, field_row(E.program, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Browse), on_browse_program, NULL)));
-    field_label(E.program_section, STR_ArgumentsLabel, 16);
-    E.arguments = ui_textbox(L"", UI_LIT(L"{files}"), 0, on_field, on_save, NULL);
-    ui_add(E.program_section, E.arguments);
+    editor.program_section = ui_stack(false, 0);
+    field_label(editor.program_section, STR_ProgramLabel, 16);
+    editor.program = ui_textbox(L"", UI_NO_TEXT, 0, on_field, on_save, NULL);
+    ui_add(editor.program_section, field_row(editor.program, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Browse), on_browse_program, NULL)));
+    field_label(editor.program_section, STR_ArgumentsLabel, 16);
+    editor.arguments = ui_textbox(L"", UI_LIT(L"{files}"), 0, on_field, on_save, NULL);
+    ui_add(editor.program_section, editor.arguments);
     UiElement *arguments_hint = ui_label(UI_STR(STR_ArgumentsHint), UI_TEXT_CAPTION);
     ui_set_margin(arguments_hint, 0, 6, 0, 0);
-    ui_add(E.program_section, arguments_hint);
-    ui_add(body, E.program_section);
+    ui_add(editor.program_section, arguments_hint);
+    ui_add(body, editor.program_section);
 
     field_label(body, STR_NameLabel, 16);
-    E.name = ui_textbox(L"", UI_NO_TEXT, CUSTOM_ACTION_MAXIMUM_NAME, on_field, on_save, NULL);
-    ui_add(body, E.name);
+    editor.name = ui_textbox(L"", UI_NO_TEXT, CUSTOM_ACTION_MAXIMUM_NAME, on_field, on_save, NULL);
+    ui_add(body, editor.name);
 
-    E.error_row = ui_stack(true, 0);
-    ui_set_margin(E.error_row, 0, 14, 0, 0);
+    editor.error_row = ui_stack(true, 0);
+    ui_set_margin(editor.error_row, 0, 14, 0, 0);
     UiElement *error_glyph = ui_label(UI_LIT(GLYPH_ERROR), UI_TEXT_GLYPH);
     ui_label_set_size(error_glyph, 13);
     ui_label_set_color(error_glyph, THEME_CRITICAL);
     error_glyph->cross = UI_CROSS_START;
     ui_set_margin(error_glyph, 0, 2, 8, 0);
-    ui_add(E.error_row, error_glyph);
-    E.error_text = ui_label(UI_NO_TEXT, UI_TEXT_BODY);
-    ui_label_set_size(E.error_text, 13);
-    ui_label_set_color(E.error_text, THEME_CRITICAL);
-    E.error_text->grow = 1;
-    ui_add(E.error_row, E.error_text);
-    E.error_row->hidden = true;
-    ui_add(body, E.error_row);
+    ui_add(editor.error_row, error_glyph);
+    editor.error_text = ui_label(UI_NO_TEXT, UI_TEXT_BODY);
+    ui_label_set_size(editor.error_text, 13);
+    ui_label_set_color(editor.error_text, THEME_CRITICAL);
+    editor.error_text->grow = 1;
+    ui_add(editor.error_row, editor.error_text);
+    editor.error_row->hidden = true;
+    ui_add(body, editor.error_row);
 
     UiElement *buttons = footer_buttons(overlay->dialog, 260, 2);
-    E.save = ui_button(UI_BUTTON_ACCENT, UI_STR(STR_Save), on_save, NULL);
-    ui_add(buttons, E.save);
+    editor.save = ui_button(UI_BUTTON_ACCENT, UI_STR(STR_Save), on_save, NULL);
+    ui_add(buttons, editor.save);
     ui_add(buttons, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Cancel), on_cancel_editor, NULL));
 }
 
@@ -528,37 +527,37 @@ void dialogs_edit_action(const CustomAction *action)
 {
     if (!layer) return;
     if (!action && app_settings()->custom_action_count >= QUICK_ACTION_MAXIMUM_CUSTOM) return;
-    custom_action_free(&E.original);
-    if (action) custom_action_clone(&E.original, action);
+    custom_action_free(&editor.original);
+    if (action) custom_action_clone(&editor.original, action);
     else
     {
-        custom_action_init(&E.original);
-        E.original.kind = CUSTOM_ACTION_FOLDER;
+        custom_action_init(&editor.original);
+        editor.original.kind = CUSTOM_ACTION_FOLDER;
     }
-    E.is_new = action == NULL;
-    E.show_errors = false;
-    const CustomAction *source = &E.original;
+    editor.is_new = action == NULL;
+    editor.show_errors = false;
+    const CustomAction *source = &editor.original;
     int kind_index = 0;
     for (int index = 0; index < 4; index++)
         if (kind_order[index] == source->kind) kind_index = index;
-    ui_segmented_set_selected(E.kind, kind_index);
+    ui_segmented_set_selected(editor.kind, kind_index);
     show_kind(source->kind);
-    ui_textbox_set_text(E.folder, source->folder ? source->folder : L"");
+    ui_textbox_set_text(editor.folder, source->folder ? source->folder : L"");
     folder_mode_value = source->folder_mode;
-    ui_segmented_set_selected(E.folder_mode, source->folder_mode);
+    ui_segmented_set_selected(editor.folder_mode, source->folder_mode);
     wchar_t size[16];
     swprintf(size, 16, L"%d", source->image_size_kb);
-    ui_textbox_set_text(E.size, size);
+    ui_textbox_set_text(editor.size, size);
     format_value = source->image_format;
-    ui_segmented_set_selected(E.format, source->image_format);
-    ui_textbox_set_text(E.program, source->program_path ? source->program_path : L"");
-    ui_textbox_set_text(E.arguments, source->arguments ? source->arguments : L"");
-    ui_textbox_set_text(E.name, source->name ? source->name : L"");
+    ui_segmented_set_selected(editor.format, source->image_format);
+    ui_textbox_set_text(editor.program, source->program_path ? source->program_path : L"");
+    ui_textbox_set_text(editor.arguments, source->arguments ? source->arguments : L"");
+    ui_textbox_set_text(editor.name, source->name ? source->name : L"");
     editor_refresh();
     show_overlay(DIALOG_EDITOR, false);
 }
 
-// ───────────── 确认删除 ─────────────
+/* 确认删除 */
 
 static wchar_t *pending_delete;
 static UiElement *confirm_message;
@@ -598,7 +597,7 @@ static void build_confirm(void)
     ui_add(buttons, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Cancel), on_confirm_cancel, NULL));
 }
 
-/// 和编辑对话框相同样式的确认框：遮罩淡入，对话框从略小处放大到原尺寸。
+// 和编辑对话框相同样式的确认框：遮罩淡入，对话框从略小处放大到原尺寸。
 void dialogs_confirm_delete(const CustomAction *action, const wchar_t *title)
 {
     if (!layer || !action) return;
@@ -610,7 +609,7 @@ void dialogs_confirm_delete(const CustomAction *action, const wchar_t *title)
     show_overlay(DIALOG_CONFIRM, true);
 }
 
-// ───────────── 晃动示范校准 ─────────────
+/* 晃动示范校准 */
 
 static struct
 {
@@ -625,45 +624,45 @@ static struct
     float origin_x, origin_y;
     Anim chip_x, chip_y;
     float follow_x, follow_y;
-} C;
+} calibration;
 
 static bool calibration_complete(void)
 {
-    return C.done >= CALIBRATION_DEMONSTRATIONS;
+    return calibration.done >= CALIBRATION_DEMONSTRATIONS;
 }
 
 static int calibration_recommended(void)
 {
-    return calibration_complete() ? shake_calibration_recommend(C.levels, C.done) : SHAKE_BALANCED;
+    return calibration_complete() ? shake_calibration_recommend(calibration.levels, calibration.done) : SHAKE_BALANCED;
 }
 
 static void calibration_refresh(void)
 {
-    if (!C.pad) return;
+    if (!calibration.pad) return;
     bool complete = calibration_complete();
-    C.pad->hidden = complete;
-    C.result->hidden = !complete;
-    for (int index = 0; index < 3; index++) C.dots[index]->disabled = C.done <= index;
+    calibration.pad->hidden = complete;
+    calibration.result->hidden = !complete;
+    for (int index = 0; index < 3; index++) calibration.dots[index]->disabled = calibration.done <= index;
     if (complete)
     {
-        ui_slider_set_value(C.slider, calibration_recommended());
+        ui_slider_set_value(calibration.slider, calibration_recommended());
         int reversals = 0, distance = 0;
         shake_describe(calibration_recommended(), &reversals, &distance);
         wchar_t *text = str_sensitivity_detail(reversals, distance);
-        ui_label_set_text(C.result_text, UI_LIT(text));
+        ui_label_set_text(calibration.result_text, UI_LIT(text));
         free(text);
-        ui_label_set_text(C.status, UI_STR(STR_CalibrationDone));
+        ui_label_set_text(calibration.status, UI_STR(STR_CalibrationDone));
     }
-    else if (C.too_weak) ui_label_set_text(C.status, UI_STR(STR_CalibrationTooWeak));
-    else if (C.done == 0) ui_label_set_text(C.status, UI_STR(STR_CalibrationStart));
+    else if (calibration.too_weak) ui_label_set_text(calibration.status, UI_STR(STR_CalibrationTooWeak));
+    else if (calibration.done == 0) ui_label_set_text(calibration.status, UI_STR(STR_CalibrationStart));
     else
     {
-        wchar_t *text = str_calibration_progress(C.done, CALIBRATION_DEMONSTRATIONS - C.done);
-        ui_label_set_text(C.status, UI_LIT(text));
+        wchar_t *text = str_calibration_progress(calibration.done, CALIBRATION_DEMONSTRATIONS - calibration.done);
+        ui_label_set_text(calibration.status, UI_LIT(text));
         free(text);
     }
-    ui_set_disabled(C.apply, !complete);
-    ui_set_disabled(C.retry, !(C.done > 0 || C.too_weak));
+    ui_set_disabled(calibration.apply, !complete);
+    ui_set_disabled(calibration.retry, !(calibration.done > 0 || calibration.too_weak));
     main_relayout();
 }
 
@@ -679,12 +678,12 @@ static void add_sample(void)
 {
     POINT cursor;
     GetCursorPos(&cursor);
-    if (C.stroke_count == C.stroke_capacity)
+    if (calibration.stroke_count == calibration.stroke_capacity)
     {
-        C.stroke_capacity = C.stroke_capacity ? C.stroke_capacity * 2 : 256;
-        C.stroke = xrealloc(C.stroke, (size_t)C.stroke_capacity * sizeof(ShakeSample));
+        calibration.stroke_capacity = calibration.stroke_capacity ? calibration.stroke_capacity * 2 : 256;
+        calibration.stroke = xrealloc(calibration.stroke, (size_t)calibration.stroke_capacity * sizeof(ShakeSample));
     }
-    C.stroke[C.stroke_count++] = (ShakeSample){ cursor.x, cursor.y, now_milliseconds() };
+    calibration.stroke[calibration.stroke_count++] = (ShakeSample){ cursor.x, cursor.y, now_milliseconds() };
 }
 
 bool dialogs_calibration_submit(const ShakeSample *samples, int count)
@@ -692,24 +691,24 @@ bool dialogs_calibration_submit(const ShakeSample *samples, int count)
     // 晃得太轻、最灵敏也触发不了时不算数。
     if (calibration_complete()) return false;
     int level = shake_calibration_steadiest_level(samples, count);
-    C.too_weak = level < 0;
-    if (level >= 0) C.levels[C.done++] = level;
+    calibration.too_weak = level < 0;
+    if (level >= 0) calibration.levels[calibration.done++] = level;
     calibration_refresh();
     return level >= 0;
 }
 
 static void end_stroke(void)
 {
-    if (!C.stroking) return;
-    C.stroking = false;
+    if (!calibration.stroking) return;
+    calibration.stroking = false;
     // 松手后弹回中间。
-    anim_set(&C.chip_x, C.follow_x);
-    anim_set(&C.chip_y, C.follow_y);
-    anim_start(&C.chip_x, 0, 0.26, EASE_BACK_OF(0.4));
-    anim_start(&C.chip_y, 0, 0.26, EASE_BACK_OF(0.4));
+    anim_set(&calibration.chip_x, calibration.follow_x);
+    anim_set(&calibration.chip_y, calibration.follow_y);
+    anim_start(&calibration.chip_x, 0, 0.26, EASE_BACK_OF(0.4));
+    anim_start(&calibration.chip_y, 0, 0.26, EASE_BACK_OF(0.4));
     main_request_frame();
-    dialogs_calibration_submit(C.stroke, C.stroke_count);
-    C.stroke_count = 0;
+    dialogs_calibration_submit(calibration.stroke, calibration.stroke_count);
+    calibration.stroke_count = 0;
 }
 
 static GfxSize pad_measure(UiElement *element, float available)
@@ -718,7 +717,7 @@ static GfxSize pad_measure(UiElement *element, float available)
     return (GfxSize){ available, 170 };
 }
 
-/// 纸牌：练习区是一小块牌桌，那张“文件”是一张竖版牌：按下后跟着光标走，松手弹回。提示写在牌桌底边。
+// 纸牌：练习区是一小块牌桌，那张“文件”是一张竖版牌：按下后跟着光标走，松手弹回。提示写在牌桌底边。
 static void pad_paint_cards(GfxRect bounds)
 {
     ThemePattern table = theme_pattern(THEME_PATTERN_TABLE);
@@ -728,7 +727,7 @@ static void pad_paint_cards(GfxRect bounds)
     Color hint_color = theme_color(THEME_TABLE_TEXT);
     hint_color.a = (uint8_t)(hint_color.a * 0.8f);
     gfx_text_draw(S(STR_CalibrationPadHint), (GfxRect){ bounds.left + 8, bounds.top, bounds.right - 8, bounds.bottom - 10 }, &hint, hint_color);
-    float dx = C.stroking ? C.follow_x : (float)C.chip_x.value, dy = C.stroking ? C.follow_y : (float)C.chip_y.value;
+    float dx = calibration.stroking ? calibration.follow_x : (float)calibration.chip_x.value, dy = calibration.stroking ? calibration.follow_y : (float)calibration.chip_y.value;
     // 牌下面留出 14 给提示，所以中心比牌桌的中心高 7。
     float cx = (bounds.left + bounds.right) / 2 + dx, cy = (bounds.top + bounds.bottom) / 2 - 7 + dy;
     GfxRect chip = { cx - 36, cy - 50, cx + 36, cy + 50 };
@@ -755,7 +754,7 @@ static void pad_paint(UiElement *element, double time)
     gfx_fill_rounded(bounds, 8, theme_color(THEME_CONTROL_ALT));
     gfx_stroke_rounded(bounds, 8, theme_color(THEME_DIVIDER), 1);
     gfx_push_layer(bounds, 8, 1);
-    float dx = C.stroking ? C.follow_x : (float)C.chip_x.value, dy = C.stroking ? C.follow_y : (float)C.chip_y.value;
+    float dx = calibration.stroking ? calibration.follow_x : (float)calibration.chip_x.value, dy = calibration.stroking ? calibration.follow_y : (float)calibration.chip_y.value;
     float cx = (bounds.left + bounds.right) / 2 + dx, cy = (bounds.top + bounds.bottom) / 2 + dy;
     GfxRect chip = { cx - 46, cy - 46, cx + 46, cy + 46 };
     gfx_fill_rounded(chip, 10, theme_color(THEME_SHELF_TILE));
@@ -779,21 +778,21 @@ static void pad_mouse(UiElement *element, const UiMouseEvent *event)
     {
         case UI_MOUSE_DOWN:
             if (event->right_button || calibration_complete()) return;
-            C.stroking = true;
-            C.stroke_count = 0;
-            C.origin_x = event->x;
-            C.origin_y = event->y;
-            C.follow_x = C.follow_y = 0;
-            anim_set(&C.chip_x, 0);
-            anim_set(&C.chip_y, 0);
+            calibration.stroking = true;
+            calibration.stroke_count = 0;
+            calibration.origin_x = event->x;
+            calibration.origin_y = event->y;
+            calibration.follow_x = calibration.follow_y = 0;
+            anim_set(&calibration.chip_x, 0);
+            anim_set(&calibration.chip_y, 0);
             add_sample();
             break;
         case UI_MOUSE_MOVE:
-            if (!C.stroking) return;
+            if (!calibration.stroking) return;
             add_sample();
             // 那张“文件”跟着光标走，像真的在拖。
-            C.follow_x = event->x - C.origin_x;
-            C.follow_y = event->y - C.origin_y;
+            calibration.follow_x = event->x - calibration.origin_x;
+            calibration.follow_y = event->y - calibration.origin_y;
             main_repaint();
             break;
         case UI_MOUSE_UP:
@@ -806,7 +805,7 @@ static void pad_mouse(UiElement *element, const UiMouseEvent *event)
 
 static const UiElementType pad_type = { pad_measure, NULL, pad_paint, pad_mouse, NULL, true };
 
-/// 进度：简洁是三个圆点，记下一次亮一个；纸牌是三张小牌，没记下时是虚线空位，记下后是强调色的牌。
+// 进度：简洁是三个圆点，记下一次亮一个；纸牌是三张小牌，没记下时是虚线空位，记下后是强调色的牌。
 static GfxSize dot_measure(UiElement *element, float available)
 {
     (void)element;
@@ -838,7 +837,7 @@ static const UiElementType dot_type = { dot_measure, NULL, dot_paint, NULL, NULL
 
 static void close_calibration(void)
 {
-    C.stroking = false;
+    calibration.stroking = false;
     hide_overlay(DIALOG_CALIBRATION, false);
 }
 
@@ -854,8 +853,8 @@ static void on_apply_calibration(void *context)
 static void on_retry_calibration(void *context)
 {
     (void)context;
-    C.done = 0;
-    C.too_weak = false;
+    calibration.done = 0;
+    calibration.too_weak = false;
     calibration_refresh();
 }
 
@@ -877,13 +876,13 @@ static void build_calibration(void)
     ui_label_set_color(intro, THEME_TEXT_SECONDARY);
     ui_set_margin(intro, 0, 10, 0, 0);
     ui_add(body, intro);
-    C.pad = ui_element_new(&pad_type, sizeof(UiElement));
-    ui_set_margin(C.pad, 0, 16, 0, 0);
-    ui_add(body, C.pad);
+    calibration.pad = ui_element_new(&pad_type, sizeof(UiElement));
+    ui_set_margin(calibration.pad, 0, 16, 0, 0);
+    ui_add(body, calibration.pad);
 
     // 结果：滑块上标出建议的位置，下面是这个位置需要晃多远、掉头几次。
-    C.result = ui_stack(false, 0);
-    ui_set_margin(C.result, 0, 20, 0, 0);
+    calibration.result = ui_stack(false, 0);
+    ui_set_margin(calibration.result, 0, 20, 0, 0);
     // 纸牌：和设置里的切牌滑块一样宽，只用来标出位置。
     UiElement *ruler = ui_stack(false, 0);
     if (theme_is_cards())
@@ -891,9 +890,9 @@ static void build_calibration(void)
         ruler->width = 240;
         ruler->cross = UI_CROSS_START;
     }
-    C.slider = ui_slider(0, 100, SHAKE_BALANCED, 1, NULL, NULL);
-    ui_slider_set_read_only(C.slider, true);
-    ui_add(ruler, C.slider);
+    calibration.slider = ui_slider(0, 100, SHAKE_BALANCED, 1, NULL, NULL);
+    ui_slider_set_read_only(calibration.slider, true);
+    ui_add(ruler, calibration.slider);
     UiElement *ends = ui_stack(true, 0);
     ui_set_margin(ends, 0, -3, 0, 0);
     UiElement *steady = ui_label(UI_STR(STR_SensitivitySteady), UI_TEXT_CAPTION);
@@ -904,53 +903,53 @@ static void build_calibration(void)
     ui_label_style(responsive)->wrap = false;
     ui_add(ends, responsive);
     ui_add(ruler, ends);
-    ui_add(C.result, ruler);
-    C.result_text = ui_label(UI_NO_TEXT, UI_TEXT_BODY);
-    ui_label_set_size(C.result_text, 13);
-    ui_set_margin(C.result_text, 0, 12, 0, 0);
-    ui_add(C.result, C.result_text);
-    ui_add(body, C.result);
+    ui_add(calibration.result, ruler);
+    calibration.result_text = ui_label(UI_NO_TEXT, UI_TEXT_BODY);
+    ui_label_set_size(calibration.result_text, 13);
+    ui_set_margin(calibration.result_text, 0, 12, 0, 0);
+    ui_add(calibration.result, calibration.result_text);
+    ui_add(body, calibration.result);
 
     // 进度：三个点，记下一次亮一个。
     UiElement *progress = ui_stack(true, 0);
     ui_set_margin(progress, 0, 16, 0, 0);
     for (int index = 0; index < 3; index++)
     {
-        C.dots[index] = ui_element_new(&dot_type, sizeof(UiElement));
-        C.dots[index]->cross = UI_CROSS_CENTER;
-        ui_set_margin(C.dots[index], 0, 0, theme_is_cards() ? 5 : 6, 0);
-        ui_add(progress, C.dots[index]);
+        calibration.dots[index] = ui_element_new(&dot_type, sizeof(UiElement));
+        calibration.dots[index]->cross = UI_CROSS_CENTER;
+        ui_set_margin(calibration.dots[index], 0, 0, theme_is_cards() ? 5 : 6, 0);
+        ui_add(progress, calibration.dots[index]);
     }
-    C.status = ui_label(UI_NO_TEXT, UI_TEXT_BODY);
-    ui_label_set_size(C.status, 13);
-    ui_label_set_color(C.status, THEME_TEXT_SECONDARY);
-    C.status->cross = UI_CROSS_CENTER;
-    C.status->grow = 1;
-    ui_set_margin(C.status, 6, 0, 0, 1);
-    ui_add(progress, C.status);
+    calibration.status = ui_label(UI_NO_TEXT, UI_TEXT_BODY);
+    ui_label_set_size(calibration.status, 13);
+    ui_label_set_color(calibration.status, THEME_TEXT_SECONDARY);
+    calibration.status->cross = UI_CROSS_CENTER;
+    calibration.status->grow = 1;
+    ui_set_margin(calibration.status, 6, 0, 0, 1);
+    ui_add(progress, calibration.status);
     ui_add(body, progress);
 
     UiElement *buttons = footer_buttons(overlay->dialog, 390, 3);
-    C.apply = ui_button(UI_BUTTON_ACCENT, UI_STR(STR_CalibrationApply), on_apply_calibration, NULL);
-    C.retry = ui_button(UI_BUTTON_STANDARD, UI_STR(STR_CalibrationRetry), on_retry_calibration, NULL);
-    ui_add(buttons, C.apply);
-    ui_add(buttons, C.retry);
+    calibration.apply = ui_button(UI_BUTTON_ACCENT, UI_STR(STR_CalibrationApply), on_apply_calibration, NULL);
+    calibration.retry = ui_button(UI_BUTTON_STANDARD, UI_STR(STR_CalibrationRetry), on_retry_calibration, NULL);
+    ui_add(buttons, calibration.apply);
+    ui_add(buttons, calibration.retry);
     ui_add(buttons, ui_button(UI_BUTTON_STANDARD, UI_STR(STR_Cancel), on_cancel_calibration, NULL));
-    anim_set(&C.chip_x, 0);
-    anim_set(&C.chip_y, 0);
+    anim_set(&calibration.chip_x, 0);
+    anim_set(&calibration.chip_y, 0);
 }
 
 void dialogs_open_calibration(void)
 {
     if (!layer) return;
-    C.done = 0;
-    C.too_weak = false;
-    C.stroking = false;
+    calibration.done = 0;
+    calibration.too_weak = false;
+    calibration.stroking = false;
     calibration_refresh();
     show_overlay(DIALOG_CALIBRATION, false);
 }
 
-// ───────────── 公共 ─────────────
+/* 公共 */
 
 static void layer_arrange(UiElement *element)
 {
@@ -999,7 +998,7 @@ void dialogs_refresh(void)
 void dialogs_animate(double time)
 {
     if (!layer) return;
-    bool running = anim_update(&C.chip_x, time) | anim_update(&C.chip_y, time);
+    bool running = anim_update(&calibration.chip_x, time) | anim_update(&calibration.chip_y, time);
     for (int kind = DIALOG_EDITOR; kind <= DIALOG_CALIBRATION; kind++)
     {
         Overlay *overlay = overlays[kind];
@@ -1025,39 +1024,39 @@ bool dialogs_mouse(const UiMouseEvent *event)
 
 void dialogs_close(void)
 {
-    custom_action_free(&E.original);
-    memset(&E, 0, sizeof(E));
+    custom_action_free(&editor.original);
+    memset(&editor, 0, sizeof(editor));
     free(pending_delete);
     pending_delete = NULL;
-    free(C.stroke);
-    memset(&C, 0, sizeof(C));
+    free(calibration.stroke);
+    memset(&calibration, 0, sizeof(calibration));
     confirm_message = NULL;
     layer = NULL;
     memset(overlays, 0, sizeof(overlays));
     open_kind = DIALOG_NONE;
 }
 
-// ───────────── 测试用 ─────────────
+/* 测试用 */
 
 UiElement *dialogs_part(DialogPart part)
 {
     switch (part)
     {
-        case DIALOG_PART_EDITOR_KIND: return E.kind;
-        case DIALOG_PART_EDITOR_SIZE: return E.size;
-        case DIALOG_PART_EDITOR_NAME: return E.name;
-        case DIALOG_PART_EDITOR_SAVE: return E.save;
-        case DIALOG_PART_EDITOR_ERROR: return E.error_row;
-        case DIALOG_PART_CALIBRATION_STATUS: return C.status;
-        case DIALOG_PART_CALIBRATION_APPLY: return C.apply;
-        case DIALOG_PART_CALIBRATION_RETRY: return C.retry;
+        case DIALOG_PART_EDITOR_KIND: return editor.kind;
+        case DIALOG_PART_EDITOR_SIZE: return editor.size;
+        case DIALOG_PART_EDITOR_NAME: return editor.name;
+        case DIALOG_PART_EDITOR_SAVE: return editor.save;
+        case DIALOG_PART_EDITOR_ERROR: return editor.error_row;
+        case DIALOG_PART_CALIBRATION_STATUS: return calibration.status;
+        case DIALOG_PART_CALIBRATION_APPLY: return calibration.apply;
+        case DIALOG_PART_CALIBRATION_RETRY: return calibration.retry;
     }
     return NULL;
 }
 
 int dialogs_calibration_done(void)
 {
-    return C.done;
+    return calibration.done;
 }
 
 int dialogs_calibration_recommended(void)

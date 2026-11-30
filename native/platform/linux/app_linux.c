@@ -1,5 +1,4 @@
 // app.h 在 Linux 上的最小实现：设置的生命周期和置物架需要的几个操作。
-// 主窗口、托盘、快捷键等以后再接；现在启动命令直接操作置物架。
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -251,19 +250,19 @@ void app_handle_arguments(const StrList *arguments)
     if (arguments && arguments->count > 0) shelf_window_add_paths(shelf, arguments);
 }
 
-// ───────────── 手势、前台与探针 ─────────────
+/* 手势、前台与探针 */
 // 和 Windows 版一样：识别到晃动或边缘停留先放一个探针窗口，系统拖放落到它上面才弹出置物架，
 // 全屏的游戏、演示和屏蔽的应用在前台时一律不弹。
 
 #define MESSAGE_GESTURE (WM_APP + 5)
 
-/// 托盘菜单里“新建置物架”右边显示的快捷键。
+// 托盘菜单里“新建置物架”右边显示的快捷键。
 static wchar_t *tray_hotkey_text(void)
 {
     return hotkey_to_text(settings_hotkey(app_settings()));
 }
 
-/// 按下全局快捷键：和 Windows 版一样，前台是屏蔽的应用时不弹。
+// 按下全局快捷键：和 Windows 版一样，前台是屏蔽的应用时不弹。
 static void on_hotkey_pressed(void)
 {
     if (foreground_watcher_check()) return;
@@ -285,7 +284,7 @@ static bool gestures_blocked_at(POINT point)
     return false;
 }
 
-/// 观察的文件夹里出现新文件：屏幕边缘探出一角。
+// 观察的文件夹里出现新文件：屏幕边缘探出一角。
 static void on_watched_files(const StrList *paths)
 {
     shelf_peek_add(paths);
@@ -298,7 +297,7 @@ static void on_probe_detected(void)
     shelves_open_at(cursor, true, false, pending_edge);
 }
 
-/// X11（XWayland）应用的拖动落不到 Wayland 探针上，由 X11 拖放桥确认（见 xdnd_linux.c）。
+// X11（XWayland）应用的拖动落不到 Wayland 探针上，由 X11 拖放桥确认（见 xdnd_linux.c）。
 static void on_x11_drag_detected(void)
 {
     on_probe_detected();

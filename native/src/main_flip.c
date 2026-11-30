@@ -1,6 +1,4 @@
 // 概览页的卡片翻开成设置页、返回时翻回去；设置页底下露出其余几张牌的边，点一条边从牌堆里抽出那一页。
-// 和 C# 版的 MainWindow.Flip.cs、MainWindow.StackEdges.cs、MainWindow.StackSwitch.cs 对应，时间和曲线相同。
-// C# 版把页面缓存成位图再变换；这里每帧直接按变换重画页面，Direct2D 画这些很快，也就没有“背面空白”的退路。
 #include "main_window_internal.h"
 
 #include <math.h>
@@ -9,7 +7,7 @@
 
 #define PI 3.14159265358979
 
-/// 转到侧面时卡片离屏幕最近，略微变高，背面带一点阴影，看起来像在三维空间里翻转。
+// 转到侧面时卡片离屏幕最近，略微变高，背面带一点阴影，看起来像在三维空间里翻转。
 #define FLIP_LIFT 1.06
 #define FLIP_SHADE 0.22
 // 打开：正面翻到侧面，再由背面展开；返回：页面收到侧面，再由正面落位（毫秒）。
@@ -41,9 +39,9 @@
 #define STACK_SWITCH_SECONDS 0.46
 #define STACK_PULL 12.0f
 
-// ───────────── 曲线 ─────────────
+/* 曲线 */
 
-/// 起止都静止、在 edge 处正好过半的曲线：y1 = 0、y2 = 1 时参数 0.5 处 y = 0.5，x = 0.125 + 0.375 × (x1 + x2)。
+// 起止都静止、在 edge 处正好过半的曲线：y1 = 0、y2 = 1 时参数 0.5 处 y = 0.5，x = 0.125 + 0.375 × (x1 + x2)。
 static Ease halfway_at(double edge, double x1)
 {
     return EASE_BEZIER_OF(x1, 0, (edge - 0.125) / 0.375 - x1, 1);
@@ -53,7 +51,7 @@ static double open_turn(double s) { return ease_apply(halfway_at(OPEN_EDGE, 0.3)
 static double back_turn(double s) { return ease_apply(halfway_at(BACK_EDGE, 0.42), s); }
 static double open_travel(double s) { return ease_apply(EASE_BEZIER_OF(0.55, 0, 0.25, 1), s); }
 
-/// 返回：卡片落位时略微越过原位（约为全程的 1.8%）再回来，停下时速度为零。
+// 返回：卡片落位时略微越过原位（约为全程的 1.8%）再回来，停下时速度为零。
 static double back_travel(double t)
 {
     if (t <= 0) return 0;
@@ -76,7 +74,7 @@ static double smooth(double x)
     return x * x * (3 - 2 * x);
 }
 
-/// 从 0 到 1 的三次曲线，起止斜率为 m0、m1（匀速为 1）；斜率都在 0 到 3 之间时单调。
+// 从 0 到 1 的三次曲线，起止斜率为 m0、m1（匀速为 1）；斜率都在 0 到 3 之间时单调。
 static double glide(double u, double m0, double m1)
 {
     return (((m0 + m1 - 2) * u + 3 - 2 * m0 - m1) * u + m0) * u;
@@ -92,7 +90,7 @@ static GfxRect lerp_rect(GfxRect from, GfxRect to, double amount)
 static float rect_width(GfxRect rect) { return rect.right - rect.left; }
 static float rect_height(GfxRect rect) { return rect.bottom - rect.top; }
 
-// ───────────── 状态 ─────────────
+/* 状态 */
 
 typedef struct Flip
 {
@@ -194,7 +192,7 @@ static int others_of(int page, int *others)
     return EDGE_COUNT;
 }
 
-/// 第 k 条边（0 最近）静止时露在页面那张牌 sheet 底下的位置。
+// 第 k 条边（0 最近）静止时露在页面那张牌 sheet 底下的位置。
 static GfxRect band_of(GfxRect sheet, int k)
 {
     float inset = EDGE_INSET * (k + 1);
@@ -202,7 +200,7 @@ static GfxRect band_of(GfxRect sheet, int k)
     return (GfxRect){ sheet.left + inset, sheet.bottom + EDGE_BAND * k, sheet.left + inset + (width > 0 ? width : 0), sheet.bottom + EDGE_BAND * k + EDGE_BAND };
 }
 
-// ───────────── 牌的边 ─────────────
+/* 牌的边 */
 
 static void edge_paint(UiElement *element, double time)
 {
@@ -218,10 +216,10 @@ static void edge_paint(UiElement *element, double time)
         GfxMatrix matrix = gfx_matrix_multiply(gfx_matrix_translate(-edge->home.left, -edge->home.top),
             gfx_matrix_multiply((GfxMatrix){ sx, 0, 0, sy, 0, 0 }, gfx_matrix_translate(rect.left, rect.top)));
         // 卡面画在它在概览页里的位置，再变到这条边上。
-        GfxRect saved = M->tiles[edge->page]->bounds;
-        M->tiles[edge->page]->bounds = edge->home;
-        pages_paint_tile_face(M->tiles[edge->page], matrix, edge->face_opacity);
-        M->tiles[edge->page]->bounds = saved;
+        GfxRect saved = main_shell.tiles[edge->page]->bounds;
+        main_shell.tiles[edge->page]->bounds = edge->home;
+        pages_paint_tile_face(main_shell.tiles[edge->page], matrix, edge->face_opacity);
+        main_shell.tiles[edge->page]->bounds = saved;
     }
     if (edge->frame_opacity > 0.001f)
     {
@@ -270,7 +268,7 @@ static void edge_mouse(UiElement *element, const UiMouseEvent *event)
 
 static const UiElementType edge_type = { NULL, NULL, edge_paint, edge_mouse, NULL, true };
 
-/// 牌的边放在一层里，近的画在上面；这一层自己不接收鼠标。
+// 牌的边放在一层里，近的画在上面；这一层自己不接收鼠标。
 static void stack_paint(UiElement *element, double time)
 {
     (void)element;
@@ -300,14 +298,14 @@ UiElement *flip_create_stack_layer(void)
     return layer;
 }
 
-/// 边现在的位置：静止时在 band，鼠标移上去时这一条变高、后面的往下挪。
+// 边现在的位置：静止时在 band，鼠标移上去时这一条变高、后面的往下挪。
 static void apply_edge_rect(StackEdge *edge, GfxRect rect)
 {
     edge->rect = rect;
     edge->base.bounds = rect;
 }
 
-/// 在卡片原位 home 和露出的边 band 之间按 travel 摆放一条边：圆角由卡片的四个角变成只有下面两个，卡面淡出，外框淡入。
+// 在卡片原位 home 和露出的边 band 之间按 travel 摆放一条边：圆角由卡片的四个角变成只有下面两个，卡面淡出，外框淡入。
 static void place_edge(StackEdge *edge, GfxRect home, GfxRect band, double travel)
 {
     GfxRect rect = lerp_rect(home, band, travel);
@@ -333,7 +331,7 @@ static void reset_edge_reveal(void)
     }
 }
 
-/// 静止时按露出的高度和下移摆好。
+// 静止时按露出的高度和下移摆好。
 static void pose_static_edges(void)
 {
     for (int k = 0; k < EDGE_COUNT; k++)
@@ -353,7 +351,7 @@ static void pose_static_edges(void)
 
 void flip_layout_edges(void)
 {
-    if (morphing || M->stack_layer->hidden || M->page == PAGE_OVERVIEW) return;
+    if (morphing || main_shell.stack_layer->hidden || main_shell.page == PAGE_OVERVIEW) return;
     GfxRect sheet = main_sheet_area();
     if (memcmp(&sheet, &edge_sheet, sizeof(sheet)) == 0)
     {
@@ -366,10 +364,10 @@ void flip_layout_edges(void)
     pose_static_edges();
 }
 
-/// 鼠标移到第 index 条边上（-1 为移开）：这一条往下多露出一截，显示是哪一页；后面的边跟着下移，仍然露在它下面。
+// 鼠标移到第 index 条边上（-1 为移开）：这一条往下多露出一截，显示是哪一页；后面的边跟着下移，仍然露在它下面。
 static void reveal_edge(int index)
 {
-    if (morphing || M->page == PAGE_OVERVIEW) return;
+    if (morphing || main_shell.page == PAGE_OVERVIEW) return;
     for (int k = 0; k < EDGE_COUNT; k++)
     {
         anim_start(&edges[k]->reveal_height, k == index ? EDGE_BAND + EDGE_REVEAL : EDGE_BAND, 0.18, MOTION_EASE);
@@ -379,16 +377,16 @@ static void reveal_edge(int index)
     main_request_frame();
 }
 
-/// 设置页静止时露出其余几张牌的边，回到概览页时收起。
+// 设置页静止时露出其余几张牌的边，回到概览页时收起。
 static void show_edges(void)
 {
-    if (M->page == PAGE_OVERVIEW)
+    if (main_shell.page == PAGE_OVERVIEW)
     {
-        M->stack_layer->hidden = true;
+        main_shell.stack_layer->hidden = true;
         return;
     }
     int others[EDGE_COUNT];
-    others_of(M->page, others);
+    others_of(main_shell.page, others);
     for (int k = 0; k < EDGE_COUNT; k++)
     {
         edges[k]->page = others[k];
@@ -396,13 +394,13 @@ static void show_edges(void)
         edges[k]->base.hidden = false;
         ui_set_tooltip(&edges[k]->base, UI_STR(main_page_title(others[k])));
     }
-    M->stack_layer->hidden = false;
-    M->stack_layer->hit_through = false;
+    main_shell.stack_layer->hidden = false;
+    main_shell.stack_layer->hit_through = false;
     memset(&edge_sheet, 0, sizeof(edge_sheet));
     flip_layout_edges();
 }
 
-// ───────────── 页面的显示 ─────────────
+/* 页面的显示 */
 
 static void set_host_visible(PageView *view, bool visible)
 {
@@ -411,31 +409,31 @@ static void set_host_visible(PageView *view, bool visible)
     main_relayout();
 }
 
-/// 概览页列出各项设置，点进去显示对应页面。
+// 概览页列出各项设置，点进去显示对应页面。
 void flip_show_page(int page)
 {
-    M->page = page;
-    M->overview_scroll->hidden = page != PAGE_OVERVIEW;
-    for (int index = 0; index < PAGE_COUNT; index++) set_host_visible(&M->pages[index], index == page);
+    main_shell.page = page;
+    main_shell.overview_scroll->hidden = page != PAGE_OVERVIEW;
+    for (int index = 0; index < PAGE_COUNT; index++) set_host_visible(&main_shell.pages[index], index == page);
     main_relayout();
-    ui_window_layout(M->window);
+    ui_window_layout(main_shell.window);
     show_edges();
-    ui_window_update_hover(M->window);
+    ui_window_update_hover(main_shell.window);
 }
 
-/// 概览页停在静止状态。
+// 概览页停在静止状态。
 static void settle_overview(void)
 {
-    M->overview_page->opacity = 1;
-    M->overview_page->transformed = false;
+    main_shell.overview_page->opacity = 1;
+    main_shell.overview_page->transformed = false;
 }
 
 static void settle_tiles(void)
 {
-    for (int index = 0; index < PAGE_COUNT; index++) M->tiles[index]->opacity = 1;
+    for (int index = 0; index < PAGE_COUNT; index++) main_shell.tiles[index]->opacity = 1;
 }
 
-/// 页面回到静止状态：去掉变换和裁剪，边框交还给牌。
+// 页面回到静止状态：去掉变换和裁剪，边框交还给牌。
 static void clear_flip_view(PageView *view)
 {
     view->host->transformed = false;
@@ -459,8 +457,8 @@ void flip_cancel(void)
     if (sliding)
     {
         sliding = false;
-        for (int index = 0; index < PAGE_COUNT; index++) M->pages[index].sheet_border_hidden = false;
-        M->stack_layer->hit_through = false;
+        for (int index = 0; index < PAGE_COUNT; index++) main_shell.pages[index].sheet_border_hidden = false;
+        main_shell.stack_layer->hit_through = false;
         end_morph();
         flip_show_page(slide.page);
         return;
@@ -473,15 +471,15 @@ void flip_cancel(void)
         {
             flip.dragging = false;
             press_active = false;
-            if (GetCapture() == ui_window_handle(M->window)) ReleaseCapture();
+            if (GetCapture() == ui_window_handle(main_shell.window)) ReleaseCapture();
         }
         land(forward, true);
     }
 }
 
-// ───────────── 翻牌的摆放 ─────────────
+/* 翻牌的摆放 */
 
-/// 卡片本身：从原位走向侧立处的比例为 travel，转过 angle（弧度，0 为正对屏幕，π/2 为侧立）。
+// 卡片本身：从原位走向侧立处的比例为 travel，转过 angle（弧度，0 为正对屏幕，π/2 为侧立）。
 static void pose_tile(double travel, double angle)
 {
     GfxRect home = flip.home;
@@ -494,8 +492,8 @@ static void pose_tile(double travel, double angle)
     flip.tile_matrix = (GfxMatrix){ sx, 0, 0, sy, card_x - sx * home_x, card_y - sy * home_y };
 }
 
-/// 背面当前的矩形为 card，转过 angle（侧立为 π/2，正对屏幕为 π），绕中心横向缩放 kx、纵向缩放 ky；
-/// 页面按 s = card 宽 / 页面宽 等比缩放后裁成 card 的高度。展开到 page 且正对屏幕时矩阵正好是单位矩阵。
+// 背面当前的矩形为 card，转过 angle（侧立为 π/2，正对屏幕为 π），绕中心横向缩放 kx、纵向缩放 ky；
+// 页面按 s = card 宽 / 页面宽 等比缩放后裁成 card 的高度。展开到 page 且正对屏幕时矩阵正好是单位矩阵。
 static void pose_back(GfxRect card, GfxRect page, double angle)
 {
     float kx = (float)fabs(cos(angle));
@@ -515,15 +513,15 @@ static void pose_back(GfxRect card, GfxRect page, double angle)
     view->host->clip_radius = SHEET_RADIUS;
 }
 
-/// 概览页的透明度和下移距离。
+// 概览页的透明度和下移距离。
 static void pose_overview(double opacity, double shift)
 {
-    M->overview_page->opacity = (float)opacity;
-    M->overview_page->transformed = true;
-    M->overview_page->transform = gfx_matrix_translate(M->page_shift, (float)shift);
+    main_shell.overview_page->opacity = (float)opacity;
+    main_shell.overview_page->transformed = true;
+    main_shell.overview_page->transform = gfx_matrix_translate(main_shell.page_shift, (float)shift);
 }
 
-/// 打开时其余卡片在换面后依次离开原位，滑进页面那张牌底下排成牌的边，近的先到，最远的和页面同时落定；返回时反过来。
+// 打开时其余卡片在换面后依次离开原位，滑进页面那张牌底下排成牌的边，近的先到，最远的和页面同时落定；返回时反过来。
 static void pose_edges(void)
 {
     double start = flip.opening ? OPEN_FRONT_MS : 0;
@@ -535,7 +533,7 @@ static void pose_edges(void)
     }
 }
 
-/// 侧立时换面：朝向屏幕的是页面时，页面显示在背面上，概览页和牌的边都挖出卡片的形状，卡片本身藏起；反过来页面藏起。
+// 侧立时换面：朝向屏幕的是页面时，页面显示在背面上，概览页和牌的边都挖出卡片的形状，卡片本身藏起；反过来页面藏起。
 static void show_side(bool page_side)
 {
     flip.page_shown = page_side;
@@ -576,20 +574,20 @@ static void pose(void)
     main_repaint();
 }
 
-// ───────────── 开始、播放和落定 ─────────────
+/* 开始、播放和落定 */
 
 static void attach_tiles(void)
 {
     reset_edge_reveal();
-    M->stack_layer->hidden = false;
-    M->stack_layer->hit_through = true;
+    main_shell.stack_layer->hidden = false;
+    main_shell.stack_layer->hit_through = true;
     flip.tile->opacity = 0;
     for (int k = 0; k < EDGE_COUNT; k++)
     {
         edges[k]->page = flip.others[k];
         edges[k]->label_visible = false;
         edges[k]->base.hidden = false;
-        M->tiles[flip.others[k]]->opacity = 0;
+        main_shell.tiles[flip.others[k]]->opacity = 0;
     }
 }
 
@@ -607,26 +605,26 @@ static void begin_session(void)
     pose();
 }
 
-/// 点开的卡片翻过来：卡片本身转到侧面，换成目标页面作为背面，页面一边转回正面一边从卡片大小展开到整页。
+// 点开的卡片翻过来：卡片本身转到侧面，换成目标页面作为背面，页面一边转回正面一边从卡片大小展开到整页。
 static bool start_open(int page, bool drag)
 {
-    if (morphing || M->side_panel_moving || M->page != PAGE_OVERVIEW || page < 0 || page >= PAGE_COUNT) return false;
-    PageView *view = &M->pages[page];
+    if (morphing || main_shell.side_panel_moving || main_shell.page != PAGE_OVERVIEW || page < 0 || page >= PAGE_COUNT) return false;
+    PageView *view = &main_shell.pages[page];
     // 页面先排好版（不显示），量得到那张牌的位置。
     ui_scroll_to_top(view->scroll);
     view->host->hidden = false;
     main_relayout();
-    ui_window_layout(M->window);
+    ui_window_layout(main_shell.window);
     memset(&flip, 0, sizeof(flip));
     flip.opening = true;
     flip.page = page;
     flip.view = view;
-    flip.tile = M->tiles[page];
+    flip.tile = main_shell.tiles[page];
     flip.home = bounds_of(flip.tile);
     flip.area = main_sheet_area();
     flip.edge = lerp_rect(flip.home, flip.area, open_travel(OPEN_EDGE));
     others_of(page, flip.others);
-    for (int k = 0; k < EDGE_COUNT; k++) flip.other_homes[k] = bounds_of(M->tiles[flip.others[k]]);
+    for (int k = 0; k < EDGE_COUNT; k++) flip.other_homes[k] = bounds_of(main_shell.tiles[flip.others[k]]);
     flip.dragged = drag;
     flip.header = drag ? PAGE_OVERVIEW : page;
     flip.total = OPEN_FRONT_MS + OPEN_BACK_MS;
@@ -635,29 +633,29 @@ static bool start_open(int page, bool drag)
     return true;
 }
 
-/// 返回时反过来：页面带着内容缩小并转到侧面，换成卡片本身转回正面落进原位，落位时略微回弹。
+// 返回时反过来：页面带着内容缩小并转到侧面，换成卡片本身转回正面落进原位，落位时略微回弹。
 static bool start_back(bool drag)
 {
-    if (morphing || M->side_panel_moving || M->page == PAGE_OVERVIEW) return false;
-    int page = M->page;
-    PageView *view = &M->pages[page];
+    if (morphing || main_shell.side_panel_moving || main_shell.page == PAGE_OVERVIEW) return false;
+    int page = main_shell.page;
+    PageView *view = &main_shell.pages[page];
     if (!drag) main_set_panel_header(PAGE_OVERVIEW, true);
     // 概览页回到顶部、排好版；卡片的原位要在概览页静止时量。
     settle_overview();
-    M->overview_scroll->hidden = false;
-    ui_scroll_to_top(M->overview_scroll);
+    main_shell.overview_scroll->hidden = false;
+    ui_scroll_to_top(main_shell.overview_scroll);
     main_relayout();
-    ui_window_layout(M->window);
+    ui_window_layout(main_shell.window);
     memset(&flip, 0, sizeof(flip));
     flip.opening = false;
     flip.page = page;
     flip.view = view;
-    flip.tile = M->tiles[page];
+    flip.tile = main_shell.tiles[page];
     flip.home = bounds_of(flip.tile);
     flip.area = main_sheet_area();
     flip.edge = lerp_rect(flip.area, flip.home, back_travel(BACK_EDGE));
     others_of(page, flip.others);
-    for (int k = 0; k < EDGE_COUNT; k++) flip.other_homes[k] = bounds_of(M->tiles[flip.others[k]]);
+    for (int k = 0; k < EDGE_COUNT; k++) flip.other_homes[k] = bounds_of(main_shell.tiles[flip.others[k]]);
     flip.dragged = drag;
     flip.header = drag ? page : PAGE_OVERVIEW;
     flip.total = BACK_PAGE_MS + BACK_FRONT_MS;
@@ -665,7 +663,7 @@ static bool start_back(bool drag)
     return true;
 }
 
-/// 从当前进度走到 target（1 为终点，0 为起点）。rate 是起步的速度（每毫秒的进度），小于 0 表示用匀速播放的速度。
+// 从当前进度走到 target（1 为终点，0 为起点）。rate 是起步的速度（每毫秒的进度），小于 0 表示用匀速播放的速度。
 static void run(double target, double rate)
 {
     flip.dragging = false;
@@ -701,7 +699,7 @@ static void run(double target, double rate)
     main_request_frame();
 }
 
-/// 翻牌走到头：页面或概览页回到静止状态。forward 表示走到了终点；jump 表示被打断，直接摆好。
+// 翻牌走到头：页面或概览页回到静止状态。forward 表示走到了终点；jump 表示被打断，直接摆好。
 static void land(bool forward, bool jump)
 {
     flip.running = false;
@@ -737,17 +735,17 @@ void flip_animate(double time)
     // 不在翻牌时，页面跟着状态栏让位（平移）。
     if (!morphing)
     {
-        bool shifted = M->page_shift != 0;
+        bool shifted = main_shell.page_shift != 0;
         for (int index = 0; index < PAGE_COUNT; index++)
         {
-            UiElement *host = M->pages[index].host;
+            UiElement *host = main_shell.pages[index].host;
             host->transformed = shifted;
-            host->transform = gfx_matrix_translate(M->page_shift, 0);
+            host->transform = gfx_matrix_translate(main_shell.page_shift, 0);
         }
-        M->stack_layer->transformed = shifted;
-        M->stack_layer->transform = gfx_matrix_translate(M->page_shift, 0);
-        M->overview_page->transformed = shifted;
-        M->overview_page->transform = gfx_matrix_translate(M->page_shift, 0);
+        main_shell.stack_layer->transformed = shifted;
+        main_shell.stack_layer->transform = gfx_matrix_translate(main_shell.page_shift, 0);
+        main_shell.overview_page->transformed = shifted;
+        main_shell.overview_page->transform = gfx_matrix_translate(main_shell.page_shift, 0);
     }
     bool edges_running = false;
     for (int k = 0; k < EDGE_COUNT; k++)
@@ -769,8 +767,8 @@ void flip_animate(double time)
         else
         {
             sliding = false;
-            for (int index = 0; index < PAGE_COUNT; index++) M->pages[index].sheet_border_hidden = false;
-            for (int index = 0; index < PAGE_COUNT; index++) clear_flip_view(&M->pages[index]);
+            for (int index = 0; index < PAGE_COUNT; index++) main_shell.pages[index].sheet_border_hidden = false;
+            for (int index = 0; index < PAGE_COUNT; index++) clear_flip_view(&main_shell.pages[index]);
             end_morph();
             flip_show_page(slide.page);
         }
@@ -805,7 +803,7 @@ void flip_animate(double time)
     else main_request_frame();
 }
 
-// ───────────── 拖动翻牌 ─────────────
+/* 拖动翻牌 */
 
 static void drag_flip(double turn)
 {
@@ -823,7 +821,7 @@ static double turn_at(double s)
     return flip.opening ? open_turn(s) : back_turn(s);
 }
 
-/// 松手：按手上的速度往前推算一小段，过了侧立就翻过去，否则退回；在卡片上几乎没拖动就松手时按点击处理。
+// 松手：按手上的速度往前推算一小段，过了侧立就翻过去，否则退回；在卡片上几乎没拖动就松手时按点击处理。
 static void release_flip(double velocity, bool cancel)
 {
     if (!flipping || !flip.dragging) return;
@@ -855,21 +853,21 @@ static double drag_velocity(void)
     return (samples[sample_count - 1].turn - start) / span;
 }
 
-/// 按在设置页的空白处、文字或设置卡片的底色上，而不是按钮、选项、开关、输入框、滚动条或可拖动的操作卡片上。
+// 按在设置页的空白处、文字或设置卡片的底色上，而不是按钮、选项、开关、输入框、滚动条或可拖动的操作卡片上。
 static bool is_blank(float x, float y)
 {
-    PageView *view = &M->pages[M->page];
-    UiElement *hit = ui_hit_test(M->root, x, y);
-    if (!hit) return ui_hit_test_any(M->root, x, y) && ui_is_within(ui_hit_test_any(M->root, x, y), view->host);
+    PageView *view = &main_shell.pages[main_shell.page];
+    UiElement *hit = ui_hit_test(main_shell.root, x, y);
+    if (!hit) return ui_hit_test_any(main_shell.root, x, y) && ui_is_within(ui_hit_test_any(main_shell.root, x, y), view->host);
     if (!ui_is_within(hit, view->host)) return false;
     return hit == view->scroll && !ui_scroll_hits_bar(view->scroll, x, y);
 }
 
 static UiElement *tile_at(float x, float y)
 {
-    UiElement *hit = ui_hit_test(M->root, x, y);
+    UiElement *hit = ui_hit_test(main_shell.root, x, y);
     for (int index = 0; index < PAGE_COUNT; index++)
-        if (hit == M->tiles[index]) return hit;
+        if (hit == main_shell.tiles[index]) return hit;
     return NULL;
 }
 
@@ -878,13 +876,13 @@ bool flip_escape(void)
     if (!flipping || !flip.dragging) return false;
     press_active = false;
     release_flip(0, true);
-    if (GetCapture() == ui_window_handle(M->window)) ReleaseCapture();
+    if (GetCapture() == ui_window_handle(main_shell.window)) ReleaseCapture();
     return true;
 }
 
 bool flip_mouse(const UiMouseEvent *event)
 {
-    HWND handle = ui_window_handle(M->window);
+    HWND handle = ui_window_handle(main_shell.window);
     bool dragging = flipping && flip.dragging;
     switch (event->kind)
     {
@@ -893,7 +891,7 @@ bool flip_mouse(const UiMouseEvent *event)
             // 翻牌期间页面跟着卡片变形，点击都先不处理。
             if (morphing) return true;
             if (event->right_button || dialogs_open()) return false;
-            if (M->page == PAGE_OVERVIEW)
+            if (main_shell.page == PAGE_OVERVIEW)
             {
                 pressed_tile = tile_at(event->x, event->y);
                 press_active = pressed_tile != NULL;
@@ -924,10 +922,10 @@ bool flip_mouse(const UiMouseEvent *event)
                     return false;
                 }
                 // 窗口拿走鼠标：卡片不再处于按下状态，松手时也不会再触发点击。
-                ui_window_cancel_press(M->window);
+                ui_window_cancel_press(main_shell.window);
                 int page = -1;
                 for (int index = 0; index < PAGE_COUNT; index++)
-                    if (M->tiles[index] == pressed_tile) page = index;
+                    if (main_shell.tiles[index] == pressed_tile) page = index;
                 bool ok = pressed_tile ? start_open(page, true) : start_back(true);
                 if (!ok)
                 {
@@ -992,21 +990,21 @@ void flip_capture_lost(void)
     release_flip(0, true);
 }
 
-// ───────────── 从牌边抽出另一页 ─────────────
+/* 从牌边抽出另一页 */
 
-/// 从露出的牌边抽出下一页：旧页面退到牌堆后面，新页面从牌堆前面抽出，先向下抽出一点，再向上展开到前台。
+// 从露出的牌边抽出下一页：旧页面退到牌堆后面，新页面从牌堆前面抽出，先向下抽出一点，再向上展开到前台。
 static void switch_stack_page(int index)
 {
-    if (morphing || M->side_panel_moving || M->page == PAGE_OVERVIEW || index < 0 || index >= EDGE_COUNT) return;
+    if (morphing || main_shell.side_panel_moving || main_shell.page == PAGE_OVERVIEW || index < 0 || index >= EDGE_COUNT) return;
     int page = edges[index]->page;
-    if (page == M->page) return;
-    PageView *from = &M->pages[M->page], *to = &M->pages[page];
+    if (page == main_shell.page) return;
+    PageView *from = &main_shell.pages[main_shell.page], *to = &main_shell.pages[page];
     to->host->hidden = false;
     main_relayout();
-    ui_window_layout(M->window);
+    ui_window_layout(main_shell.window);
     memset(&slide, 0, sizeof(slide));
     slide.page = page;
-    slide.from_page = M->page;
+    slide.from_page = main_shell.page;
     slide.from_area = main_sheet_area();
     slide.to_area = slide.from_area;
     slide.selected = index;
@@ -1015,7 +1013,7 @@ static void switch_stack_page(int index)
     for (int k = 0; k < EDGE_COUNT; k++)
     {
         slide.bands[k] = edges[k]->rect;
-        int wanted = k == index ? M->page : edges[k]->page;
+        int wanted = k == index ? main_shell.page : edges[k]->page;
         slide.slots[k] = 0;
         for (int slot = 0; slot < EDGE_COUNT; slot++)
             if (others[slot] == wanted) slide.slots[k] = slot;
@@ -1024,7 +1022,7 @@ static void switch_stack_page(int index)
     reset_edge_reveal();
     morphing = true;
     sliding = true;
-    M->stack_layer->hit_through = true;
+    main_shell.stack_layer->hit_through = true;
     // 新卡展开时下沿会变，单独画外框。
     to->sheet_border_hidden = true;
     (void)from;
@@ -1036,7 +1034,7 @@ static void switch_stack_page(int index)
     main_request_frame();
 }
 
-/// 把 area 处的页面缩放、平移到 rect（等比，按宽度）。
+// 把 area 处的页面缩放、平移到 rect（等比，按宽度）。
 static GfxMatrix sheet_pose(GfxRect area, GfxRect rect)
 {
     float scale = rect_width(rect) / rect_width(area);
@@ -1073,9 +1071,9 @@ static void pose_stack_switch(double progress)
     main_repaint();
 }
 
-// ───────────── 画内容区 ─────────────
+/* 画内容区 */
 
-/// 不在正常显示中的页面（翻牌、抽牌时的新旧两页）按给定的变换画一次。
+// 不在正常显示中的页面（翻牌、抽牌时的新旧两页）按给定的变换画一次。
 static void paint_host(PageView *view, double time, GfxMatrix matrix, GfxRect clip, float opacity)
 {
     UiElement *host = view->host;
@@ -1100,11 +1098,11 @@ static void paint_host(PageView *view, double time, GfxMatrix matrix, GfxRect cl
     host->opacity = saved_opacity;
 }
 
-/// 画牌的边：远的先画，近的压在上面。
+// 画牌的边：远的先画，近的压在上面。
 static void paint_edges(double time)
 {
-    if (M->stack_layer->hidden) return;
-    UiElement *layer = M->stack_layer;
+    if (main_shell.stack_layer->hidden) return;
+    UiElement *layer = main_shell.stack_layer;
     if (layer->transformed) gfx_push_transform(layer->transform);
     int order[EDGE_COUNT];
     for (int k = 0; k < EDGE_COUNT; k++) order[k] = k;
@@ -1132,7 +1130,7 @@ static void paint_edges(double time)
 
 void flip_paint_stage(double time)
 {
-    GfxRect stage = M->stage;
+    GfxRect stage = main_shell.stage;
     GfxRect outer = { stage.left - 2, stage.top - 2, stage.right + 2, stage.bottom + 2 };
     bool hole = flipping && flip.page_shown == 1;
 
@@ -1141,18 +1139,18 @@ void flip_paint_stage(double time)
     // 却不用每帧一张内容区大小的中间位图（显卡驱动用过以后不还给系统，内存只增不减）。
     // 抽牌只在设置页之间，那时概览页是隐藏的，不会被一起盖掉。
     if (hole || sliding) gfx_push_clip(outer);
-    if (!M->overview_scroll->hidden) ui_paint(M->overview_scroll, time);
+    if (!main_shell.overview_scroll->hidden) ui_paint(main_shell.overview_scroll, time);
 
     if (sliding)
     {
         // 旧页面退到牌堆后面：只露出新卡片以外的部分。
         GfxRect clip = { slide.from_area.left, slide.from_area.top, slide.from_area.right, slide.from_area.bottom };
-        paint_host(&M->pages[slide.from_page], time, slide.old_matrix, clip, slide.old_opacity);
+        paint_host(&main_shell.pages[slide.from_page], time, slide.old_matrix, clip, slide.old_opacity);
         paint_edges(time);
         gfx_fill_rounded_replace(slide.new_card, SHEET_RADIUS, gfx_matrix_identity(), main_stage_background());
         gfx_pop_clip();
         // 新页面从牌堆前面抽出，外框单独画，下沿跟着卡片走。
-        PageView *to = &M->pages[slide.page];
+        PageView *to = &main_shell.pages[slide.page];
         GfxRect to_clip = slide.to_area;
         to_clip.bottom = to_clip.top + rect_height(slide.new_card) / (rect_width(slide.new_card) / rect_width(slide.to_area));
         paint_host(to, time, slide.new_matrix, to_clip, 1);
@@ -1181,7 +1179,7 @@ void flip_paint_stage(double time)
     }
     for (int index = 0; index < PAGE_COUNT; index++)
     {
-        PageView *view = &M->pages[index];
+        PageView *view = &main_shell.pages[index];
         if (flipping && view == flip.view)
         {
             if (flip.page_shown != 1) continue;

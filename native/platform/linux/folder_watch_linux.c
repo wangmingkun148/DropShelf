@@ -32,7 +32,7 @@
 #define DRAG_MARGIN 5000                // 拖出结束后还要一会儿文件管理器才建出文件
 #define EVENT_BUFFER (16 * 1024)
 
-// ───────────── 名字 ─────────────
+/* 名字 */
 
 static bool ends_with(const wchar_t *name, const wchar_t *suffix)
 {
@@ -45,7 +45,7 @@ static bool starts_with(const wchar_t *name, const wchar_t *prefix)
     return _wcsnicmp(name, prefix, wcslen(prefix)) == 0;
 }
 
-/// 浏览器和下载工具下载中的文件。
+// 浏览器和下载工具下载中的文件。
 static const wchar_t *const partial_suffixes[] = {
     L".crdownload", L".part", L".partial", L".download", L".opdownload", L".filepart", L".downloading",
     L".xltd", L".td", L".!qb", L".!ut", L".!bt", L".bc!", L".aria2", L".tmp", L".temp",
@@ -77,7 +77,7 @@ static bool is_candidate(const wchar_t *name)
     return !folder_watch_is_ignored(name) && !folder_watch_is_partial(name);
 }
 
-// ───────────── 状态 ─────────────
+/* 状态 */
 
 typedef struct Watch
 {
@@ -138,7 +138,7 @@ static void batch_free(Batch *batch)
     free(batch);
 }
 
-// ───────────── 界面线程的筛选 ─────────────
+/* 界面线程的筛选 */
 // 这些列表只在界面线程上动，和 Windows 版一致。
 
 static int holds;
@@ -249,7 +249,7 @@ static void deliver(void *data)
     batch_free(batch);
 }
 
-// ───────────── 等写完 ─────────────
+/* 等写完 */
 
 static int pending_index(WatchState *state, const wchar_t *path)
 {
@@ -299,7 +299,7 @@ static void remember_gone(WatchState *state, const wchar_t *path, bool was_pendi
     state->gone[state->gone_count++] = (Gone){ wcs_dup(path), now, was_pending };
 }
 
-/// 这个名字刚刚还是一个原有的文件：编辑器保存时先写临时文件，再换掉原文件，不算新文件。
+// 这个名字刚刚还是一个原有的文件：编辑器保存时先写临时文件，再换掉原文件，不算新文件。
 static bool was_replaced(WatchState *state, const wchar_t *path, ULONGLONG now)
 {
     for (int index = state->gone_count - 1; index >= 0; index--)
@@ -329,7 +329,7 @@ static void handle_removed(WatchState *state, Watch *watch, const wchar_t *name,
     free(path);
 }
 
-/// 改名：先来旧名字，下一条是新名字。
+// 改名：先来旧名字，下一条是新名字。
 static void handle_renamed(WatchState *state, Watch *watch, const wchar_t *old_name, const wchar_t *new_name, ULONGLONG now)
 {
     wchar_t *old_path = path_join(watch->folder, old_name);
@@ -438,7 +438,7 @@ static void check_pending(WatchState *state, ULONGLONG now)
     if (batch) task_post(deliver, batch);
 }
 
-// ───────────── 观察 ─────────────
+/* 观察 */
 
 static void close_watch(int inotify, Watch *watch)
 {
@@ -479,7 +479,7 @@ static void open_watch(int inotify, Watch *watch)
     watch->watch_descriptor = descriptor;
 }
 
-/// 通知太多、系统没来得及记下时，把最近建的补上。
+// 通知太多、系统没来得及记下时，把最近建的补上。
 static void rescan(WatchState *state, Watch *watch, ULONGLONG now)
 {
     (void)now;
@@ -509,7 +509,7 @@ static void rescan(WatchState *state, Watch *watch, ULONGLONG now)
     g_dir_close(directory);
 }
 
-/// 界面线程改了要观察的文件夹列表。
+// 界面线程改了要观察的文件夹列表。
 static bool apply_wanted(WatchState *state, int inotify)
 {
     pthread_mutex_lock(&state->lock);
@@ -574,7 +574,7 @@ static Watch *watch_for(WatchState *state, int descriptor)
     return NULL;
 }
 
-/// 改名配对用的 cookie：inotify 先给旧名字（IN_MOVED_FROM），再给新名字（IN_MOVED_TO）。
+// 改名配对用的 cookie：inotify 先给旧名字（IN_MOVED_FROM），再给新名字（IN_MOVED_TO）。
 typedef struct MoveRecord
 {
     int watch_descriptor;
@@ -712,7 +712,7 @@ static void *watch_thread(void *data)
     return NULL;
 }
 
-// ───────────── 对外的接口 ─────────────
+/* 对外的接口 */
 
 void folder_watch_stop(void)
 {

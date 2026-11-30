@@ -7,7 +7,7 @@
 #include <shellapi.h>
 #include <stdlib.h>
 
-/// 命令行参数，不含程序自己的路径。
+// 命令行参数，不含程序自己的路径。
 static void read_command_line(StrList *arguments)
 {
     int count = 0;

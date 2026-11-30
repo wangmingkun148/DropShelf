@@ -28,7 +28,7 @@ static wchar_t *temporary_name(const wchar_t *directory, const wchar_t *suffix)
     return path;
 }
 
-// ───────────── 写入 ZIP ─────────────
+/* 写入 ZIP */
 
 typedef struct ZipWriter
 {
@@ -89,14 +89,14 @@ static time_t unix_time(FILETIME time)
     return (time_t)((value.QuadPart - 116444736000000000ull) / 10000000ull);
 }
 
-/// 这么大以上的文件先取样看值不值得压缩。
+// 这么大以上的文件先取样看值不值得压缩。
 #define SAMPLE_FROM_SIZE (1024 * 1024)
 #define SAMPLE_BYTES (32 * 1024)
 #define SAMPLE_COUNT 3
 
-/// 视频、照片、压缩包这类内容本身已经压缩过，再压一遍几乎不会变小，却要花掉绝大部分时间
-/// （压缩每秒只能处理几十 MB，原样存入只受磁盘速度限制）。在文件的 1/4、1/2、3/4 处各取一小段快速压一下，
-/// 合起来省不到 3% 就原样存入。小文件不取样，照常压缩；读不到样本时也照常压缩。
+// 视频、照片、压缩包这类内容本身已经压缩过，再压一遍几乎不会变小，却要花掉绝大部分时间
+// （压缩每秒只能处理几十 MB，原样存入只受磁盘速度限制）。在文件的 1/4、1/2、3/4 处各取一小段快速压一下，
+// 合起来省不到 3% 就原样存入。小文件不取样，照常压缩；读不到样本时也照常压缩。
 static bool is_already_compressed(FileReader *reader, unsigned long long size)
 {
     if (size < SAMPLE_FROM_SIZE) return false;
@@ -154,9 +154,9 @@ static bool add_folder_entry(mz_zip_archive *zip, const wchar_t *entry_name)
     return ok;
 }
 
-/// 整棵目录树只走一遍：每个文件夹列一次，文件直接写入，子文件夹排队，什么都没有的文件夹留一个空条目。
-/// 符号链接和目录联接不跟进也不写入，但所在的文件夹不算空。OneDrive 等按需下载的文件和文件夹也带重解析点属性，
-/// 但是真正的内容，照常压缩（见 find_data_is_link）。
+// 整棵目录树只走一遍：每个文件夹列一次，文件直接写入，子文件夹排队，什么都没有的文件夹留一个空条目。
+// 符号链接和目录联接不跟进也不写入，但所在的文件夹不算空。OneDrive 等按需下载的文件和文件夹也带重解析点属性，
+// 但是真正的内容，照常压缩（见 find_data_is_link）。
 static bool add_directory(mz_zip_archive *zip, const wchar_t *directory, StrList *used)
 {
     wchar_t *folder_name = path_folder_name(directory);
@@ -297,9 +297,9 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
     strlist_clear(&sources);
 }
 
-// ───────────── 解压 ZIP ─────────────
+/* 解压 ZIP */
 
-/// 条目名称：标明是 UTF-8 的按 UTF-8；没有标明的先试 UTF-8，不是再按系统的 OEM 代码页（和资源管理器一样）。
+// 条目名称：标明是 UTF-8 的按 UTF-8；没有标明的先试 UTF-8，不是再按系统的 OEM 代码页（和资源管理器一样）。
 static wchar_t *entry_name(mz_zip_archive *zip, mz_uint index, bool utf8_flag)
 {
     mz_uint length = mz_zip_reader_get_filename(zip, index, NULL, 0);
@@ -325,7 +325,7 @@ static wchar_t *entry_name(mz_zip_archive *zip, mz_uint index, bool utf8_flag)
     return name;
 }
 
-/// 条目放到 destination 里面的完整路径；会写到外面（..、绝对路径、盘符、备用数据流）时返回 NULL。
+// 条目放到 destination 里面的完整路径；会写到外面（..、绝对路径、盘符、备用数据流）时返回 NULL。
 static wchar_t *safe_target(const wchar_t *destination_base, const wchar_t *relative)
 {
     if (!relative || is_separator(relative[0]) || wcschr(relative, L':')) return NULL;
@@ -352,7 +352,7 @@ typedef struct LimitedWriter
     bool exceeded;
 } LimitedWriter;
 
-/// 实际解出的内容超过条目声明的大小时视为损坏或恶意的压缩包，防止声明很小、解出很大的压缩包写满磁盘。
+// 实际解出的内容超过条目声明的大小时视为损坏或恶意的压缩包，防止声明很小、解出很大的压缩包写满磁盘。
 static size_t write_limited(void *opaque, mz_uint64 offset, const void *buffer, size_t count)
 {
     (void)offset;
@@ -502,7 +502,7 @@ static void extract_zip(const wchar_t *source, const wchar_t *output_directory, 
     free(temporary);
 }
 
-// ───────────── 解压 7z ─────────────
+/* 解压 7z */
 
 static wchar_t *tar_path(void)
 {
@@ -558,7 +558,7 @@ typedef struct TarRun
     char *error;
 } TarRun;
 
-/// 运行 tar：等它结束，期间超时就结束它；watch 不为 NULL 时盯住那个文件夹所在磁盘的剩余空间，低于保留量就结束它。
+// 运行 tar：等它结束，期间超时就结束它；watch 不为 NULL 时盯住那个文件夹所在磁盘的剩余空间，低于保留量就结束它。
 static TarRun run_tar(const wchar_t *tar, const wchar_t *const *arguments, int argument_count, bool capture_output, const wchar_t *watch)
 {
     TarRun run = {0};
@@ -676,7 +676,7 @@ static bool tar_succeeded(TarRun *run, const wchar_t *what)
     return false;
 }
 
-/// 列出的每个条目都必须落在 destination 里面。
+// 列出的每个条目都必须落在 destination 里面。
 static bool listing_is_safe(const char *listing, const wchar_t *destination)
 {
     if (!listing) return true;
@@ -768,7 +768,7 @@ static void extract_7zip(const wchar_t *source, const wchar_t *output_directory,
     free(tar);
 }
 
-// ───────────── 入口 ─────────────
+/* 入口 */
 
 void archive_run(const StrList *paths, const wchar_t *output_directory, QuickActionResult *result)
 {

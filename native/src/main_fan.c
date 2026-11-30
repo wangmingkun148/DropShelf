@@ -1,6 +1,5 @@
 // 概览页底部的最近关闭的置物架：排成一手牌，鼠标横向移动时选出离光标最近的一张，抽出、回正并放大，相邻的牌向两侧让开。
 // 点一张恢复成置物架；拖出窗口在松手处恢复；拖回牌堆里换位置。
-// 和 C# 版的 FanPanel、MainWindow.HistoryDrag.cs、CardGhostWindow 对应。
 #include "main_window_internal.h"
 #include "card_face.h"
 #include "shelf_history.h"
@@ -41,7 +40,7 @@
 #define FADE_SECONDS 0.18
 #define SETTLE_TIMEOUT 0.8
 
-/// 卡片上的一张缩略图；读取不到时显示文件或文件夹图标。在后台查明，卡片销毁了也能安全收尾。
+// 卡片上的一张缩略图；读取不到时显示文件或文件夹图标。在后台查明，卡片销毁了也能安全收尾。
 typedef struct Thumb
 {
     LONG references;
@@ -120,7 +119,7 @@ static struct
 
 static void ghost_stop(void);
 
-// ───────────── 缩略图 ─────────────
+/* 缩略图 */
 
 static Thumb *thumb_retain(Thumb *thumb)
 {
@@ -141,7 +140,7 @@ static void on_thumbnail(GfxImage *image, void *context)
     Thumb *thumb = context;
     gfx_image_release(thumb->image);
     thumb->image = image;
-    if (M->window) main_repaint();
+    if (main_shell.window) main_repaint();
     thumb_release(thumb);
 }
 
@@ -155,7 +154,7 @@ static void probed_folder(void *data)
 {
     Thumb *thumb = data;
     thumb->known = true;
-    if (M->window) main_repaint();
+    if (main_shell.window) main_repaint();
     // 再取缩略图（和资源管理器里看到的一样）。
     thumbnail_load(thumb->path, 96, on_thumbnail, thumb);
 }
@@ -170,7 +169,7 @@ static Thumb *thumb_create(const wchar_t *path)
     return thumb;
 }
 
-// ───────────── 牌的位置 ─────────────
+/* 牌的位置 */
 
 static void card_free(Card *card)
 {
@@ -213,7 +212,7 @@ static float rest_y(int index, int count)
     return ratio * ratio * EDGE_DROP;
 }
 
-/// 第 index 张牌现在排在第几个位置：拖动时其余的牌依次补上拖走的位置，再在空位处让开。
+// 第 index 张牌现在排在第几个位置：拖动时其余的牌依次补上拖走的位置，再在空位处让开。
 static int slot_of(int index)
 {
     if (dragged < 0) return index;
@@ -279,7 +278,7 @@ static void apply_state(bool animate)
     // 选出的牌超出面板上沿，这块区域也要接收鼠标。
     float extend = hot >= 0 ? LIFT + CARD_HEIGHT * (HOT_SCALE - 1) + 8 : 0;
     fan->hit_extend_top = extend;
-    if (M->history_section) M->history_section->hit_extend_top = extend;
+    if (main_shell.history_section) main_shell.history_section->hit_extend_top = extend;
     // 直接放到位时（改窗口大小时在排版里调用）这一帧本来就会画，不用再多要一帧。
     if (animate || moving) main_request_frame();
 }
@@ -292,7 +291,7 @@ static void set_hot(int index)
     apply_state(true);
 }
 
-/// 牌换过、或窗口变了：按面板现在的宽度算出每张牌排版的位置。
+// 牌换过、或窗口变了：按面板现在的宽度算出每张牌排版的位置。
 static void layout_cards(bool keep_poses)
 {
     GfxRect bounds = fan->bounds;
@@ -320,9 +319,9 @@ static void layout_cards(bool keep_poses)
     }
 }
 
-// ───────────── 画牌 ─────────────
+/* 画牌 */
 
-/// 一张牌在面板里的变换：以底边中点为原点缩放、旋转，再平移。
+// 一张牌在面板里的变换：以底边中点为原点缩放、旋转，再平移。
 static GfxMatrix card_matrix(const Card *card, float scale, float angle, float x, float y)
 {
     float origin_x = (card->base.left + card->base.right) / 2, origin_y = card->base.bottom;
@@ -359,14 +358,14 @@ static void paint_mini_card(const Thumb *thumb, float left, float top, float ang
     gfx_pop_transform();
 }
 
-/// 选出的牌右上角的删除按钮（24 × 24），纸牌离角近一点。
+// 选出的牌右上角的删除按钮（24 × 24），纸牌离角近一点。
 static GfxRect remove_button_rect(float left, float top)
 {
     float inset = theme_is_cards() ? 3.0f : 4.0f;
     return (GfxRect){ left + CARD_WIDTH - inset - 24, top + inset, left + CARD_WIDTH - inset, top + inset + 24 };
 }
 
-/// 画一张牌，左上角在 (0, 0)：卡片底色、缩略图堆叠、标题、详情；选出时边框、“点击恢复”和删除按钮。
+// 画一张牌，左上角在 (0, 0)：卡片底色、缩略图堆叠、标题、详情；选出时边框、“点击恢复”和删除按钮。
 static void paint_card_content_simple(const Card *card, float left, float top, bool is_hot, float hint, bool remove_hovered)
 {
     GfxRect rect = { left, top, left + CARD_WIDTH, top + CARD_HEIGHT };
@@ -411,8 +410,8 @@ static void paint_card_content_simple(const Card *card, float left, float top, b
     }
 }
 
-/// 纸牌：画一张历史牌，左上角在 (left, top)：左上角是项目数和数量最多的文件类型，右上角是关闭时间，中间的画框里是缩略图堆叠，
-/// 下面是名称，右下角是倒过来的角标。被选出时牌面提亮、描出墨色边框，显示“点击恢复”和删除按钮。
+// 纸牌：画一张历史牌，左上角在 (left, top)：左上角是项目数和数量最多的文件类型，右上角是关闭时间，中间的画框里是缩略图堆叠，
+// 下面是名称，右下角是倒过来的角标。被选出时牌面提亮、描出墨色边框，显示“点击恢复”和删除按钮。
 static void paint_card_content_cards(const Card *card, float left, float top, bool is_hot, float hint, bool remove_hovered)
 {
     GfxRect rect = { left, top, left + CARD_WIDTH, top + CARD_HEIGHT };
@@ -517,9 +516,9 @@ static void fan_arrange(UiElement *element)
     }
 }
 
-// ───────────── 光标在哪张牌上 ─────────────
+/* 光标在哪张牌上 */
 
-/// 光标在选出的牌抽出后的位置上时保持选中，否则移到牌靠边处会离相邻的牌更近、牌被换掉，点不到右上角的按钮。
+// 光标在选出的牌抽出后的位置上时保持选中，否则移到牌靠边处会离相邻的牌更近、牌被换掉，点不到右上角的按钮。
 static bool hot_contains(float x, float y)
 {
     float bottom = CARD_HEIGHT - LIFT;
@@ -539,7 +538,7 @@ static int index_at(float x, float y)
     return index_of_slot(slot);
 }
 
-/// 选出的牌右上角的删除按钮。坐标是面板里的。
+// 选出的牌右上角的删除按钮。坐标是面板里的。
 static bool on_remove_button(float x, float y)
 {
     if (hot < 0 || hot >= card_count) return false;
@@ -567,17 +566,17 @@ static void set_gap(int dragged_index, int gap_index)
     apply_state(true);
 }
 
-// ───────────── 牌的屏幕位置 ─────────────
+/* 牌的屏幕位置 */
 
 static float window_scale(void)
 {
-    return ui_window_scale(M->window);
+    return ui_window_scale(main_shell.window);
 }
 
-/// 第 index 张牌按动画终点在屏幕上的中心、缩放和角度。
+// 第 index 张牌按动画终点在屏幕上的中心、缩放和角度。
 static bool pose_of(int index, GhostPose *pose)
 {
-    if (index < 0 || index >= card_count || !M->window || M->overview_scroll->hidden) return false;
+    if (index < 0 || index >= card_count || !main_shell.window || main_shell.overview_scroll->hidden) return false;
     Card *card = &cards[index];
     GfxMatrix matrix = card_matrix(card, (float)card->goal_scale, (float)card->goal_angle, (float)card->goal_x, (float)card->goal_y);
     float cx = (card->base.left + card->base.right) / 2, cy = (card->base.top + card->base.bottom) / 2;
@@ -585,7 +584,7 @@ static bool pose_of(int index, GhostPose *pose)
     cx += fan->bounds.left;
     cy += fan->bounds.top;
     ui_element_to_window(fan, &cx, &cy);
-    POINT screen = ui_window_to_screen(M->window, cx, cy);
+    POINT screen = ui_window_to_screen(main_shell.window, cx, cy);
     pose->x = screen.x;
     pose->y = screen.y;
     pose->scale = card->goal_scale;
@@ -600,13 +599,13 @@ static POINT cursor_point(void)
     return point;
 }
 
-/// 光标离牌堆多近：0 表示不在放回范围内，从范围上沿到牌堆上沿平滑增加到 1。
+// 光标离牌堆多近：0 表示不在放回范围内，从范围上沿到牌堆上沿平滑增加到 1。
 static double return_weight(POINT screen)
 {
-    if (!M->window) return 0;
+    if (!main_shell.window) return 0;
     float x, y;
-    ui_window_from_screen(M->window, screen, &x, &y);
-    GfxSize size = ui_window_size(M->window);
+    ui_window_from_screen(main_shell.window, screen, &x, &y);
+    GfxSize size = ui_window_size(main_shell.window);
     if (x < 0 || y < 0 || x > size.width || y > size.height) return 0;
     float lx = x, ly = y;
     ui_element_to_local(fan, &lx, &ly);
@@ -619,7 +618,7 @@ static double return_weight(POINT screen)
     return t * t * (3 - 2 * t);
 }
 
-// ───────────── 跟随光标的卡牌 ─────────────
+/* 跟随光标的卡牌 */
 
 static void ghost_paint_card(double opacity)
 {
@@ -630,7 +629,7 @@ static void ghost_paint_card(double opacity)
     gfx_pop_layer();
 }
 
-/// 卡牌的变换：中心在 (x, y)，缩放、旋转（含晃动）。
+// 卡牌的变换：中心在 (x, y)，缩放、旋转（含晃动）。
 static GfxMatrix ghost_matrix(float x, float y, float scale_factor)
 {
     float scale = (float)ghost.pose.scale * scale_factor;
@@ -643,12 +642,12 @@ static GfxMatrix ghost_matrix(float x, float y, float scale_factor)
 void fan_paint_ghost(double time)
 {
     (void)time;
-    if (ghost.mode == GHOST_IDLE || !ghost.in_window || !M->window) return;
+    if (ghost.mode == GHOST_IDLE || !ghost.in_window || !main_shell.window) return;
     float x, y;
     POINT center = { (LONG)lround(ghost.pose.x), (LONG)lround(ghost.pose.y) };
-    ui_window_from_screen(M->window, center, &x, &y);
+    ui_window_from_screen(main_shell.window, center, &x, &y);
     // 牌堆附近时画在主窗口里，超出窗口底边的部分随牌堆一起被裁掉。
-    gfx_push_clip(M->stage);
+    gfx_push_clip(main_shell.stage);
     gfx_push_transform(ghost_matrix(x, y, 1));
     ghost_paint_card(ghost.opacity);
     gfx_pop_transform();
@@ -761,11 +760,11 @@ static void ghost_stop(void)
     if (ghost.window) ShowWindow(ui_window_handle(ghost.window), SW_HIDE);
     card_free(&ghost.card);
     memset(&ghost.card, 0, sizeof(ghost.card));
-    if (M->window) main_repaint();
+    if (main_shell.window) main_repaint();
 }
 
-/// 拖动分三段：先被牌堆吸住、只跟一小段；拉过一定距离后脱离并略微放大，顿一下跟上光标；
-/// 拖回牌堆上方时按卡牌位置让出空位，越靠近牌堆，卡牌被空位吸得越紧、越接近原来的大小。
+// 拖动分三段：先被牌堆吸住、只跟一小段；拉过一定距离后脱离并略微放大，顿一下跟上光标；
+// 拖回牌堆上方时按卡牌位置让出空位，越靠近牌堆，卡牌被空位吸得越紧、越接近原来的大小。
 static bool drag_goal(GhostPose start, GhostPose *goal)
 {
     POINT cursor = cursor_point();
@@ -782,7 +781,7 @@ static bool drag_goal(GhostPose start, GhostPose *goal)
     {
         POINT free_point = { (LONG)lround(free_x), (LONG)lround(free_y) };
         float x, y;
-        ui_window_from_screen(M->window, free_point, &x, &y);
+        ui_window_from_screen(main_shell.window, free_point, &x, &y);
         ui_element_to_local(fan, &x, &y);
         set_gap(drag_index, slot_at(x - fan->bounds.left));
     }
@@ -803,7 +802,7 @@ static GhostPose drag_start_pose;
 
 static void end_drag(bool cancel);
 
-/// 位置、大小和角度每帧按指数衰减向目标靠拢，跟手但略有滞后；横向移动越快卡牌越向移动方向倾斜，停下后慢慢回正。
+// 位置、大小和角度每帧按指数衰减向目标靠拢，跟手但略有滞后；横向移动越快卡牌越向移动方向倾斜，停下后慢慢回正。
 static void ghost_frame(double time)
 {
     if (ghost.mode == GHOST_IDLE) return;
@@ -893,7 +892,7 @@ static void ghost_frame(double time)
     main_request_frame();
 }
 
-// ───────────── 拖出和放下 ─────────────
+/* 拖出和放下 */
 
 static void begin_drag(int index)
 {
@@ -907,7 +906,7 @@ static void begin_drag(int index)
     cx += fan->bounds.left;
     cy += fan->bounds.top;
     ui_element_to_window(fan, &cx, &cy);
-    POINT screen = ui_window_to_screen(M->window, cx, cy);
+    POINT screen = ui_window_to_screen(main_shell.window, cx, cy);
     start = (GhostPose){ screen.x, screen.y, card->scale.value, card->angle.value };
     dragging = true;
     torn = false;
@@ -927,7 +926,7 @@ static void begin_drag(int index)
     ghost_begin(card, start);
 }
 
-/// 在牌堆上松手时卡牌飞进让出的空位并移到这个位置，取消时飞回原位；其他位置松手时在光标处打开置物架，卡牌缩小淡出。
+// 在牌堆上松手时卡牌飞进让出的空位并移到这个位置，取消时飞回原位；其他位置松手时在光标处打开置物架，卡牌缩小淡出。
 static void end_drag(bool cancel)
 {
     if (!dragging) return;
@@ -969,7 +968,7 @@ bool fan_escape(void)
     return true;
 }
 
-// ───────────── 鼠标 ─────────────
+/* 鼠标 */
 
 static void restore_entry(int index)
 {
@@ -1061,7 +1060,7 @@ UiElement *fan_create(void)
     return fan;
 }
 
-// ───────────── 刷新 ─────────────
+/* 刷新 */
 
 static void build_card(Card *card, ShelfHistoryEntry *entry)
 {
@@ -1122,11 +1121,11 @@ void fan_refresh(bool reuse)
     if (ghost.mode == GHOST_SETTLE) ghost_stop();
     dragged = gap = -1;
     hot = last_hot = pressed = -1;
-    if (M->history_section) M->history_section->hidden = count == 0;
+    if (main_shell.history_section) main_shell.history_section->hidden = count == 0;
     layout_cards(reuse);
     // 光标下的牌直接保持选中，不会先落下再抽出。
     apply_state(reuse);
-    ui_window_update_hover(M->window);
+    ui_window_update_hover(main_shell.window);
     main_relayout();
 }
 
@@ -1161,7 +1160,7 @@ void fan_close(void)
     panel_width = 0;
 }
 
-// ───────────── 测试用 ─────────────
+/* 测试用 */
 
 int fan_card_count(void)
 {

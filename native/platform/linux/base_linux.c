@@ -28,7 +28,7 @@
 #include <unistd.h>
 #include <wctype.h>
 
-// ───────────── 错误码 ─────────────
+/* 错误码 */
 
 static _Thread_local DWORD thread_error;
 
@@ -72,11 +72,11 @@ static void set_error_from_errno(void)
     SetLastError(error_from_errno(errno));
 }
 
-// ───────────── 内存 ─────────────
+/* 内存 */
 
-// ───────────── UTF-8 / UTF-32 ─────────────
+/* UTF-8 / UTF-32 */
 
-/// 把一个码位写成 UTF-8；返回写出的字节数。不合法的码位写成 U+FFFD。
+// 把一个码位写成 UTF-8；返回写出的字节数。不合法的码位写成 U+FFFD。
 static size_t encode_utf8(uint32_t code, char *out)
 {
     if (code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) code = 0xFFFD;
@@ -117,7 +117,7 @@ char *utf8_from_wide(const wchar_t *text, size_t *length)
     return result;
 }
 
-/// 读一个 UTF-8 字符；不合法时返回 U+FFFD 并只前进一个字节。
+// 读一个 UTF-8 字符；不合法时返回 U+FFFD 并只前进一个字节。
 static uint32_t decode_utf8(const unsigned char *text, size_t length, size_t *used)
 {
     unsigned char first = text[0];
@@ -187,7 +187,7 @@ wchar_t *wide_from_utf8(const char *text, size_t length)
     return result;
 }
 
-/// UTF-16 LE 字节 → UTF-32，处理代理对。file_read_text 读 Windows 写下的 UTF-16 设置文件时用。
+// UTF-16 LE 字节 → UTF-32，处理代理对。file_read_text 读 Windows 写下的 UTF-16 设置文件时用。
 static wchar_t *wide_from_utf16le(const unsigned char *bytes, size_t length)
 {
     size_t units = length / 2;
@@ -236,7 +236,7 @@ static wchar_t *wide_from_utf16be(const unsigned char *bytes, size_t length)
     return result;
 }
 
-// ───────────── 字符串 ─────────────
+/* 字符串 */
 
 void wstr_appendv(WStr *string, const wchar_t *format, va_list arguments)
 {
@@ -264,7 +264,7 @@ void wstr_appendv(WStr *string, const wchar_t *format, va_list arguments)
     free(translated);
 }
 
-// ───────────── 路径 ─────────────
+/* 路径 */
 
 static bool is_separator(wchar_t character)
 {
@@ -298,7 +298,7 @@ wchar_t *path_directory(const wchar_t *path)
     return wcs_dup_n(path, length);
 }
 
-/// 路径 → 给 POSIX 用的 UTF-8 字节。调用方 free。
+// 路径 → 给 POSIX 用的 UTF-8 字节。调用方 free。
 static char *path_bytes(const wchar_t *path)
 {
     return utf8_from_wide(path, NULL);
@@ -310,7 +310,7 @@ wchar_t *path_for_io(const wchar_t *path)
     return path ? wcs_dup(path) : NULL;
 }
 
-// ───────────── 句柄 ─────────────
+/* 句柄 */
 
 typedef struct FindState
 {
@@ -466,7 +466,7 @@ BOOL FlushFileBuffers(HANDLE handle)
     return TRUE;
 }
 
-// ───────────── 文件属性 ─────────────
+/* 文件属性 */
 
 static void filetime_from_timespec(const struct timespec *time, FILETIME *file_time)
 {
@@ -555,7 +555,7 @@ BOOL SetFileAttributesW(LPCWSTR path, DWORD attributes)
     return TRUE;
 }
 
-// ───────────── 目录枚举 ─────────────
+/* 目录枚举 */
 
 static void fill_find_data(const char *directory, const char *name, WIN32_FIND_DATAW *data)
 {
@@ -581,7 +581,7 @@ static void fill_find_data(const char *directory, const char *name, WIN32_FIND_D
     free(wide_name);
 }
 
-/// 一次 FindFirstFile：把目录和通配符拆开，打开目录。
+// 一次 FindFirstFile：把目录和通配符拆开，打开目录。
 static HANDLE find_first(LPCWSTR pattern, WIN32_FIND_DATAW *data)
 {
     if (!pattern || !data)
@@ -685,7 +685,7 @@ BOOL FindClose(HANDLE find)
     return TRUE;
 }
 
-// ───────────── 目录和文件操作 ─────────────
+/* 目录和文件操作 */
 
 BOOL CreateDirectoryW(LPCWSTR path, SECURITY_ATTRIBUTES *security)
 {
@@ -896,7 +896,7 @@ BOOL GetFileInformationByHandle(HANDLE handle, BY_HANDLE_FILE_INFORMATION *infor
     return TRUE;
 }
 
-// ───────────── io_*：先换成长路径再调用 ─────────────
+/* io_*：先换成长路径再调用 */
 
 HANDLE io_create_file(const wchar_t *path, DWORD access, DWORD share, SECURITY_ATTRIBUTES *security, DWORD disposition, DWORD flags, HANDLE template_file)
 {
@@ -999,7 +999,7 @@ BOOL io_disk_free_space(const wchar_t *directory, ULARGE_INTEGER *available, ULA
     return ok;
 }
 
-// ───────────── 路径判断和创建 ─────────────
+/* 路径判断和创建 */
 
 bool find_data_is_link(const WIN32_FIND_DATAW *data)
 {
@@ -1026,7 +1026,7 @@ bool directory_create(const wchar_t *path)
     return GetLastError() == ERROR_ALREADY_EXISTS || GetLastError() == ERROR_FILE_EXISTS;
 }
 
-// ───────────── 设置文件 ─────────────
+/* 设置文件 */
 
 wchar_t *file_read_text(const wchar_t *path, size_t maximum)
 {
@@ -1154,7 +1154,7 @@ bool file_write_atomic(const wchar_t *path, const void *data, size_t length)
     return succeeded;
 }
 
-// ───────────── 环境变量和目录 ─────────────
+/* 环境变量和目录 */
 
 wchar_t *env_get(const wchar_t *name)
 {
@@ -1165,7 +1165,7 @@ wchar_t *env_get(const wchar_t *name)
     return wide_from_utf8(value, strlen(value));
 }
 
-/// XDG 目录：变量有值时用它，否则用 $HOME 下的默认位置。
+// XDG 目录：变量有值时用它，否则用 $HOME 下的默认位置。
 static wchar_t *xdg_directory(const char *variable, const char *fallback)
 {
     const char *root = getenv(variable);
@@ -1235,7 +1235,7 @@ wchar_t *executable_path(void)
     }
 }
 
-// ───────────── 时间 ─────────────
+/* 时间 */
 
 static uint64_t ticks_from_timespec(const struct timespec *time)
 {
@@ -1393,7 +1393,7 @@ LANGID GetUserDefaultUILanguage(void)
     return MAKELANGID(LANG_ENGLISH, 1);
 }
 
-// ───────────── 标识 ─────────────
+/* 标识 */
 
 wchar_t *new_guid_text(void)
 {
@@ -1429,7 +1429,7 @@ wchar_t *new_guid_text(void)
     return text;
 }
 
-// ───────────── 后台保存 ─────────────
+/* 后台保存 */
 
 static void *save_queue_thread(void *parameter)
 {
@@ -1602,9 +1602,9 @@ DWORD GetFullPathNameW(LPCWSTR path, DWORD length, LPWSTR buffer, LPWSTR *file_p
     return needed;
 }
 
-// ───────────── 路径（文件操作还在 M4） ─────────────
+/* 路径 */
 
-/// 绝对路径；纯逻辑，和 Windows 版的写法一样。返回值由调用方 free。
+// 绝对路径；纯逻辑，和 Windows 版的写法一样。返回值由调用方 free。
 wchar_t *path_full(const wchar_t *path)
 {
     DWORD length = GetFullPathNameW(path, 0, NULL, NULL);
@@ -1643,7 +1643,7 @@ bool path_is_available(const wchar_t *path)
     return !wcs_is_blank(path) && path_exists(path);
 }
 
-/// 在 directory 里找一个还没被占用的名字：基名、基名 (2)、…。返回值由调用方 free。
+// 在 directory 里找一个还没被占用的名字：基名、基名 (2)、…。返回值由调用方 free。
 wchar_t *path_available(const wchar_t *directory, const wchar_t *base_name, const wchar_t *extension)
 {
     WStr name = {0};
@@ -1661,7 +1661,7 @@ wchar_t *path_available(const wchar_t *directory, const wchar_t *base_name, cons
     return candidate;
 }
 
-/// 临时附件处理后的保存位置：xdg-user-dirs 的下载文件夹，没有配置时用 ~/Downloads。
+// 临时附件处理后的保存位置：xdg-user-dirs 的下载文件夹，没有配置时用 ~/Downloads。
 wchar_t *persistent_output_directory(void)
 {
     const char *downloads = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);

@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ───────────── 结果 ─────────────
+/* 结果 */
 
 void drop_result_free(DropReadResult *result)
 {
@@ -51,7 +51,7 @@ bool drop_result_has_temporary(const DropReadResult *result)
     return false;
 }
 
-// ───────────── 路径 ─────────────
+/* 路径 */
 
 typedef struct PathJob
 {

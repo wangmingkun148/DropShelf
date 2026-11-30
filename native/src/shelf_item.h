@@ -1,4 +1,4 @@
-// 置物架上的一个项目：文件、文件夹、一段文本或一个网页链接。和 C# 版的 ShelfItem 对应。
+// 置物架项目：文件、文件夹、文本或网页链接。
 // 项目只在界面线程上读写；后台的工作（统计文件夹、取缩略图）拿着引用，做完回到界面线程再写回来。
 #pragma once
 
@@ -8,8 +8,8 @@
 #include "file_identity.h"
 #include "gfx.h"
 
-/// 项目的动画状态。简洁：列表里那一行的整行、行首图标和文字各自的偏移和透明度；纸牌：平铺里那张牌的姿态。
-/// 平时都是原样（偏移 0，透明度和缩放 1）。
+// 项目的动画状态。简洁：列表里那一行的整行、行首图标和文字各自的偏移和透明度；纸牌：平铺里那张牌的姿态。
+// 平时都是原样（偏移 0，透明度和缩放 1）。
 typedef struct ShelfItemMotion
 {
     // 简洁：列表里那一行
@@ -72,52 +72,52 @@ const wchar_t *shelf_item_display_name(ShelfItem *item);
 const wchar_t *shelf_item_detail(ShelfItem *item);
 const wchar_t *shelf_item_glyph(const ShelfItem *item);
 
-/// 花色：按文件类型分，印在牌角（纸牌）。文件夹是文件夹，文字算文档，链接算其他。
+// 花色：按文件类型分，印在牌角（纸牌）。文件夹是文件夹，文字算文档，链接算其他。
 FileSuit shelf_item_suit(const ShelfItem *item);
 
-/// 牌角印的类型（纸牌）：文件的扩展名（最多四个字母），链接为 URL，文字为 TXT，文件夹不印。调用方负责 free。
+// 牌角印的类型（纸牌）：文件的扩展名（最多四个字母），链接为 URL，文字为 TXT，文件夹不印。调用方负责 free。
 wchar_t *shelf_item_card_mark(const ShelfItem *item);
 
-/// 内容变了（大小、类型、可用性），下次重新生成说明文字。
+// 内容变了（大小、类型、可用性），下次重新生成说明文字。
 void shelf_item_text_changed(ShelfItem *item);
 
-/// 界面语言变了：所有项目的说明文字都要重新生成。
+// 界面语言变了：所有项目的说明文字都要重新生成。
 void shelf_items_language_changed(void);
 
 void shelf_item_set_thumbnail(ShelfItem *item, GfxImage *image);   // 收下 image 的引用
 
-/// 文件在别处被改名或移动了：换成现在的路径，名称和说明随之更新；选中状态、缩略图都留着。
+// 文件在别处被改名或移动了：换成现在的路径，名称和说明随之更新；选中状态、缩略图都留着。
 void shelf_item_relocate(ShelfItem *item, const wchar_t *path);
 
-/// 交给另一个置物架时用的副本：内容、缩略图、文件夹统计和标识都带过去，选中状态和动画是新的。
+// 交给另一个置物架时用的副本：内容、缩略图、文件夹统计和标识都带过去，选中状态和动画是新的。
 ShelfItem *shelf_item_copy(const ShelfItem *item);
 
-/// 只检查不修改，可以在后台线程上调用。文本和链接始终算存在。
+// 只检查不修改，可以在后台线程上调用。文本和链接始终算存在。
 bool shelf_item_exists_on_disk(ShelfItemKind kind, const wchar_t *value);
 
-/// 检查磁盘上的项目是否还在，并记下结果。
+// 检查磁盘上的项目是否还在，并记下结果。
 bool shelf_item_refresh_availability(ShelfItem *item);
 
-// ───────────── 文字 ─────────────
+/* 文字 */
 
-/// 1.5 MB 这样的大小写法，与 C# 版的 FormatSize 相同。调用方负责 free。
+// 格式化文件大小（如 1.5 MB），调用方负责 free。
 wchar_t *format_size(long long bytes);
 
-/// 取第一行非空内容，连续空白合并为一个空格，超过 maximum 个字符时截断并加“…”。调用方负责 free。
+// 取第一行非空内容，连续空白合并为一个空格，超过 maximum 个字符时截断并加“…”。调用方负责 free。
 wchar_t *text_summarize(const wchar_t *text, int maximum);
 
-/// 只有一行、没有空格的 http 或 https 网址。
+// 只有一行、没有空格的 http 或 https 网址。
 bool text_is_single_url(const wchar_t *text);
 
-/// 网址的主机名（小写）；不是 http 或 https 网址时返回 NULL。调用方负责 free。
+// 网址的主机名（小写）；不是 http 或 https 网址时返回 NULL。调用方负责 free。
 wchar_t *url_host(const wchar_t *url);
 
-/// 和 Path.GetExtension 一样：带点的扩展名，没有时为空字符串。指向 path 里面。
+// 和 Path.GetExtension 一样：带点的扩展名，没有时为空字符串。指向 path 里面。
 const wchar_t *path_extension(const wchar_t *path);
 
-// ───────────── 文件信息 ─────────────
+/* 文件信息 */
 
-/// 文件是不是文件夹、有多大，以及它在磁盘上的标识；读不到（已删除、没有权限）时返回 false。可以在后台线程上调用。
+// 文件是不是文件夹、有多大，以及它在磁盘上的标识；读不到（已删除、没有权限）时返回 false。可以在后台线程上调用。
 typedef struct FileFacts
 {
     bool is_folder;
@@ -128,12 +128,12 @@ typedef struct FileFacts
 
 bool file_facts_read(const wchar_t *path, FileFacts *facts);
 
-/// Windows 显示的文件类型名称，例如“PDF 文件”。只按扩展名查询，不访问磁盘。可以在后台线程上调用。调用方负责 free。
+// Windows 显示的文件类型名称，例如“PDF 文件”。只按扩展名查询，不访问磁盘。可以在后台线程上调用。调用方负责 free。
 wchar_t *file_type_name(const wchar_t *path);
 
-/// 文件的大小；读不到时返回 false。
+// 文件的大小；读不到时返回 false。
 bool file_size_of(const wchar_t *path, long long *size);
 
-/// 文件夹第一层有几项、一共多大（含子文件夹）。统计大小最多花 3 秒、看 20 万个文件，超过了 has_size 为 false。
-/// 文件夹读不了时返回 false。cancelled 不为 NULL 且变为非零时尽快返回 false。可以在后台线程上调用。
+// 文件夹第一层有几项、一共多大（含子文件夹）。统计大小最多花 3 秒、看 20 万个文件，超过了 has_size 为 false。
+// 文件夹读不了时返回 false。cancelled 不为 NULL 且变为非零时尽快返回 false。可以在后台线程上调用。
 bool folder_measure(const wchar_t *path, int *children, bool *has_size, long long *size, volatile LONG *cancelled);

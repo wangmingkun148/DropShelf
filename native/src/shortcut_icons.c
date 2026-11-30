@@ -13,7 +13,7 @@ typedef struct SyncJob
     wchar_t exe[MAX_PATH];
 } SyncJob;
 
-/// 一个快捷方式指向本程序时，图标改成 icon_index（已经是的不动）。
+// 一个快捷方式指向本程序时，图标改成 icon_index（已经是的不动）。
 static void sync_link(const wchar_t *path, const SyncJob *job)
 {
     IShellLinkW *link = NULL;
@@ -35,7 +35,7 @@ static void sync_link(const wchar_t *path, const SyncJob *job)
     IShellLinkW_Release(link);
 }
 
-/// folder 里的 .lnk（depth 大于 0 时再往下找一层）。
+// folder 里的 .lnk（depth 大于 0 时再往下找一层）。
 static void sync_folder(const wchar_t *folder, int depth, const SyncJob *job)
 {
     wchar_t pattern[MAX_PATH];

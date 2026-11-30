@@ -28,9 +28,9 @@ void string_sources(StringId id, const wchar_t **chinese, const wchar_t **englis
     *english = sources[id].english;
 }
 
-// ───────────── 带参数的文字 ─────────────
+/* 带参数的文字 */
 // 中文和英文各有自己的模板和参数：英文里的数量连同单复数一起作为一个参数（"3 items"），
-// 所以英文模板是 "Added {0}"，语言包对照英文翻译时参数就是 "3 items"。与 C# 版的模板相同。
+// 英文模板为 "Added {0}"，参数为 "3 items"。
 
 wchar_t *str_item_count(int count)
 {
@@ -42,7 +42,7 @@ wchar_t *str_item_count(int count)
     return text;
 }
 
-/// 中文模板里直接填数量，英文模板里填“数量 + 单复数”。
+// 中文模板里直接填数量，英文模板里填“数量 + 单复数”。
 static wchar_t *counted(const wchar_t *chinese_template, const wchar_t *english_template, int count, const wchar_t *one, const wchar_t *many)
 {
     wchar_t *english_value = english_count(count, one, many);
@@ -53,7 +53,7 @@ static wchar_t *counted(const wchar_t *chinese_template, const wchar_t *english_
     return text;
 }
 
-/// 中英文都直接填数量（英文不分单复数的几条）。
+// 中英文都直接填数量（英文不分单复数的几条）。
 static wchar_t *numbered(const wchar_t *chinese_template, const wchar_t *english_template, int count)
 {
     LocFormat chinese = { chinese_template, 1, { ARG_INT(count) } };
@@ -90,9 +90,9 @@ wchar_t *str_shelf_window_title(const wchar_t *title)
     return trf(&chinese, &english);
 }
 
-// ───────────── 快速操作 ─────────────
+/* 快速操作 */
 
-/// 中英文各填一段文字。
+// 中英文各填一段文字。
 static wchar_t *with_text(const wchar_t *chinese_template, const wchar_t *english_template, const wchar_t *text)
 {
     LocFormat chinese = { chinese_template, 1, { ARG_TEXT(text) } };
@@ -100,7 +100,7 @@ static wchar_t *with_text(const wchar_t *chinese_template, const wchar_t *englis
     return trf(&chinese, &english);
 }
 
-/// 数量（英文带单复数）和一段文字。
+// 数量（英文带单复数）和一段文字。
 static wchar_t *counted_with_text(const wchar_t *chinese_template, const wchar_t *english_template, int count, const wchar_t *one,
     const wchar_t *many, const wchar_t *text)
 {
@@ -112,7 +112,7 @@ static wchar_t *counted_with_text(const wchar_t *chinese_template, const wchar_t
     return result;
 }
 
-/// 两个数量：前一个英文带单复数，后一个直接填。
+// 两个数量：前一个英文带单复数，后一个直接填。
 static wchar_t *counted_pair(const wchar_t *chinese_template, const wchar_t *english_template, int count, int other)
 {
     wchar_t *english_value = english_count(count, L"item", L"items");
@@ -221,7 +221,7 @@ wchar_t *str_watch_peek_tooltip(int count)
     return counted(L"{0} 个新文件 · 点击打开，右键收起", L"{0} · Click to open, right-click to dismiss", count, L"new file", L"new files");
 }
 
-// ───────────── 最近关闭的置物架、合并 ─────────────
+/* 最近关闭的置物架、合并 */
 
 wchar_t *str_history_entry_title(const wchar_t *first, int count)
 {
@@ -244,7 +244,7 @@ wchar_t *str_history_date(int month, int day)
     static const wchar_t *const months[12] = { L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec" };
     wchar_t english_text[16];
     swprintf(english_text, ARRAYSIZE(english_text), L"%ls %d", months[(month - 1) % 12], day);
-    // 英文是现成的日期（C# 版按 en-US 的 "MMM d" 写好再交给语言包），中文按月和日填进模板。
+    // 英文使用 en-US "MMM d" 格式，中文按月日填入模板。
     LocFormat chinese = { L"{0}月{1}日", 2, { ARG_INT(month), ARG_INT(day) } };
     LocFormat english = { english_text, 0, { ARG_INT(0) } };
     return trf(&chinese, &english);
@@ -268,7 +268,7 @@ wchar_t *str_restored(int added, int unavailable)
 
 wchar_t *str_merged_shelves(int count) { return counted(L"已合并 {0} 项", L"Merged {0}", count, L"item", L"items"); }
 
-// ───────────── 主窗口 ─────────────
+/* 主窗口 */
 
 wchar_t *str_version(const wchar_t *version) { return with_text(L"版本 {0}", L"Version {0}", version); }
 wchar_t *str_update_latest(const wchar_t *version) { return with_text(L"已经是最新版本（{0}）", L"You have the latest version ({0})", version); }
@@ -276,7 +276,6 @@ wchar_t *str_update_available(const wchar_t *version) { return with_text(L"有�
 
 wchar_t *str_status_running_detail(int trigger, const wchar_t *hotkey)
 {
-    // 与 C# 版一样，括号里的快捷键一句是填进模板的参数。
     wchar_t chinese_tail[96] = L"", english_tail[128] = L"";
     const wchar_t *chinese_template, *english_template;
     switch (trigger)
@@ -376,7 +375,6 @@ wchar_t *str_history_count(int count)
 
 wchar_t *str_history_card_detail(int count, const wchar_t *time)
 {
-    // C# 版直接拼起来，不经过语言包。
     wchar_t *items = str_item_count(count);
     WStr text = {0};
     wstr_appendf(&text, L"%ls · %ls", items, time ? time : L"");

@@ -26,10 +26,10 @@ bool log_trace_enabled(void)
     return enabled == 1;
 }
 
-/// 日志写入失败不能影响主程序运行，所以这里出什么错都只是放弃这一条。
+// 日志写入失败不能影响主程序运行，所以这里出什么错都只是放弃这一条。
 static void log_write(const wchar_t *level, const wchar_t *message)
 {
-    // 时间写成 2026-11-14T10:23:45.1234567+08:00，和 C# 的 DateTimeOffset.Now:O 一样。
+    // 格式化为带时区偏移的 ISO 8601 时间戳。
     FILETIME utc, local;
     GetSystemTimePreciseAsFileTime(&utc);
     FileTimeToLocalFileTime(&utc, &local);

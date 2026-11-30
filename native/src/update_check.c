@@ -41,7 +41,7 @@ bool update_parse_tag(const wchar_t *tag, int *major, int *minor, int *patch)
         if (*cursor != L'.') break;
         cursor++;
     }
-    // 和 C# 的 Version.TryParse 一样：两到四段，后面不能再有别的。
+    // 解析 2~4 段纯数字版本号。
     if (*cursor || count < 2) return false;
     *major = parts[0];
     *minor = parts[1];

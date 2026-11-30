@@ -10,8 +10,8 @@ static HWINEVENTHOOK hook;
 static bool is_blocked;
 static void (*listener)(bool blocked);
 
-/// 带反作弊等保护的进程不允许打开，改从系统的进程列表读取名称。
-/// 与 C# 版的 Process.ProcessName + ".exe" 相同：名称本来以 .exe 结尾时不重复加。
+// 带反作弊等保护的进程不允许打开，改从系统的进程列表读取名称。
+// 补齐 .exe 后缀（已有则不重复添加）。
 static wchar_t *protected_process_file_name(DWORD process_id)
 {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -85,7 +85,6 @@ void foreground_watcher_set_listener(void (*changed)(bool blocked))
 void foreground_watcher_set_blocked_apps(const StrList *names)
 {
     strlist_clear(&blocked);
-    // 和 C# 版的 HashSet 一样去掉重复的名称。
     for (int index = 0; index < names->count; index++)
         if (strlist_index_of(&blocked, names->items[index], true) < 0) strlist_add(&blocked, names->items[index]);
     if (blocked.count > 0 && !hook)
@@ -133,7 +132,7 @@ bool foreground_is_fullscreen(void)
            rect.right >= monitor.rcMonitor.right && rect.bottom >= monitor.rcMonitor.bottom;
 }
 
-// ───────────── 有窗口的程序 ─────────────
+/* 有窗口的程序 */
 
 typedef struct ProcessSet
 {

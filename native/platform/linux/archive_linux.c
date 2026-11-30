@@ -28,7 +28,7 @@
 #define ARCHIVE_MAX_ENTRY_NAME 4096u
 #define ARCHIVE_7Z_TIMEOUT_US (30LL * 60 * 1000 * 1000)  // 和 Windows 版的 tar 一样等 30 分钟
 
-/// 写入压缩包时的条目名：统一用 /，去掉开头的分隔符。
+// 写入压缩包时的条目名：统一用 /，去掉开头的分隔符。
 static char *entry_name(const char *prefix, const char *name)
 {
     if (!prefix || !*prefix) return g_strdup(name);
@@ -40,10 +40,10 @@ static char *narrow(const wchar_t *path)
     return utf8_from_wide(path, NULL);
 }
 
-// ───────────── 写入 ZIP ─────────────
+/* 写入 ZIP */
 
-/// 递归加入文件。目录内部的符号链接不打包，免得解压后指向压缩包外面；顶层显式传入的符号链接按目标文件处理（与 Windows 版一致）。
-/// 里面什么都没写进去的文件夹（空文件夹）单独留一个条目，解压后还在。wrote 记下写进了东西。
+// 递归加入文件。目录内部的符号链接不打包，免得解压后指向压缩包外面；顶层显式传入的符号链接按目标文件处理（与 Windows 版一致）。
+// 里面什么都没写进去的文件夹（空文件夹）单独留一个条目，解压后还在。wrote 记下写进了东西。
 static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, bool *wrote, int depth)
 {
     if (depth > ARCHIVE_MAX_TREE_DEPTH)
@@ -159,9 +159,9 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
     strlist_clear(&sources);
 }
 
-// ───────────── 解压 ─────────────
+/* 解压 */
 
-/// 条目路径不安全（绝对路径、..、空名字）时返回 false。
+// 条目路径不安全（绝对路径、..、空名字）时返回 false。
 static bool safe_entry(const char *name)
 {
     if (!name || !*name) return false;
@@ -187,7 +187,7 @@ typedef struct LimitedWriter
     bool exceeded;
 } LimitedWriter;
 
-/// 实际解出的内容超过条目声明的大小时视为损坏或恶意的压缩包，防止声明很小、解出很大的压缩包写满磁盘（和 Windows 版一致）。
+// 实际解出的内容超过条目声明的大小时视为损坏或恶意的压缩包，防止声明很小、解出很大的压缩包写满磁盘（和 Windows 版一致）。
 static size_t write_limited(void *opaque, mz_uint64 offset, const void *buffer, size_t count)
 {
     (void)offset;

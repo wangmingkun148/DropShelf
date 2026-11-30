@@ -16,11 +16,11 @@
 #include <stdlib.h>
 
 #define FLIP_MILLISECONDS 520.0
-/// 第一张先停一下：牌都盖好、新样子截好之后再翻。
+// 第一张先停一下：牌都盖好、新样子截好之后再翻。
 #define FIRST_DELAY 140.0
-/// 后一张等前一张翻到这么多再开始。
+// 后一张等前一张翻到这么多再开始。
 #define DOMINO_STEP 0.42
-/// 窗口再多，整串也在这么久之内翻完。
+// 窗口再多，整串也在这么久之内翻完。
 #define MAXIMUM_SPREAD 1100.0
 #define MAXIMUM_FLIPS 32
 
@@ -40,7 +40,7 @@ static bool switching;
 static Look target_look, queued_look;
 static bool has_queued;
 
-/// 不播动画，直接换。
+// 不播动画，直接换。
 static void apply(Look look)
 {
     // 原来的风格先收尾：置物架的动画走到终点，主窗口的内容拆掉（两种风格各有一份代码，各自清掉自己的东西）。
@@ -57,7 +57,7 @@ static void apply(Look look)
     shortcut_icons_sync(look);
 }
 
-/// 窗口的内容区在屏幕上的位置（截图就是这一块）。
+// 窗口的内容区在屏幕上的位置（截图就是这一块）。
 static bool client_on_screen(HWND handle, RECT *rect)
 {
     RECT client;
@@ -108,14 +108,14 @@ static void finish_switch(void)
     }
 }
 
-/// 牌盖着的窗口还在（盖牌的这两帧里可能被关掉）。
+// 牌盖着的窗口还在（盖牌的这两帧里可能被关掉）。
 static bool still_open(const Flip *flip)
 {
     if (flip->shelf) return !flip->shelf->closed && flip->shelf->ui == flip->ui;
     return flip->ui == main_window_ui() || flip->ui == onboarding_window_ui();
 }
 
-/// 牌都盖好了：真正换风格，截下每个窗口的新样子贴到牌背。
+// 牌都盖好了：真正换风格，截下每个窗口的新样子贴到牌背。
 static void apply_under_cards(void)
 {
     apply(target_look);

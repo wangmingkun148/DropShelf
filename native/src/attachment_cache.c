@@ -32,14 +32,14 @@ static wchar_t *full_path(const wchar_t *path)
 static void trim_separators(wchar_t *path)
 {
     size_t length = wcslen(path);
-    // 根目录（C:\）保留末尾的分隔符，和 Path.TrimEndingDirectorySeparator 相同。
+    // 根目录（如 C:\）保留末尾分隔符。
     while (length > 3 && (path[length - 1] == L'\\' || path[length - 1] == L'/')) path[--length] = 0;
 }
 
 static INIT_ONCE root_once = INIT_ONCE_STATIC_INIT;
 static wchar_t *cache_root;
 
-/// 第一次用到时算出根目录。启动时后台的清理和界面线程可能同时第一次用到，只能算一次。
+// 第一次用到时算出根目录。启动时后台的清理和界面线程可能同时第一次用到，只能算一次。
 static BOOL CALLBACK compute_root(PINIT_ONCE once, PVOID parameter, PVOID *context)
 {
     (void)once;
@@ -160,7 +160,7 @@ static bool is_held(const wchar_t *key)
     return false;
 }
 
-/// 删不掉时（多半是杀毒软件或资源管理器的预览正占着刚写的文件）隔这么久（毫秒）再试，都不行就留给下次启动时清理。
+// 删不掉时（多半是杀毒软件或资源管理器的预览正占着刚写的文件）隔这么久（毫秒）再试，都不行就留给下次启动时清理。
 static const unsigned retry_delays[] = { 500, 2000, 5000 };
 
 typedef struct Deletion
@@ -170,7 +170,7 @@ typedef struct Deletion
     DWORD error;                // 这次没删掉的原因；删掉了或者又有人持有时为 0
 } Deletion;
 
-/// 后台删除：删之前在锁里重新确认没有人再次持有，删的过程中也拿着锁。
+// 后台删除：删之前在锁里重新确认没有人再次持有，删的过程中也拿着锁。
 static void delete_unheld(void *data)
 {
     Deletion *deletion = data;
@@ -308,14 +308,14 @@ void attachment_cache_cleanup_stale(void)
     task_run(cleanup_stale, NULL, NULL);
 }
 
-// ───────────── 文件名 ─────────────
+/* 文件名 */
 
 static bool is_invalid_name_character(wchar_t c)
 {
     return c < 32 || c == L'"' || c == L'<' || c == L'>' || c == L'|' || c == L':' || c == L'*' || c == L'?' || c == L'\\' || c == L'/';
 }
 
-/// 扩展名的起点（最后一个点）；没有时指向末尾。
+// 扩展名的起点（最后一个点）；没有时指向末尾。
 static const wchar_t *extension_of(const wchar_t *name)
 {
     const wchar_t *dot = wcsrchr(name, L'.');
@@ -383,7 +383,7 @@ wchar_t *attachment_safe_name(const wchar_t *supplied, StrList *used)
     return result;
 }
 
-// ───────────── 下载来源标记 ─────────────
+/* 下载来源标记 */
 
 #ifdef _WIN32
 

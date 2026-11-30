@@ -11,14 +11,14 @@
 #include <string.h>
 #include <wincodec.h>
 
-/// 超过这个大小的来源临时文件不复制，直接用原路径，免得松手后长时间等待。
+// 超过这个大小的来源临时文件不复制，直接用原路径，免得松手后长时间等待。
 #define MAXIMUM_SNAPSHOT_BYTES (512ll * 1024 * 1024)
-/// 接收附件时给磁盘留下的最少剩余空间。
+// 接收附件时给磁盘留下的最少剩余空间。
 #define DISK_RESERVE (512ll * 1024 * 1024)
 #define MAXIMUM_ATTACHMENT_COUNT 256
 #define COPY_BUFFER 81920
 
-// ───────────── 结果 ─────────────
+/* 结果 */
 
 void drop_result_free(DropReadResult *result)
 {
@@ -62,7 +62,7 @@ static void add_entry(DropReadResult *result, ShelfItemKind kind, const wchar_t 
     result->entries[result->count++] = (DroppedEntry){ kind, wcs_dup(value), wcs_is_blank(title) ? NULL : wcs_dup(title), temporary };
 }
 
-/// 后台读好文件信息：是不是文件夹（文件夹的类型随之改过来）、多大、什么类型。
+// 后台读好文件信息：是不是文件夹（文件夹的类型随之改过来）、多大、什么类型。
 static void read_facts(DropReadResult *result)
 {
     result->with_facts = true;
@@ -77,7 +77,7 @@ static void read_facts(DropReadResult *result)
     }
 }
 
-// ───────────── 聊天软件的临时文件 ─────────────
+/* 聊天软件的临时文件 */
 
 static bool is_under(const wchar_t *path, const wchar_t *folder)
 {
@@ -109,7 +109,7 @@ bool chat_is_volatile_path(const wchar_t *path)
     return chat && temporary;
 }
 
-// ───────────── 工作 ─────────────
+/* 工作 */
 
 typedef enum ReadKind { READ_FILES, READ_VIRTUAL, READ_IMAGE, READ_DONE } ReadKind;
 
@@ -189,7 +189,7 @@ static bool cancelled(const ReadJob *job)
     return job->cancelled && *job->cancelled;
 }
 
-/// 一次接收的累计写入量上限；每写一段之前扣除，超出或已取消时中止。
+// 一次接收的累计写入量上限；每写一段之前扣除，超出或已取消时中止。
 typedef struct WriteBudget
 {
     long long remaining;
@@ -209,7 +209,7 @@ static bool write_all(HANDLE output, const void *bytes, DWORD count)
     return WriteFile(output, bytes, count, &written, NULL) && written == count;
 }
 
-/// 从文件句柄一直读到末尾写进去；读出错不能当成读完，否则会把只复制了一半的文件当成成功。
+// 从文件句柄一直读到末尾写进去；读出错不能当成读完，否则会把只复制了一半的文件当成成功。
 static bool copy_handle(HANDLE input, HANDLE output, WriteBudget *budget)
 {
     unsigned char *buffer = xalloc(COPY_BUFFER);
@@ -233,7 +233,7 @@ static bool copy_handle(HANDLE input, HANDLE output, WriteBudget *budget)
     return ok;
 }
 
-/// 来源文件此时可能已被删除，从仍然打开的句柄复制出来，修改时间也从句柄读。
+// 来源文件此时可能已被删除，从仍然打开的句柄复制出来，修改时间也从句柄读。
 static void copy_snapshots(ReadJob *job)
 {
     StrList used = {0};
@@ -383,7 +383,7 @@ static void work_virtual(ReadJob *job)
     if (SUCCEEDED(initialized)) CoUninitialize();
 }
 
-/// 用系统的图像组件把 BMP 解码后存成 PNG。
+// 用系统的图像组件把 BMP 解码后存成 PNG。
 static bool encode_png(const unsigned char *bmp, size_t size, const wchar_t *path)
 {
     IWICImagingFactory *factory = NULL;
@@ -458,7 +458,7 @@ static void start(ReadJob *job)
     else task_run(work, finish_job, job);
 }
 
-// ───────────── 文件 ─────────────
+/* 文件 */
 
 static void read_drop_files(IDataObject *data, StrList *paths)
 {
@@ -560,7 +560,7 @@ static int begin_files(ReadJob *job, IDataObject *data)
     return result->count;
 }
 
-// ───────────── 虚拟附件 ─────────────
+/* 虚拟附件 */
 
 static int begin_virtual(ReadJob *job, IDataObject *data)
 {
@@ -685,9 +685,9 @@ static int begin_virtual(ReadJob *job, IDataObject *data)
     return job->file_count;
 }
 
-// ───────────── 图片 ─────────────
+/* 图片 */
 
-/// 把 DIB（位图信息头 + 像素）补上 BMP 文件头。部分程序只提供 CF_DIBV5。
+// 把 DIB（位图信息头 + 像素）补上 BMP 文件头。部分程序只提供 CF_DIBV5。
 static unsigned char *bmp_from_dib(const unsigned char *dib, size_t size, size_t *bmp_size)
 {
     if (size <= 40) return NULL;
@@ -711,7 +711,7 @@ static unsigned char *bmp_from_dib(const unsigned char *dib, size_t size, size_t
     return bmp;
 }
 
-/// 只有 CF_BITMAP 的来源：当场把位图读成 32 位的 DIB。
+// 只有 CF_BITMAP 的来源：当场把位图读成 32 位的 DIB。
 static unsigned char *dib_from_bitmap(IDataObject *data, size_t *size)
 {
     FORMATETC request = { CF_BITMAP, NULL, DVASPECT_CONTENT, -1, TYMED_GDI };
@@ -797,7 +797,7 @@ static int begin_image(ReadJob *job, IDataObject *data)
     return 1;
 }
 
-// ───────────── 链接和文本 ─────────────
+/* 链接和文本 */
 
 static wchar_t *read_text(IDataObject *data)
 {
@@ -874,7 +874,7 @@ static void read_plain_text(IDataObject *data, DropReadResult *result)
     free(text);
 }
 
-// ───────────── 入口 ─────────────
+/* 入口 */
 
 int drop_read(IDataObject *data, bool files_only, bool with_facts, volatile LONG *cancelled_flag, DropReadDone done, void *context)
 {

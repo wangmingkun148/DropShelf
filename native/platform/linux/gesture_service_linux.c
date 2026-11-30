@@ -24,11 +24,11 @@
 #include <time.h>
 #include <unistd.h>
 
-/// 按住期间多久取一次光标位置（毫秒）。晃动识别按时间重新取样，60 次/秒足够。
+// 按住期间多久取一次光标位置（毫秒）。晃动识别按时间重新取样，60 次/秒足够。
 #define PRESSED_TICK_MILLISECONDS 16
-/// 光标停着不动时也要按这个间隔检查边缘停留。
+// 光标停着不动时也要按这个间隔检查边缘停留。
 #define EDGE_POLL_MILLISECONDS 40
-/// 没按住鼠标时多久回来看一眼有没有新插上的鼠标。
+// 没按住鼠标时多久回来看一眼有没有新插上的鼠标。
 #define IDLE_RESCAN_MILLISECONDS 2000
 #define EDGE_TOLERANCE 1
 #define MAXIMUM_DEVICES 16
@@ -68,7 +68,7 @@ static bool paused_this_press;      // 这次按住期间手势被暂停过（�
 static int last_x, last_y;
 static bool has_last_point;
 static long long last_edge_check;
-/// 每次按下时读一次显示器布局，按住期间一直用它。
+// 每次按下时读一次显示器布局，按住期间一直用它。
 static HyprMonitor screen[8];
 static int screen_count;
 
@@ -85,7 +85,7 @@ static void notify(GestureEvent event, ScreenEdge edge, POINT point)
     PostMessageW(notify_window, notify_message, (WPARAM)event | ((WPARAM)edge << 8), (LPARAM)packed);
 }
 
-// ───────────── 屏幕边缘（纯判断，测试也用） ─────────────
+/* 屏幕边缘（纯判断，测试也用） */
 
 static bool rect_contains(RECT rect, int x, int y)
 {
@@ -124,8 +124,8 @@ ScreenEdge gesture_edge_at(const HyprMonitor *monitors, int count, int x, int y)
     return EDGE_NONE;
 }
 
-/// 所有显示器合起来的外框向外扩一点，晃动检测用它判断光标是不是贴着屏幕外沿。
-/// 两台显示器中间的分界不算，否则在副屏之间来回拖时晃动会被压掉。
+// 所有显示器合起来的外框向外扩一点，晃动检测用它判断光标是不是贴着屏幕外沿。
+// 两台显示器中间的分界不算，否则在副屏之间来回拖时晃动会被压掉。
 static bool near_outer_edge(const HyprMonitor *monitors, int count, int x, int y)
 {
     if (count == 0) return false;
@@ -141,14 +141,14 @@ static bool near_outer_edge(const HyprMonitor *monitors, int count, int x, int y
     return x <= bounds.left + margin || y <= bounds.top + margin || x >= bounds.right - margin || y >= bounds.bottom - margin;
 }
 
-// ───────────── 设备 ─────────────
+/* 设备 */
 
 static bool test_bit(const unsigned long *bits, int bit)
 {
     return (bits[bit / (int)(8 * sizeof(unsigned long))] >> (bit % (int)(8 * sizeof(unsigned long)))) & 1ul;
 }
 
-/// 是不是能用的鼠标：有按键、有相对移动。触摸板也算（同样有 BTN_LEFT 和 REL_X/REL_Y）。
+// 是不是能用的鼠标：有按键、有相对移动。触摸板也算（同样有 BTN_LEFT 和 REL_X/REL_Y）。
 static bool usable_mouse(int fd)
 {
     unsigned long types[(EV_MAX / (int)(8 * sizeof(unsigned long))) + 1] = {0};
@@ -167,7 +167,7 @@ static void close_device(MouseDevice *device)
     device->fd = -1;
 }
 
-/// 扫描 /dev/input，把还没打开的鼠标设备打开。已经打开的不动。
+// 扫描 /dev/input，把还没打开的鼠标设备打开。已经打开的不动。
 static void scan_devices(void)
 {
     DIR *directory = opendir("/dev/input");
@@ -223,7 +223,7 @@ static void close_all_devices(void)
     device_count = 0;
 }
 
-// ───────────── 按下和松开 ─────────────
+/* 按下和松开 */
 
 static bool any_button_down(void)
 {
@@ -232,7 +232,7 @@ static bool any_button_down(void)
     return false;
 }
 
-/// 左键的全局状态，界面线程也会读：1 按住、0 松开、-1 不知道（没有设备）。
+// 左键的全局状态，界面线程也会读：1 按住、0 松开、-1 不知道（没有设备）。
 static volatile int left_button_state = -1;
 
 int gesture_left_button_state(void)
@@ -307,7 +307,7 @@ static void end_press(void)
     if (released) notify(GESTURE_RELEASED, EDGE_NONE, (POINT){ 0, 0 });
 }
 
-/// 按住的每轮：有位置变化就交给晃动和边缘检测；停着不动时按间隔检查边缘停留。
+// 按住的每轮：有位置变化就交给晃动和边缘检测；停着不动时按间隔检查边缘停留。
 static void on_tick(void)
 {
     if (triggered) return;
@@ -348,7 +348,7 @@ static void reset_button_state(void)
     }
 }
 
-// ───────────── 监听线程 ─────────────
+/* 监听线程 */
 
 static void read_device(MouseDevice *device)
 {
@@ -434,7 +434,7 @@ static void *run(void *parameter)
     return NULL;
 }
 
-// ───────────── 对外的接口 ─────────────
+/* 对外的接口 */
 
 bool gesture_service_start(HWND window, UINT message, int sensitivity)
 {
@@ -522,7 +522,7 @@ void gesture_service_set_paused(bool value)
     paused = value;
 }
 
-// ───────────── 消息参数的拆解（和 Windows 版相同） ─────────────
+/* 消息参数的拆解（和 Windows 版相同） */
 
 GestureEvent gesture_message_event(WPARAM wparam)
 {

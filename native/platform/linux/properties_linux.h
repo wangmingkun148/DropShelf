@@ -4,5 +4,5 @@
 #include "base.h"
 #include "quick_action.h"
 
-/// 显示这些项目的属性。已经打开时只带到前面。结果写进 result。
+// 显示这些项目的属性。已经打开时只带到前面。结果写进 result。
 bool properties_show(HWND owner, const StrList *paths, QuickActionResult *result);

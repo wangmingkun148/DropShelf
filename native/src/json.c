@@ -16,7 +16,7 @@ typedef struct Parser
 
 static JsonValue *parse_value(Parser *parser);
 
-/// 跳过空白和（允许时的）注释。注释没有写完时返回 false。
+// 跳过空白和（允许时的）注释。注释没有写完时返回 false。
 static bool skip_blank(Parser *parser)
 {
     for (;;)
@@ -275,7 +275,7 @@ const JsonValue *json_get(const JsonValue *object, const wchar_t *key)
     return NULL;
 }
 
-// ───────────── 写入 ─────────────
+/* 写入 */
 
 static void write_escaped(WStr *out, const wchar_t *text)
 {
@@ -297,7 +297,7 @@ static void write_escaped(WStr *out, const wchar_t *text)
     wstr_append_char(out, L'"');
 }
 
-/// 写一个值之前：补上逗号、换行和缩进，以及属性名。
+// 写一个值之前：补上逗号、换行和缩进，以及属性名。
 static void write_prefix(JsonWriter *writer, const wchar_t *key)
 {
     if (writer->depth > 0)

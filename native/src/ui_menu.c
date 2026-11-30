@@ -1,4 +1,4 @@
-// 弹出菜单：托盘图标的右键菜单，以及置物架的“更多”和右键菜单。外观与 C# 版的菜单样式相同。
+// 自绘弹出菜单（托盘右键菜单与置物架菜单）。
 // 可以带一层子菜单（“最近关闭的置物架”）：悬停一会儿或点按时在旁边展开。
 // 主菜单和子菜单画在同一个窗口里，窗口大小一开始就按两者合起来的范围定好，展开子菜单时不用另开窗口，也不会抢走焦点。
 #include "ui.h"
@@ -71,7 +71,7 @@ static const GfxTextStyle glyph_style = { GFX_FONT_ICON, 16, 400, false, false, 
 static const GfxTextStyle check_style = { GFX_FONT_ICON, 14, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
 static const GfxTextStyle chevron_style = { GFX_FONT_ICON, 11, 400, false, false, GFX_ALIGN_END, GFX_ALIGN_CENTER };
 
-// ───────────── 内容 ─────────────
+/* 内容 */
 
 static void free_panel(Panel *panel)
 {
@@ -122,7 +122,7 @@ static float text_width(const MenuItem *item)
     return item->max_width > 0 && width > item->max_width ? item->max_width : width;
 }
 
-/// 算出每一项的位置和方框的大小。
+// 算出每一项的位置和方框的大小。
 static void layout_panel(Panel *panel, float minimum_width)
 {
     float width = 0, top = 0;
@@ -177,7 +177,7 @@ static int item_at(const Panel *panel, float x, float y)
     return -1;
 }
 
-// ───────────── 状态 ─────────────
+/* 状态 */
 
 static void update_tooltip(void)
 {
@@ -265,7 +265,7 @@ static void choose(const Panel *panel, int index)
     if (chosen) chosen(id, context);
 }
 
-// ───────────── 绘制 ─────────────
+/* 绘制 */
 
 static void paint_panel(Panel *panel, double time, int open_index)
 {
@@ -323,7 +323,7 @@ static void menu_paint(UiWindow *window, void *context, double time)
     if (open_submenu) paint_panel(open_submenu, time, -1);
 }
 
-// ───────────── 鼠标和键盘 ─────────────
+/* 鼠标和键盘 */
 
 static void hover(float x, float y)
 {
@@ -389,7 +389,7 @@ static bool menu_mouse(UiWindow *window, void *context, const UiMouseEvent *even
     return true;
 }
 
-/// 从 from 往 step 的方向找下一个能选的项，到头了绕回来。
+// 从 from 往 step 的方向找下一个能选的项，到头了绕回来。
 static int next_selectable(const Panel *panel, int from, int step)
 {
     for (int tries = 0, index = from; tries < panel->count; tries++)
@@ -478,7 +478,7 @@ bool ui_menu_is_open(void)
     return menu_window != NULL;
 }
 
-// ───────────── 打开 ─────────────
+/* 打开 */
 
 void ui_menu_show(const UiMenuItem *items, int count, int x, int y, UiMenuHandler chosen, void *context)
 {

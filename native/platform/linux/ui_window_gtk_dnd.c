@@ -22,7 +22,7 @@ static void stop_stale_cancel(UiWindow *window);
 static void schedule_stale_cancel(UiWindow *window);
 static void release_drag_icon_label(UiWindow *window);
 
-// ───────────── 文件拖入 ─────────────
+/* 文件拖入 */
 
 static GdkDragAction drop_enter_motion(UiWindow *window, GdkDrop *drop, double x, double y, bool enter)
 {
@@ -94,17 +94,17 @@ GdkDrag *ui_active_drag(void)
     return active_drag;
 }
 
-/// 合成器不一定会把拖动的结束事件送回来（Hyprland 上拖到没有窗口的地方就是这样），
-/// GTK 的拖动会一直挂着：之后从别的程序拖进来的东西都会被当成自己的拖动，怎么都放不进置物架。
-/// 这里盯着全局左键：已经松开而 GTK 还没结束，就主动取消这次拖动。
+// 合成器不一定会把拖动的结束事件送回来（Hyprland 上拖到没有窗口的地方就是这样），
+// GTK 的拖动会一直挂着：之后从别的程序拖进来的东西都会被当成自己的拖动，怎么都放不进置物架。
+// 这里盯着全局左键：已经松开而 GTK 还没结束，就主动取消这次拖动。
 #define DRAG_GUARD_POLL_MILLISECONDS 50
 #define DRAG_GUARD_GRACE_MICROSECONDS 100000
 // 松开以后还等一会儿：给合成器和接收方正常结束的机会，迟迟等不到才当作漏发。
 #define DRAG_GUARD_RELEASE_DELAY_MICROSECONDS 1000000
 
-/// 从置物架往 XWayland 程序（WPS 这类）拖的时候，Hyprland 转过去的那次拖动对面拿不到数据：
-/// 拖动期间它不让 X11 程序读 selection，对面只能退回粘贴剪贴板，或者干脆没反应。
-/// 光标停在 XWayland 窗口上够久，就把这次拖出换成自己的 Xdnd，数据直接由我们给。
+// 从置物架往 XWayland 程序（WPS 这类）拖的时候，Hyprland 转过去的那次拖动对面拿不到数据：
+// 拖动期间它不让 X11 程序读 selection，对面只能退回粘贴剪贴板，或者干脆没反应。
+// 光标停在 XWayland 窗口上够久，就把这次拖出换成自己的 Xdnd，数据直接由我们给。
 static bool take_over_for_x11(void)
 {
     if (xdnd_source_active()) return false;
@@ -143,8 +143,8 @@ static bool take_over_for_x11(void)
     return true;
 }
 
-/// 这次拖出的结果。拖动失败时 GDK 留着的还是最后协商出的动作——拖动一开始先经过置物架自己，
-/// 那时就定成了复制——不能当成送到了，否则在空白处松手，项目也会从置物架上消失。
+// 这次拖出的结果。拖动失败时 GDK 留着的还是最后协商出的动作——拖动一开始先经过置物架自己，
+// 那时就定成了复制——不能当成送到了，否则在空白处松手，项目也会从置物架上消失。
 static GdkDragAction drag_result(UiWindow *window, GdkDrag *drag)
 {
     return drag && !window->drag_cancelled ? gdk_drag_get_selected_action(drag) : 0;
@@ -210,8 +210,8 @@ static gboolean stale_cancel_fired(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-/// 收过尾以后 GdkDrag 还挂在合成器那边：取消得太早可能把接收方还在读的数据掐掉，
-/// 太晚又会让 Hyprland 以为我们还在拖，拖进来的东西进不来。等一小会儿再取消。
+// 收过尾以后 GdkDrag 还挂在合成器那边：取消得太早可能把接收方还在读的数据掐掉，
+// 太晚又会让 Hyprland 以为我们还在拖，拖进来的东西进不来。等一小会儿再取消。
 #define STALE_CANCEL_MILLISECONDS 1500
 
 static void schedule_stale_cancel(UiWindow *window)
@@ -220,7 +220,7 @@ static void schedule_stale_cancel(UiWindow *window)
     window->stale_cancel_source = g_timeout_add(STALE_CANCEL_MILLISECONDS, stale_cancel_fired, window);
 }
 
-/// 新的按下：不用再等，马上把挂着的拖动取消掉。
+// 新的按下：不用再等，马上把挂着的拖动取消掉。
 void ui_gtk_dnd_cancel_stale(void)
 {
     for (UiWindow *window = ui_gtk_windows; window; window = window->next)
@@ -236,10 +236,10 @@ void ui_gtk_dnd_cancel_stale(void)
     }
 }
 
-/// 合成器迟迟不把拖动的结束送回来时，替 GTK 按“这次拖动已经结束”收尾：
-/// 通知 GDK 到此为止（藏起跟着光标的拖动图标、清掉全局的拖动状态），置物架这边也恢复原样。
-/// 但 GdkDrag 和它的数据源故意留着不取消——接收方这时可能还在取数据，
-/// 提前取消会把内容掐断（拖到 WPS 里就是内容不全、图片放不进去）。留着的那次拖动等下次从这里拖出时再真正取消。
+// 合成器迟迟不把拖动的结束送回来时，替 GTK 按“这次拖动已经结束”收尾：
+// 通知 GDK 到此为止（藏起跟着光标的拖动图标、清掉全局的拖动状态），置物架这边也恢复原样。
+// 但 GdkDrag 和它的数据源故意留着不取消——接收方这时可能还在取数据，
+// 提前取消会把内容掐断（拖到 WPS 里就是内容不全、图片放不进去）。留着的那次拖动等下次从这里拖出时再真正取消。
 static void finish_stale_drag(UiWindow *window)
 {
     if (!window->drag_active) return;
@@ -264,7 +264,7 @@ static void release_drag_icon_label(UiWindow *window)
     window->drag_icon_label = NULL;
 }
 
-/// 窗口关掉或不再管拖放时，GTK 不会替我们结束进行中的拖动，先取消掉，别让拖动状态卡在全局。
+// 窗口关掉或不再管拖放时，GTK 不会替我们结束进行中的拖动，先取消掉，别让拖动状态卡在全局。
 void ui_gtk_dnd_release_active(UiWindow *window)
 {
     if (!window->drag_active) return;
@@ -334,10 +334,10 @@ void ui_window_set_drag_handler(UiWindow *window, UiDragPrepare prepare, UiDragE
     window->drag_context = context;
 }
 
-/// GTK 默认把拖出去的文字整段做成拖动图标里的一个 GtkLabel。文字很长时这个标签会宽得
-/// 离谱（很多行时还会非常高），拖动图标窗口跟着变得巨大：GL 渲染时 NVIDIA 会报
-/// Xid 13“3D HEIGHT CT Violation”，显卡通道被重置，严重时整个桌面一起崩。
-/// 图标只需要让人看出拖的是什么，这里只留开头几十个字符。
+// GTK 默认把拖出去的文字整段做成拖动图标里的一个 GtkLabel。文字很长时这个标签会宽得
+// 离谱（很多行时还会非常高），拖动图标窗口跟着变得巨大：GL 渲染时 NVIDIA 会报
+// Xid 13“3D HEIGHT CT Violation”，显卡通道被重置，严重时整个桌面一起崩。
+// 图标只需要让人看出拖的是什么，这里只留开头几十个字符。
 #define DRAG_ICON_TEXT_CHARACTERS 32
 
 static char *drag_icon_preview(const char *text)
@@ -373,7 +373,7 @@ static char *drag_icon_preview(const char *text)
     return g_string_free(out, FALSE);
 }
 
-/// 文字拖动时换成一个截短的、单行的拖动图标；文件等其它内容仍用 GTK 自己的默认图标。
+// 文字拖动时换成一个截短的、单行的拖动图标；文件等其它内容仍用 GTK 自己的默认图标。
 static void set_drag_icon(UiWindow *window, GtkDragSource *source, GdkContentProvider *provider)
 {
     bool text = false;
@@ -529,8 +529,7 @@ static void on_drag_end(GtkDragSource *source, GdkDrag *drag, gboolean delete_da
     window->drag_data = NULL;
 }
 
-
-// ───────────── 输入框的 GtkEntry 覆盖层 ─────────────
+/* 输入框的 GtkEntry 覆盖层 */
 // 自绘的输入框自己处理按键，但输入法（中文、日文…）只对真正的 GTK 控件生效。
 // 有焦点时在输入框上面盖一个同样位置的 GtkEntry：文字、焦点和回车都同步，外观用主题色。
 
@@ -672,7 +671,6 @@ void ui_gtk_update_editor(UiWindow *window)
     }
     editor_place(window);
 }
-
 
 void ui_gtk_attach_dnd(UiWindow *window)
 {

@@ -15,13 +15,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-// 图标字形（Segoe Fluent Icons），和 C# 版相同。
+/* 操作本身 */
 
-// ───────────── 操作本身 ─────────────
+/* 结果 */
 
-// ───────────── 结果 ─────────────
-
-// ───────────── 系统窗口和程序 ─────────────
+/* 系统窗口和程序 */
 
 bool shell_open_folder_and_select(const StrList *paths)
 {
@@ -238,7 +236,7 @@ static void open_with(const CustomAction *custom, const wchar_t *label, const St
     free(directory);
 }
 
-// ───────────── 在后台做的部分 ─────────────
+/* 在后台做的部分 */
 
 typedef struct Job
 {
@@ -369,7 +367,7 @@ static void save_copies_work(void *data)
     file_op_results_free(&results);
 }
 
-/// 把路径复制到剪贴板（剪贴板要在界面线程上用）。临时附件先存了一份到下载文件夹，复制的是那份的路径。
+// 把路径复制到剪贴板（剪贴板要在界面线程上用）。临时附件先存了一份到下载文件夹，复制的是那份的路径。
 static void copy_paths_done(void *data)
 {
     Job *job = data;
@@ -499,7 +497,7 @@ static void convert_images_work(void *data)
     }
 }
 
-/// 临时附件处理后的结果放到下载文件夹；拿不到时用 failure 说明原因。
+// 临时附件处理后的结果放到下载文件夹；拿不到时用 failure 说明原因。
 static bool prepare_output(Job *job, StringId failure)
 {
     if (!job->request.has_temporary_files) return true;

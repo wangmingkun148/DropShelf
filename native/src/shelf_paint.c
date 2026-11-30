@@ -18,7 +18,7 @@ static GfxRect row_remove_rect(GfxRect row)
 }
 #endif
 
-// ───────────── 画 ─────────────
+/* 画 */
 
 static Color faded(Color color, float opacity)
 {
@@ -28,7 +28,7 @@ static Color faded(Color color, float opacity)
     return color;
 }
 
-/// 置物架上的图标按钮：悬停时有淡淡的底色，按下时更淡。
+// 置物架上的图标按钮：悬停时有淡淡的底色，按下时更淡。
 static void paint_icon_button(ShelfWindow *shelf, GfxRect rect, ShelfTarget target, const wchar_t *glyph, float size, Color text)
 {
     bool hovered = shelf->hovered == target, pressed = hovered && shelf->pressed == target;
@@ -42,7 +42,7 @@ static void paint_icon_button(ShelfWindow *shelf, GfxRect rect, ShelfTarget targ
 }
 
 #ifdef LOOK_VARIANT_CARDS
-/// 一张有底色、有描边的小牌（标题栏的“移动/复制”、底部的快速操作）：悬停时提亮、描边换成强调色，按下时变淡。
+// 一张有底色、有描边的小牌（标题栏的“移动/复制”、底部的快速操作）：悬停时提亮、描边换成强调色，按下时变淡。
 static void paint_chip_card(GfxRect rect, float radius, ThemeColor border, bool hovered, bool pressed, float opacity)
 {
     if (pressed) opacity *= 0.8f;
@@ -148,7 +148,7 @@ static void paint_empty(ShelfWindow *shelf, float opacity)
 #endif
 }
 
-/// 牌上的内容：缩略图按比例放进去，没有缩略图时是类型图标；已删除或移动的项目内容变淡。
+// 牌上的内容：缩略图按比例放进去，没有缩略图时是类型图标；已删除或移动的项目内容变淡。
 static void paint_item_picture(ShelfItem *item, GfxRect area, float glyph_size, float opacity)
 {
     float content = item->available ? opacity : opacity * 0.5f;
@@ -166,7 +166,7 @@ static void paint_item_picture(ShelfItem *item, GfxRect area, float glyph_size, 
 }
 
 #ifdef LOOK_VARIANT_CARDS
-/// 一张竖版的牌，中心在 (0, 0)：牌面上印着缩略图。下面几张换成牌桌上的牌面底色和下层牌的描边。
+// 一张竖版的牌，中心在 (0, 0)：牌面上印着缩略图。下面几张换成牌桌上的牌面底色和下层牌的描边。
 static void paint_card_face(ShelfItem *item, bool top)
 {
     float half_width = SHELF_CARD_WIDTH / 2, half_height = SHELF_CARD_HEIGHT / 2;
@@ -479,7 +479,7 @@ static void paint_list(ShelfWindow *shelf, float opacity)
 }
 #endif
 
-/// 快速操作按钮栏：上面一条分隔线；只有两个操作时按钮上写名称，四个时只有图标。
+// 快速操作按钮栏：上面一条分隔线；只有两个操作时按钮上写名称，四个时只有图标。
 static void paint_action_bar(ShelfWindow *shelf, float opacity)
 {
     int count = shelf->actions.count;
@@ -521,7 +521,7 @@ static void paint_action_bar(ShelfWindow *shelf, float opacity)
     }
 }
 
-/// 拖入时展开的快速操作卡片：图标在上，名称在下（最多两行）；拖到上面的那张铺上强调色、略微放大。
+// 拖入时展开的快速操作卡片：图标在上，名称在下（最多两行）；拖到上面的那张铺上强调色、略微放大。
 static void paint_tiles(ShelfWindow *shelf, float opacity)
 {
     int count = shelf->actions.count;

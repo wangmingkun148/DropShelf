@@ -45,7 +45,7 @@ static cairo_user_data_key_t image_data_key;
 
 static cairo_t *current(void);
 
-// ───────────── 初始化 ─────────────
+/* 初始化 */
 
 // 图标字体：WinSymbols3 的改版，和 Segoe Fluent Icons 使用同样的码位，MIT 许可（见 fonts/）。
 // 字体文件跟着程序走，运行时交给 fontconfig，不需要用户另外安装。
@@ -104,7 +104,7 @@ void gfx_release_text_cache(void)
     }
 }
 
-// ───────────── 矩阵 ─────────────
+/* 矩阵 */
 
 GfxMatrix gfx_matrix_identity(void)
 {
@@ -125,7 +125,7 @@ GfxMatrix gfx_matrix_rotate(float degrees, float center_x, float center_y)
 {
     double radians = degrees * M_PI / 180.0;
     float cosine = (float)cos(radians), sine = (float)sin(radians);
-    // x' = cx + (x-cx)cos - (y-cy)sin；与 WPF 的 RotateTransform 方向一致。
+    // 顺时针旋转：x' = cx + (x-cx)cos - (y-cy)sin。
     return (GfxMatrix){ cosine, sine, -sine, cosine, center_x - center_x * cosine + center_y * sine,
         center_y - center_x * sine - center_y * cosine };
 }
@@ -173,7 +173,7 @@ static void apply_matrix(cairo_t *cairo, GfxMatrix matrix)
     cairo_transform(cairo, &transform);
 }
 
-// ───────────── 表面 ─────────────
+/* 表面 */
 
 GfxSurface *gfx_surface_create(HWND window)
 {
@@ -285,7 +285,7 @@ HBITMAP gfx_end_image_bitmap(void)
     return NULL;
 }
 
-// ───────────── 图片 ─────────────
+/* 图片 */
 
 GfxImage *gfx_image_create(const void *pixels, int width, int height, int stride)
 {
@@ -362,7 +362,7 @@ void gfx_draw_image(GfxImage *image, GfxRect rect, float opacity)
     cairo_restore(cairo);
 }
 
-// ───────────── 基本图形 ─────────────
+/* 基本图形 */
 
 static cairo_t *current(void)
 {
@@ -548,8 +548,8 @@ void gfx_pop_clip(void)
     if (cairo) cairo_restore(cairo);
 }
 
-/// gfx_push_layer 和 gfx_push_opacity 都开一层：都先 cairo_save，再 push_group；
-/// gfx_pop_layer 统一把这一层按记下的透明度贴回去再 restore。
+// gfx_push_layer 和 gfx_push_opacity 都开一层：都先 cairo_save，再 push_group；
+// gfx_pop_layer 统一把这一层按记下的透明度贴回去再 restore。
 static float layer_opacities[64];
 static int layer_depth;
 
@@ -586,11 +586,11 @@ void gfx_pop_layer(void)
     cairo_restore(cairo);
 }
 
-// ───────────── 渐变 ─────────────
+/* 渐变 */
 
-// ───────────── 图案（纸牌风格的牌背、牌桌） ─────────────
+/* 图案（纸牌风格的牌背、牌桌） */
 
-/// 图案的画刷源，从 (x, y) 开始平铺；建不了时返回 NULL，调用方改用底色。坐标是 DIP。
+// 图案的画刷源，从 (x, y) 开始平铺；建不了时返回 NULL，调用方改用底色。坐标是 DIP。
 static cairo_pattern_t *pattern_source(const ThemePattern *pattern, float x, float y)
 {
     cairo_pattern_t *source = NULL;
@@ -829,7 +829,7 @@ void gfx_fill_rounded_replace(GfxRect rect, float radius, GfxMatrix matrix, Colo
     cairo_restore(cairo);
 }
 
-// ───────────── 文字 ─────────────
+/* 文字 */
 
 static PangoContext *context(void)
 {
@@ -926,7 +926,7 @@ void gfx_text_draw(const wchar_t *text, GfxRect rect, const GfxTextStyle *style,
     g_object_unref(layout);
 }
 
-/// 宽字符串里第 wide_index 个字符在 UTF-8 里是第几个字节。
+// 宽字符串里第 wide_index 个字符在 UTF-8 里是第几个字节。
 static int byte_index_for_wide(const wchar_t *text, int wide_index)
 {
     size_t bytes = 0;

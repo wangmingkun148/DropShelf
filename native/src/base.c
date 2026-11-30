@@ -8,9 +8,9 @@
 #include <string.h>
 #include <wctype.h>
 
-// ───────────── 内存 ─────────────
+/* 内存 */
 
-// ───────────── 字符串 ─────────────
+/* 字符串 */
 
 void wstr_appendv(WStr *string, const wchar_t *format, va_list arguments)
 {
@@ -44,7 +44,7 @@ wchar_t *wide_from_utf8(const char *text, size_t length)
     return result;
 }
 
-// ───────────── 路径和文件 ─────────────
+/* 路径和文件 */
 
 static bool is_separator(wchar_t character)
 {
@@ -78,9 +78,9 @@ wchar_t *path_directory(const wchar_t *path)
     return wcs_dup_n(path, length);
 }
 
-// ───────────── 长路径 ─────────────
+/* 长路径 */
 
-/// 这么长以上的路径换成 \\?\ 的形式：建文件夹的上限是 MAX_PATH - 12（要给 8.3 短名留位置），其他操作是 MAX_PATH - 1。
+// 这么长以上的路径换成 \\?\ 的形式：建文件夹的上限是 MAX_PATH - 12（要给 8.3 短名留位置），其他操作是 MAX_PATH - 1。
 #define LONG_PATH_FROM 248
 
 wchar_t *path_for_io(const wchar_t *path)
@@ -115,7 +115,7 @@ wchar_t *path_for_io(const wchar_t *path)
     return wstr_take(&result);
 }
 
-/// 文件函数用完换过的路径以后放掉它，GetLastError() 保持文件函数留下的值。
+// 文件函数用完换过的路径以后放掉它，GetLastError() 保持文件函数留下的值。
 static void release_io_path(wchar_t *target)
 {
     DWORD error = GetLastError();
@@ -222,7 +222,7 @@ BOOL io_disk_free_space(const wchar_t *directory, ULARGE_INTEGER *available, ULA
     return ok;
 }
 
-/// 带这些重解析点标记的是真正的文件或文件夹，内容由系统或同步程序按需提供。
+// 带这些重解析点标记的是真正的文件或文件夹，内容由系统或同步程序按需提供。
 static bool reparse_tag_has_content(DWORD tag)
 {
     // 云文件（OneDrive 的“按需下载”等）：0x9000001A，以及 0x9000x01A（x 为 1–F）。
@@ -431,7 +431,7 @@ wchar_t *new_guid_text(void)
     return text;
 }
 
-// ───────────── 后台保存 ─────────────
+/* 后台保存 */
 
 static DWORD WINAPI save_queue_thread(LPVOID parameter)
 {

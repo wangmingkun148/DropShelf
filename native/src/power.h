@@ -5,14 +5,14 @@
 
 #include "base.h"
 
-/// 可在任意线程调用；任何一方（holder 只用来区分是谁）需要时整个进程按正常性能运行。
+// 可在任意线程调用；任何一方（holder 只用来区分是谁）需要时整个进程按正常性能运行。
 void power_hold(const void *holder, bool active);
 
-/// 当前是否声明了正常性能，供诊断日志使用。
+// 当前是否声明了正常性能，供诊断日志使用。
 bool power_is_high(void);
 
-/// 当前线程只做不急的后台工作：始终节能运行，把性能核和功耗让给界面。
+// 当前线程只做不急的后台工作：始终节能运行，把性能核和功耗让给界面。
 void power_background_thread(void);
 
-/// 当前线程不再单独指定，跟随进程。
+// 当前线程不再单独指定，跟随进程。
 void power_follow_process(void);

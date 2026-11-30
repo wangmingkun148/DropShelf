@@ -16,10 +16,10 @@
 #include <string.h>
 
 #define PROBE_SIZE 320.0
-/// 看不到全局按键时，探针只活这么久。
+// 看不到全局按键时，探针只活这么久。
 #define PROBE_TIMEOUT_MILLISECONDS 900
-/// 能看到全局左键时，按住就一直等着：拖动中的指针多半是停着的，合成器要等下一次移动
-/// 才会把拖放焦点换到探针上，0.9 秒经常不够。
+// 能看到全局左键时，按住就一直等着：拖动中的指针多半是停着的，合成器要等下一次移动
+// 才会把拖放焦点换到探针上，0.9 秒经常不够。
 #define PROBE_HOLD_POLL_MILLISECONDS 150
 #define PROBE_MAXIMUM_MILLISECONDS 6000
 
@@ -44,7 +44,7 @@ static void close_probe(void)
 
 static POINT probe_center;          // 探针现在摆在哪
 
-/// 把探针摆到光标正中；取不到那个点所在的显示器就返回 false。
+// 把探针摆到光标正中；取不到那个点所在的显示器就返回 false。
 static bool place_probe(POINT center)
 {
     HMONITOR monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
@@ -63,9 +63,9 @@ static bool place_probe(POINT center)
     return true;
 }
 
-/// 探针活着的时候定期看一眼：左键还按着就继续等，松开了或者等太久了就收起来。
-/// 同时让探针一直待在光标下面：拖动中合成器只在光标移动时重新找拖放目标，
-/// 探针被落在原地的话，用户晃完不动了就一直收不到拖放。
+// 探针活着的时候定期看一眼：左键还按着就继续等，松开了或者等太久了就收起来。
+// 同时让探针一直待在光标下面：拖动中合成器只在光标移动时重新找拖放目标，
+// 探针被落在原地的话，用户晃完不动了就一直收不到拖放。
 static gboolean probe_check(gpointer data)
 {
     (void)data;

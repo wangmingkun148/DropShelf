@@ -27,18 +27,18 @@ struct JsonValue
     int count;
 };
 
-/// 语言包是给人手写的，允许 // 和 /* */ 注释，以及最后一项后面多一个逗号；设置文件不允许。
+// 语言包是给人手写的，允许 // 和 /* */ 注释，以及最后一项后面多一个逗号；设置文件不允许。
 #define JSON_ALLOW_COMMENTS 1u
 #define JSON_ALLOW_TRAILING_COMMAS 2u
 
-/// 解析失败（格式不对、嵌套太深）时返回 NULL。
+// 解析失败（格式不对、嵌套太深）时返回 NULL。
 JsonValue *json_parse(const wchar_t *text, unsigned flags);
 void json_free(JsonValue *value);
 
-/// 按名称（区分大小写）取对象的属性；同名属性出现多次时取最后一个。没有时返回 NULL。
+// 按名称（区分大小写）取对象的属性；同名属性出现多次时取最后一个。没有时返回 NULL。
 const JsonValue *json_get(const JsonValue *object, const wchar_t *key);
 
-/// 写出带缩进的 JSON：每层两个空格，换行为 \r\n，与 C# 版写出的文件格式相同。
+// 输出缩进 JSON（每层两空格，CRLF 换行）。
 typedef struct JsonWriter
 {
     WStr out;

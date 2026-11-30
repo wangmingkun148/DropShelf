@@ -56,7 +56,7 @@ static void write_all(int fd, const char *bytes, size_t length)
     }
 }
 
-/// 日志写入失败不能影响主程序运行，所以这里出什么错都只是放弃这一条。
+// 日志写入失败不能影响主程序运行，所以这里出什么错都只是放弃这一条。
 static void log_write(const wchar_t *level, const wchar_t *message)
 {
     struct timespec now;

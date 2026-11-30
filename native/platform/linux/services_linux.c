@@ -32,9 +32,9 @@
 
 // 主窗口本身在 main_window.c 里，这里不需要再提供 main_window_ui。
 
-// ───────────── 通知状态和图标 ─────────────
+/* 通知状态和图标 */
 
-/// 前台全屏（游戏、演示）时算“忙”，其余的勿扰状态交给通知服务自己判断。
+// 前台全屏（游戏、演示）时算“忙”，其余的勿扰状态交给通知服务自己判断。
 HRESULT SHQueryUserNotificationState(QUERY_USER_NOTIFICATION_STATE *state)
 {
     if (!state) return E_POINTER;
@@ -42,7 +42,7 @@ HRESULT SHQueryUserNotificationState(QUERY_USER_NOTIFICATION_STATE *state)
     return S_OK;
 }
 
-/// Linux 上没有嵌在可执行文件里的图标资源。
+// Linux 上没有嵌在可执行文件里的图标资源。
 HMODULE GetModuleHandleW(LPCWSTR name)
 {
     (void)name;
@@ -67,7 +67,7 @@ HICON LoadImageW(HMODULE instance, LPCWSTR name, UINT type, int width, int heigh
     return NULL;
 }
 
-/// 消息框：用 GTK 的提示对话框，不阻塞调用方。
+// 消息框：用 GTK 的提示对话框，不阻塞调用方。
 int MessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT type)
 {
     (void)owner;
@@ -86,7 +86,7 @@ int MessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT type)
     return 1;
 }
 
-// ───────────── 电源 ─────────────
+/* 电源 */
 
 // Windows 上这里是请系统别给后台进程降频；Linux 没有对应的按进程节能，只记个数供诊断日志用。
 // 不阻止空闲：置物架可以一直开着，阻止了就会一直不锁屏、不休眠。
@@ -118,7 +118,7 @@ void power_follow_process(void)
 {
 }
 
-// ───────────── 探针 ─────────────
+/* 探针 */
 
 // Wayland 上不需要探针窗口：抓手势时 evdev 已经知道按住了鼠标，光标位置由 Hyprland IPC 给出；
 // 这个函数只在别的窗口打开前算一个落在工作区里的位置，保留原来的算法。
@@ -131,7 +131,7 @@ POINT probe_place(POINT center, RECT work, int width, int height)
     return (POINT){ (LONG)rint(left), (LONG)rint(top) };
 }
 
-// ───────────── 快速操作 ─────────────
+/* 快速操作 */
 
 // 图标字形和 Windows 版相同（内置图标字体里重映射了这些码位）。
 
@@ -141,7 +141,7 @@ wchar_t *program_display_name(const wchar_t *path)
     return path_file_stem(path);
 }
 
-/// 把每个文件作为一个参数加进 argv；token 不为空时是含 {files} 的参数，按每个文件替换一份。
+// 把每个文件作为一个参数加进 argv；token 不为空时是含 {files} 的参数，按每个文件替换一份。
 static void add_paths(GPtrArray *argv, const StrList *paths, const char *token)
 {
     for (int index = 0; paths && index < paths->count; index++)
@@ -162,7 +162,7 @@ static void add_paths(GPtrArray *argv, const StrList *paths, const char *token)
     }
 }
 
-/// 直接构造 argv 启动程序：只解析用户配置的参数模板，文件路径原样作为独立参数传入，避免特殊字符注入额外参数。
+// 直接构造 argv 启动程序：只解析用户配置的参数模板，文件路径原样作为独立参数传入，避免特殊字符注入额外参数。
 static bool launch_program(const wchar_t *program, const wchar_t *arguments_template, const StrList *paths)
 {
     if (wcs_is_blank(program)) return false;
@@ -243,7 +243,7 @@ static void split_file_name(const wchar_t *name, wchar_t **stem, wchar_t **exten
     *extension = wcs_dup(dot);
 }
 
-/// 复制或移动一项到 destination；目标重名时换一个没占用的名字。成功时 *target 是新位置，由调用方 free。
+// 复制或移动一项到 destination；目标重名时换一个没占用的名字。成功时 *target 是新位置，由调用方 free。
 static bool transfer_one(const wchar_t *source, const wchar_t *destination, bool move, wchar_t **target)
 {
     *target = NULL;
@@ -365,7 +365,7 @@ typedef struct WorkJob
     bool compress;
 } WorkJob;
 
-/// 压缩和移动/复制可能很慢，放到后台线程；做完回到界面线程收尾。
+// 压缩和移动/复制可能很慢，放到后台线程；做完回到界面线程收尾。
 static void work_run(void *data)
 {
     WorkJob *job = data;
@@ -408,7 +408,7 @@ typedef struct ImageJob
     wchar_t *output_directory;
 } ImageJob;
 
-/// 压缩或转换图片：在单线程的图片队列里做，做完回到界面线程。
+// 压缩或转换图片：在单线程的图片队列里做，做完回到界面线程。
 static void image_work(void *data)
 {
     ImageJob *job = data;
@@ -497,7 +497,7 @@ static void image_done(void *data)
     free(job);
 }
 
-/// 开始图片操作；临时附件要放到下载文件夹，拿不到时直接报告失败。
+// 开始图片操作；临时附件要放到下载文件夹，拿不到时直接报告失败。
 static void start_image_job(ExecuteFast *job)
 {
     ImageJob *image = xcalloc(1, sizeof(ImageJob));
@@ -522,7 +522,7 @@ static void start_image_job(ExecuteFast *job)
     task_run_long_imaging(image_work, image_done, image);
 }
 
-/// 快操作（复制路径、在文件管理器中显示、用程序打开）：做完立刻回调。
+// 快操作（复制路径、在文件管理器中显示、用程序打开）：做完立刻回调。
 static void execute_fast(ExecuteFast *job)
 {
     QuickActionRequest *request = &job->request;
@@ -727,7 +727,7 @@ static void folder_picked(GtkNativeDialog *dialog, int response, gpointer data)
     g_main_loop_quit(picker->loop);
 }
 
-/// 选一个文件夹：用 GTK 的文件对话框（在 Wayland 上由桌面环境提供）。返回值由调用方 free。
+// 选一个文件夹：用 GTK 的文件对话框（在 Wayland 上由桌面环境提供）。返回值由调用方 free。
 wchar_t *pick_folder(HWND owner, const wchar_t *title)
 {
     (void)owner;
@@ -754,7 +754,7 @@ wchar_t *pick_folder(HWND owner, const wchar_t *title)
     return wide;
 }
 
-// ───────────── 拖入时的系统反馈 ─────────────
+/* 拖入时的系统反馈 */
 
 // Wayland 的 GdkDrop 自己显示拖动图像，没有对应的“让来源程序继续画”的接口。
 DropTargetHelper *drop_helper_create(void)

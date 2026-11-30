@@ -99,7 +99,7 @@ void frames_shutdown(void)
     subscriber_count = 0;
 }
 
-/// 读 /sys/class/power_supply/名称/字段 的第一行（去掉换行）；读不到时为空。
+// 读 /sys/class/power_supply/名称/字段 的第一行（去掉换行）；读不到时为空。
 static void read_power_supply(const char *name, const char *field, char *value, size_t size)
 {
     char path[512];
@@ -112,7 +112,7 @@ static void read_power_supply(const char *name, const char *field, char *value, 
     value[strcspn(value, "\n")] = 0;
 }
 
-/// 本机的电池在放电（鼠标、手柄这类外设的电池 scope 是 Device，不算）。台式机没有电池，总是 false。
+// 本机的电池在放电（鼠标、手柄这类外设的电池 scope 是 Device，不算）。台式机没有电池，总是 false。
 static bool on_battery(void)
 {
     DIR *directory = opendir("/sys/class/power_supply");

@@ -8,23 +8,23 @@
 
 #define FOLDER_WATCH_MAXIMUM 32
 
-/// 在界面线程调用；paths 只在调用期间有效。
+// 在界面线程调用；paths 只在调用期间有效。
 typedef void (*FolderWatchHandler)(const StrList *paths);
 
-/// 观察 folders（换掉原来的；空列表时停下后台线程）。在界面线程调用。
+// 观察 folders（换掉原来的；空列表时停下后台线程）。在界面线程调用。
 void folder_watch_set(const StrList *folders, FolderWatchHandler handler);
 void folder_watch_stop(void);
 
-/// 快速操作开始时 hold，结束时 release 并带上它写出的文件：期间写完的新文件先留着，结束后去掉 written 再交出。
+// 快速操作开始时 hold，结束时 release 并带上它写出的文件：期间写完的新文件先留着，结束后去掉 written 再交出。
 void folder_watch_hold(void);
 void folder_watch_release(const StrList *written);
 
-/// 从置物架拖出前后调用：这期间出现、名字和拖出的项目相同（或是资源管理器加了“ - 副本”“ (2)”的）的新文件是拖过去的，不交出。
+// 从置物架拖出前后调用：这期间出现、名字和拖出的项目相同（或是资源管理器加了“ - 副本”“ (2)”的）的新文件是拖过去的，不交出。
 void folder_watch_drag_begin(const StrList *paths);
 void folder_watch_drag_end(void);
 
-/// 下载中的临时文件（.crdownload、.part 等）。
+// 下载中的临时文件（.crdownload、.part 等）。
 bool folder_watch_is_partial(const wchar_t *name);
 
-/// 不当成新文件的名字：临时文件、Office 的锁文件、desktop.ini 这类。
+// 不当成新文件的名字：临时文件、Office 的锁文件、desktop.ini 这类。
 bool folder_watch_is_ignored(const wchar_t *name);

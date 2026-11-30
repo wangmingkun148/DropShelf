@@ -34,7 +34,7 @@ typedef struct _GdkTexture GdkTexture;
 #define GLYPH_COMPLETED L"\xE930"
 #define GLYPH_WARNING L"\xE7BA"
 
-// ───────────── 尺寸（DIP），与 C# 版的 XAML 相同 ─────────────
+/* 尺寸（DIP） */
 
 #define SHELF_HEADER_HEIGHT 40.0f
 #define SHELF_CAPTION_HEIGHT 38.0f      // 堆叠下面两行文字的高度（估算窗口大小用）
@@ -45,11 +45,11 @@ typedef struct _GdkTexture GdkTexture;
 #define SHELF_CANVAS_WIDTH 160.0f
 #define SHELF_CANVAS_HEIGHT 116.0f
 #ifdef LOOK_VARIANT_CARDS
-/// 牌面的大小：堆叠里的牌、平铺里的牌和拖入时的虚线牌都是这么大。
+// 牌面的大小：堆叠里的牌、平铺里的牌和拖入时的虚线牌都是这么大。
 #define SHELF_CARD_WIDTH 64.0f
 #define SHELF_CARD_HEIGHT 86.0f
 #define SHELF_CARD_RADIUS 5.0f
-/// 平铺的格子：牌面在格子顶部居中，名字写在下面；行与行之间留 10，上下各留 8，第一行的牌悬停抬起时不会被裁掉。
+// 平铺的格子：牌面在格子顶部居中，名字写在下面；行与行之间留 10，上下各留 8，第一行的牌悬停抬起时不会被裁掉。
 #define SHELF_SLOT_WIDTH 70.0f
 #define SHELF_SLOT_HEIGHT 120.0f
 #define SHELF_ROW_GAP 10.0f
@@ -76,13 +76,13 @@ typedef enum ShelfEntranceKind
     ENTRANCE_EDGE               // 拖到屏幕边缘呼出：从该边缘滑入
 } ShelfEntranceKind;
 
-/// 牌在堆叠画布上的姿态：中心位置、角度、缩放和透明度。
+// 牌在堆叠画布上的姿态：中心位置、角度、缩放和透明度。
 typedef struct CardPose
 {
     float x, y, angle, scale, opacity;
 } CardPose;
 
-/// 按真实时间推进、一帧最多前进一点的时钟，见 frame_clock_step。
+// 按真实时间推进、一帧最多前进一点的时钟，见 frame_clock_step。
 typedef struct MotionClock
 {
     double elapsed;
@@ -94,7 +94,7 @@ typedef struct MotionClock
 typedef struct Tween Tween;
 typedef void (*TweenApply)(ShelfWindow *shelf, Tween *tween, float t);
 
-/// 一段逐帧动画：从 start 起等 delay，再在 duration 内推进；apply 收到缓动后的进度 0–1。
+// 一段逐帧动画：从 start 起等 delay，再在 duration 内推进；apply 收到缓动后的进度 0–1。
 struct Tween
 {
     double start, delay, duration;
@@ -112,7 +112,7 @@ struct Tween
     int window_last[4];         // 上一帧已经设到的位置和大小，没变时不再移动窗口
 };
 
-/// 一段动画结束（或被打断）时要做的收尾，可以叠加。
+// 一段动画结束（或被打断）时要做的收尾，可以叠加。
 enum
 {
     CLEANUP_REST_CARDS = 1 << 0,        // 牌回到原位
@@ -138,7 +138,7 @@ typedef enum ToastAction
     TOAST_ACTION_CONVERT
 } ToastAction;
 
-/// 被另一个置物架拖到上面时这边显示的提示：没有、正在蓄力（松手不合并）、可以合并。
+// 被另一个置物架拖到上面时这边显示的提示：没有、正在蓄力（松手不合并）、可以合并。
 typedef enum MergeHint
 {
     MERGE_HINT_NONE,
@@ -146,7 +146,7 @@ typedef enum MergeHint
     MERGE_HINT_ARMED
 } MergeHint;
 
-/// 鼠标能点到的地方。
+// 鼠标能点到的地方。
 typedef enum ShelfTarget
 {
     TARGET_NONE,
@@ -168,7 +168,7 @@ typedef enum ShelfTarget
     TARGET_BLOCKED              // 正在处理的遮罩
 } ShelfTarget;
 
-/// 这一帧的排版结果（DIP，相对窗口左上角，还没有经过整体的缩放和平移）。
+// 这一帧的排版结果（DIP，相对窗口左上角，还没有经过整体的缩放和平移）。
 typedef struct ShelfLayout
 {
     float width, height;
@@ -224,11 +224,11 @@ struct ShelfWindow
     bool leaving;               // 正在播放关闭的动画
     MotionClock leave_clock;
     float leave_from_opacity, leave_from_scale, leave_shift_x, leave_shift_y, leave_from_dx, leave_from_dy;
-    /// 正在替置物架出场或离场的那张牌（纸牌的出场和离场，两种风格从观察文件夹的角点开时的出场）。正常播完时出场的让置物架现身、离场的关闭窗口；出场途中置物架又被复用或要关闭时
-    /// 牌立即撤下、置物架现身（shelf_finish_entrance）；窗口关闭时剩下的动画直接取消，不再回调置物架（shelf_cancel_card）。
+    // 正在替置物架出场或离场的那张牌（纸牌的出场和离场，两种风格从观察文件夹的角点开时的出场）。正常播完时出场的让置物架现身、离场的关闭窗口；出场途中置物架又被复用或要关闭时
+    // 牌立即撤下、置物架现身（shelf_finish_entrance）；窗口关闭时剩下的动画直接取消，不再回调置物架（shelf_cancel_card）。
     struct ShelfCard *card;
     bool flipped_on_horizontal_axis;    // 出场时那张牌是上下翻开的，关闭时按同样的方向翻回去
-    /// 从观察文件夹探出的角点开：下一次出场由一张牌从角的样子转一整圈飞到置物架的位置（两种风格都是），出场时清掉。
+    // 从观察文件夹探出的角点开：下一次出场由一张牌从角的样子转一整圈飞到置物架的位置（两种风格都是），出场时清掉。
     bool from_peek;
     ShelfPopOrigin peek_origin;
 
@@ -396,7 +396,7 @@ struct ShelfWindow
     int menu_count;
 };
 
-// ───────────── shelf_window.c ─────────────
+/* shelf_window.c */
 
 ShelfWindow *shelf_window_create(void);
 ShelfWindow *shelf_window_retain(ShelfWindow *shelf);
@@ -417,8 +417,8 @@ void shelf_keep_in_work_area(ShelfWindow *shelf);
 void shelf_fit_resized(RECT rect, int width, int height, int *left, int *top);
 void shelf_update_title(ShelfWindow *shelf);
 
-/// 换风格：theme_set_look 之前由原来的风格调 leave（动画走到终点，收起提示），之后由新风格调 adopt（回调换成这一份，
-/// 按这种风格的大小重新排版）。见 look_switch.c。
+// 换风格：theme_set_look 之前由原来的风格调 leave（动画走到终点，收起提示），之后由新风格调 adopt（回调换成这一份，
+// 按这种风格的大小重新排版）。见 look_switch.c。
 void shelf_window_leave_look(ShelfWindow *shelf);
 void shelf_window_adopt_look(ShelfWindow *shelf);
 void shelf_refresh_views(ShelfWindow *shelf);
@@ -432,35 +432,35 @@ void shelf_set_scroll(ShelfWindow *shelf, int first);
 #endif
 
 #ifdef LOOK_VARIANT_CARDS
-/// 平铺一行放几张：按平铺区域的宽度；平铺时窗口的宽度由设置的尺寸定（小、中、大一行 4、5、6 张）。
+// 平铺一行放几张：按平铺区域的宽度；平铺时窗口的宽度由设置的尺寸定（小、中、大一行 4、5、6 张）。
 int shelf_grid_columns_for(float width);
 int shelf_grid_columns(int size);
 int shelf_grid_rows_for(int count, float width);
-/// 放下 rows 行牌需要的高度，含上下的空白。
+// 放下 rows 行牌需要的高度，含上下的空白。
 float shelf_grid_height(int rows);
 int shelf_grid_columns_now(ShelfWindow *shelf);
-/// 平铺里第 index 张牌的格子（70 × 120）和牌面（64 × 86）在窗口里的位置；按现在的滚动位置算。
+// 平铺里第 index 张牌的格子（70 × 120）和牌面（64 × 86）在窗口里的位置；按现在的滚动位置算。
 GfxRect shelf_tile_rect(ShelfWindow *shelf, int index);
 GfxRect shelf_tile_card_rect(ShelfWindow *shelf, int index);
-/// 牌面（悬停时抬起后的位置）右上角的移除按钮：18 × 18 的圆，伸出牌角。
+// 牌面（悬停时抬起后的位置）右上角的移除按钮：18 × 18 的圆，伸出牌角。
 GfxRect shelf_tile_remove_rect(GfxRect face);
-/// 平铺现在能看到的牌（上下各多一行）：first 到 last；没有时 last < first。
+// 平铺现在能看到的牌（上下各多一行）：first 到 last；没有时 last < first。
 void shelf_visible_tiles(ShelfWindow *shelf, int *first, int *last);
-/// 平铺滚到 offset（DIP），超出范围时取到边上。
+// 平铺滚到 offset（DIP），超出范围时取到边上。
 void shelf_set_scroll_offset(ShelfWindow *shelf, float offset);
 #else
-/// 列表第 index 行（容器，含圆角底色）在窗口里的位置；按现在的滚动位置算。
+// 列表第 index 行（容器，含圆角底色）在窗口里的位置；按现在的滚动位置算。
 GfxRect shelf_row_rect(ShelfWindow *shelf, int index);
-/// 行首图标的位置。
+// 行首图标的位置。
 GfxRect shelf_row_thumb_rect(ShelfWindow *shelf, int index);
 #endif
-/// 堆叠上第 card 张牌的原位。
+// 堆叠上第 card 张牌的原位。
 CardPose shelf_card_home(int card);
-/// 窗口里的点换到堆叠画布上，或者反过来。
+// 窗口里的点换到堆叠画布上，或者反过来。
 void shelf_to_canvas(ShelfWindow *shelf, float x, float y, float *cx, float *cy);
-/// 按设置的尺寸，收起时置物架有多宽。
+// 按设置的尺寸，收起时置物架有多宽。
 float shelf_width_for(int size);
-/// 重新生成快速操作的名称和提示（换了操作或界面语言）。
+// 重新生成快速操作的名称和提示（换了操作或界面语言）。
 void shelf_rebuild_actions(ShelfWindow *shelf);
 float shelf_line_height(float size, int weight);
 float shelf_text_width(const wchar_t *text, float size, int weight, GfxFont font);
@@ -480,11 +480,11 @@ static inline GfxRect shelf_rect_of(float left, float top, float width, float he
     return (GfxRect){ left, top, left + width, top + height };
 }
 
-// ───────────── shelf_paint.c ─────────────
+/* shelf_paint.c */
 
 void shelf_paint(UiWindow *window, void *context, double time);
 
-// ───────────── shelf_input.c / shelf_drop.c ─────────────
+/* shelf_input.c / shelf_drop.c */
 
 bool shelf_on_mouse(UiWindow *window, void *context, const UiMouseEvent *event);
 bool shelf_on_key(UiWindow *window, void *context, unsigned key);
@@ -501,7 +501,7 @@ void shelf_close_if_still_empty(ShelfWindow *shelf);
 void shelf_notify(void *context, const wchar_t *message, bool success);
 void shelf_remove_visibly(void *context, ShelfItem **items, int count);
 void shelf_add_paths(ShelfWindow *shelf, const StrList *paths);
-/// 恢复最近关闭的置物架：在后台读文件信息，读完放入并提示恢复了几项。
+// 恢复最近关闭的置物架：在后台读文件信息，读完放入并提示恢复了几项。
 void shelf_restore_paths(ShelfWindow *shelf, const StrList *paths);
 
 // shelf_input.c 与 shelf_drop.c 之间的内部协作函数
@@ -533,26 +533,26 @@ void shelf_receive_text_at(ShelfWindow *shelf, const wchar_t *text, float x, flo
 void shelf_receive_texture_at(ShelfWindow *shelf, GdkTexture *texture, float x, float y);
 #endif
 void shelf_begin_drag_out(ShelfWindow *shelf, ShelfItem **items, int count);
-/// 快速操作收起成按钮栏的高度（立即到位）。
+// 快速操作收起成按钮栏的高度（立即到位）。
 void shelf_reset_tiles(ShelfWindow *shelf);
-/// 拖到哪张快速操作卡片上（-1 是没有）：那张卡片铺上强调色、略微放大，放置区域变淡。force 时直接到位。
+// 拖到哪张快速操作卡片上（-1 是没有）：那张卡片铺上强调色、略微放大，放置区域变淡。force 时直接到位。
 void shelf_set_hovered_action(ShelfWindow *shelf, int action, bool force);
-/// 快速操作的按钮按下或执行完：生成的新文件交给旁边的新置物架等。
+// 快速操作的按钮按下或执行完：生成的新文件交给旁边的新置物架等。
 void shelf_produced(void *context, const StrList *paths);
 
 #ifdef LOOK_VARIANT_CARDS
-/// 拖进来时内容区淡出，原来那一摞摊开、放置区域淡入；只改透明度，不重新排版。
-/// 角标上标出拖进来几个文件（从 data 读）；data 为 NULL 时（合并，没有拖放数据）标出 incoming。
+// 拖进来时内容区淡出，原来那一摞摊开、放置区域淡入；只改透明度，不重新排版。
+// 角标上标出拖进来几个文件（从 data 读）；data 为 NULL 时（合并，没有拖放数据）标出 incoming。
 void shelf_show_drop_overlay(ShelfWindow *shelf, IDataObject *data, int incoming);
 #else
-/// 拖进来时内容区淡出，放置区域淡入；只改透明度，不重新排版。
+// 拖进来时内容区淡出，放置区域淡入；只改透明度，不重新排版。
 void shelf_show_drop_overlay(ShelfWindow *shelf);
 #endif
 
-// ───────────── shelf_merge.c ─────────────
+/* shelf_merge.c */
 
-/// 正在从某个置物架拖出的项目。放到另一个置物架或“新置物架”上时，对方不去读拖放数据，只在这里记下自己；
-/// 拖动结束后由来源置物架把项目交过去：文本、链接、缩略图和临时附件都跟着走，是移动而不是再复制一份。同一时刻只有一次。
+// 正在从某个置物架拖出的项目。放到另一个置物架或“新置物架”上时，对方不去读拖放数据，只在这里记下自己；
+// 拖动结束后由来源置物架把项目交过去：文本、链接、缩略图和临时附件都跟着走，是移动而不是再复制一份。同一时刻只有一次。
 typedef struct ShelfDragSession
 {
     ShelfWindow *source;
@@ -563,11 +563,11 @@ typedef struct ShelfDragSession
 
 void shelf_drag_session_begin(ShelfDragSession *session);
 void shelf_drag_session_end(void);
-/// 拖动数据是不是这一次拖出的（按来源置物架的标识判断）；不是时返回 NULL。
+// 拖动数据是不是这一次拖出的（按来源置物架的标识判断）；不是时返回 NULL。
 ShelfDragSession *shelf_drag_session_from(IDataObject *data);
 void shelf_drag_session_drop_on(ShelfDragSession *session, ShelfWindow *target, float x, float y);
 
-/// 新置物架出现的位置（屏幕像素）：贴着来源置物架的下边、左边对齐、宽度是收起时的宽度；下面放不下时放到上边。
+// 新置物架出现的位置（屏幕像素）：贴着来源置物架的下边、左边对齐、宽度是收起时的宽度；下面放不下时放到上边。
 typedef struct SplitPlace
 {
     RECT rect;
@@ -575,50 +575,50 @@ typedef struct SplitPlace
 } SplitPlace;
 
 bool shelf_split_place(ShelfWindow *source, SplitPlace *place);
-/// “新置物架”小窗口：从列表里只拖出一部分时贴着来源置物架伸出来，拖动结束就收起。收起时返回它刚才所在的位置。
+// “新置物架”小窗口：从列表里只拖出一部分时贴着来源置物架伸出来，拖动结束就收起。收起时返回它刚才所在的位置。
 void split_pad_show_for(ShelfWindow *source);
 bool split_pad_dismiss(SplitPlace *place);
 bool split_pad_is_shown(void);
 void split_pad_close_shared(void);
-/// Linux：拖出结束时问一下松手是不是落在“新置物架”上；问过就清掉。
+// Linux：拖出结束时问一下松手是不是落在“新置物架”上；问过就清掉。
 bool split_pad_take_request(void);
 
-/// 接收另一个置物架交来的项目，从 (x, y)（相对本窗口）飞进堆叠或列表。这边已经有的不重复放；一个也没放进来时提示。
+// 接收另一个置物架交来的项目，从 (x, y)（相对本窗口）飞进堆叠或列表。这边已经有的不重复放；一个也没放进来时提示。
 int shelf_receive(ShelfWindow *shelf, ShelfItem **items, int count, ShelfModel *from, float x, float y);
-/// 项目已经交给别的置物架，这边放手：全部交出去且设置为自动关闭时直接淡出关闭，否则播放移除动画。
+// 项目已经交给别的置物架，这边放手：全部交出去且设置为自动关闭时直接淡出关闭，否则播放移除动画。
 void shelf_let_go(ShelfWindow *shelf, ShelfItem **items, int count);
-/// 把一部分项目拆到 place 处的新置物架；from 是项目飞出的位置（屏幕像素），NULL 时从新置物架靠近这边的一侧。
+// 把一部分项目拆到 place 处的新置物架；from 是项目飞出的位置（屏幕像素），NULL 时从新置物架靠近这边的一侧。
 void shelf_split_off(ShelfWindow *shelf, ShelfItem **items, int count, const SplitPlace *place, const POINT *from);
-/// 右键菜单里的“移到新置物架”。
+// 右键菜单里的“移到新置物架”。
 void shelf_split_off_from_menu(ShelfWindow *shelf, ShelfItem **items, int count);
 
-/// 按住标题栏（或空置物架）拖动窗口，松开后才返回；途中拖到别的置物架上停一下再松手就合并进去。
+// 按住标题栏（或空置物架）拖动窗口，松开后才返回；途中拖到别的置物架上停一下再松手就合并进去。
 void shelf_move_by_hand(ShelfWindow *shelf);
 void shelf_merge_on_moved(ShelfWindow *shelf);
 void shelf_merge_on_dwell(ShelfWindow *shelf);
 void shelf_update_merge_pulse(ShelfWindow *shelf);
 void shelf_reset_merge_charge(ShelfWindow *shelf);
-/// 窗口关闭：放掉合并途中拿着的别的置物架。
+// 窗口关闭：放掉合并途中拿着的别的置物架。
 void shelf_merge_forget(ShelfWindow *shelf);
 
-// ───────────── 由牌替置物架出场（shelf_window.c） ─────────────
+/* 由牌替置物架出场（shelf_window.c） */
 
-/// 截下置物架作为牌面，置物架隐身期间由牌表演，落定时置物架现身。截不下时直接现身。纸牌晃动或从边缘呼出时用，
-/// 晃动时牌从光标处（cursor，屏幕像素）翻开；两种风格从观察文件夹的角点开时（from_peek）牌从角那里转一整圈飞出来。
+// 截下置物架作为牌面，置物架隐身期间由牌表演，落定时置物架现身。截不下时直接现身。纸牌晃动或从边缘呼出时用，
+// 晃动时牌从光标处（cursor，屏幕像素）翻开；两种风格从观察文件夹的角点开时（from_peek）牌从角那里转一整圈飞出来。
 void shelf_deal_in(ShelfWindow *shelf, POINT cursor);
-/// 出场的牌还没落定时直接让置物架现身。
+// 出场的牌还没落定时直接让置物架现身。
 void shelf_finish_entrance(ShelfWindow *shelf);
-/// 窗口关闭时撤下还在播放的牌。
+// 窗口关闭时撤下还在播放的牌。
 void shelf_cancel_card(ShelfWindow *shelf);
 
-// ───────────── shelf_motion.c ─────────────
+/* shelf_motion.c */
 
 bool clock_tick(MotionClock *clock, double time);
 void shelf_animate(UiWindow *window, void *context, double time);
 #ifdef LOOK_VARIANT_CARDS
-/// 主动打开时的弹出动画：窗口从下方升起一点，内容淡入并放大到原尺寸。
+// 主动打开时的弹出动画：窗口从下方升起一点，内容淡入并放大到原尺寸。
 void shelf_animate_in(ShelfWindow *shelf);
-/// 关闭：一张牌先盖住置物架，置物架隐身后牌再离场，播完才真正关闭窗口。截不下置物架时返回 false。
+// 关闭：一张牌先盖住置物架，置物架隐身后牌再离场，播完才真正关闭窗口。截不下置物架时返回 false。
 bool shelf_play_exit(ShelfWindow *shelf);
 #else
 void shelf_animate_in(ShelfWindow *shelf, POINT cursor);
@@ -630,9 +630,9 @@ void shelf_finish_motion(ShelfWindow *shelf);
 void shelf_stop_motion(ShelfWindow *shelf);
 bool shelf_play_landing(ShelfWindow *shelf, float x, float y, int added);
 #ifdef LOOK_VARIANT_CARDS
-/// 平铺状态下拖入：新文件的牌从松手处划一道弧落到自己的格子，快落下时名字淡入。
+// 平铺状态下拖入：新文件的牌从松手处划一道弧落到自己的格子，快落下时名字淡入。
 bool shelf_play_grid_landing(ShelfWindow *shelf, float x, float y, int added);
-/// 撤销移除之后放回：平铺里放回的牌从下面一点升回原来的格子；堆叠里放回的牌从“撤销”按钮处飞回去。
+// 撤销移除之后放回：平铺里放回的牌从下面一点升回原来的格子；堆叠里放回的牌从“撤销”按钮处飞回去。
 bool shelf_play_return(ShelfWindow *shelf, float x, float y, ShelfItem **items, int count);
 #else
 bool shelf_play_list_landing(ShelfWindow *shelf, float x, float y, int added, double lead);
@@ -643,23 +643,23 @@ void shelf_remove_with_motion(ShelfWindow *shelf, ShelfItem **items, int count, 
 void shelf_animate_view_switch(ShelfWindow *shelf);
 void shelf_finish_after(ShelfWindow *shelf, double end);
 #ifdef LOOK_VARIANT_CARDS
-/// 新牌落进这一摞：牌角的数字从下面滚上来。
+// 新牌落进这一摞：牌角的数字从下面滚上来。
 void shelf_roll_rank(ShelfWindow *shelf);
-/// 拖入时摊开最上面两张（fan 从 0 动到 1）；没有动画效果时直接摊开。
+// 拖入时摊开最上面两张（fan 从 0 动到 1）；没有动画效果时直接摊开。
 void shelf_fan_out(ShelfWindow *shelf);
-/// 松手时摊开的两张牌换到堆叠的画布上记下来（要在放置区域收起之前）；没有摊开的牌时返回 false。
+// 松手时摊开的两张牌换到堆叠的画布上记下来（要在放置区域收起之前）；没有摊开的牌时返回 false。
 bool shelf_take_fan(ShelfWindow *shelf);
-/// 松手后堆叠停在 shelf_take_fan 记下的摊开的样子，等新牌落进中间再合拢；没有放进新项目时由 shelf_close_fan 直接合拢。
+// 松手后堆叠停在 shelf_take_fan 记下的摊开的样子，等新牌落进中间再合拢；没有放进新项目时由 shelf_close_fan 直接合拢。
 void shelf_hold_fan(ShelfWindow *shelf);
 void shelf_close_fan(ShelfWindow *shelf);
-/// 拖入时摊开的第 index 张牌（0 在左、1 在右）在堆叠画布上的姿态；progress 是摊开的程度。
+// 拖入时摊开的第 index 张牌（0 在左、1 在右）在堆叠画布上的姿态；progress 是摊开的程度。
 CardPose shelf_fan_pose(int index, float progress);
 #else
 void shelf_card_landed_mark(ShelfWindow *shelf, int count);
 #endif
 void shelf_dim_dragged(ShelfWindow *shelf, ShelfItem **items, int count);
 void shelf_restore_dimmed(ShelfWindow *shelf);
-/// 立即移除（不播放动画）并做后续的事：手动移除时提示可以撤销，拖出后移空且设置为自动关闭时关闭置物架。
+// 立即移除（不播放动画）并做后续的事：手动移除时提示可以撤销，拖出后移空且设置为自动关闭时关闭置物架。
 void shelf_perform_remove(ShelfWindow *shelf, ShelfItem **items, int count, RemoveKind kind, bool expanded_before);
 
 // shelf_motion_common.c 与各风格动画文件的内部协作
@@ -692,19 +692,19 @@ void shelf_motion_slide_window(ShelfWindow *shelf, int from_x, int from_y, int t
 void shelf_motion_update_slide(ShelfWindow *shelf, double time);
 bool shelf_motion_update_common_anims(ShelfWindow *shelf, double time);
 
-// ───────────── shelves.c ─────────────
+/* shelves.c */
 
 void shelves_on_closed(ShelfWindow *shelf);
 
-/// 打开着的置物架，顺着 next 往下走。
+// 打开着的置物架，顺着 next 往下走。
 ShelfWindow *shelves_first(void);
 
-/// 换风格：打开着的和待命的置物架先按原来的风格收尾（leave），换好颜色后再按新风格重新排版（adopt）。
+// 换风格：打开着的和待命的置物架先按原来的风格收尾（leave），换好颜色后再按新风格重新排版（adopt）。
 void shelves_leave_look(void);
 void shelves_adopt_look(void);
 
-/// 光标是不是在某个置物架上（屏幕像素）。
+// 光标是不是在某个置物架上（屏幕像素）。
 bool shelves_contain_point(POINT point);
 
-/// 在 source 旁边打开一个新置物架放这些文件（快速操作生成的）；source 为 NULL 或已关闭时在光标处打开。
+// 在 source 旁边打开一个新置物架放这些文件（快速操作生成的）；source 为 NULL 或已关闭时在光标处打开。
 void shelves_open_beside(ShelfWindow *source, const StrList *paths);

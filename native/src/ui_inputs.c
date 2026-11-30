@@ -1,4 +1,4 @@
-// 界面底座里的其余控件：等宽网格、滚动区、滑块、输入框和快捷键输入框。样式与 C# 版 Controls.xaml 里的相同。
+// 通用控件：等宽网格、滚动区、滑块、输入框与快捷键框。
 #include "ui.h"
 #include "ui_internal.h"
 #include "clipboard.h"
@@ -22,7 +22,7 @@ static float clampf(float value, float low, float high)
     return value < low ? low : value > high ? high : value;
 }
 
-/// 鼠标事件的坐标（窗口交给元素时已经换算成元素自己的）。
+// 鼠标事件的坐标（窗口交给元素时已经换算成元素自己的）。
 static void local_point(const UiElement *element, const UiMouseEvent *event, float *x, float *y)
 {
     (void)element;
@@ -30,7 +30,7 @@ static void local_point(const UiElement *element, const UiMouseEvent *event, flo
     *y = event->y;
 }
 
-// ───────────── 等宽网格 ─────────────
+/* 等宽网格 */
 
 typedef struct UiGrid
 {
@@ -124,7 +124,7 @@ void ui_grid_set_columns(UiElement *element, int columns)
     ui_invalidate(element);
 }
 
-// ───────────── 滚动区 ─────────────
+/* 滚动区 */
 // 滚动条宽 12，离右边 1、上下各 2；滑块平时宽 3、透明度 0.55，光标移上去时宽 6、不透明。
 
 #define SCROLL_BAR_WIDTH 12.0f
@@ -321,14 +321,14 @@ void ui_scroll_set_bar_hidden(UiElement *element, bool hidden, bool fade_in)
     ui_window_repaint(element->window);
 }
 
-// ───────────── 滑块 ─────────────
+/* 滑块 */
 // 简洁：高 32；轨道高 4，滑钮左边是强调色；滑钮直径 20，中心圆点 12，悬停时 14、按住时 10。
 // 纸牌：切牌滑块，高 32，轨道是一排 10 张小牌，滑钮是一张强调色的切牌卡（宽 14 的范围里一张 7 × 27 的牌，悬停或拖动时抽高到 31）。
-// 切牌卡越过哪张牌的中线，那张就翻成牌背，退回时再翻回牌面。和 C# style 版的 DeckSlider 对应。
+// 切牌卡越过某张牌中线时翻为牌背，退回时翻回牌面。
 
 #define SLIDER_THUMB (theme_is_cards() ? 14.0f : 20.0f)
 #define SLIDER_CARDS 10
-/// 翻一张牌：先压扁到 0，换面后再展开，各 0.13 秒。
+// 翻一张牌：先压扁到 0，换面后再展开，各 0.13 秒。
 #define SLIDER_FLIP_SECONDS 0.26
 
 typedef struct UiSlider
@@ -361,14 +361,14 @@ static float slider_thumb_center(const UiSlider *slider)
     return bounds->left + SLIDER_THUMB / 2 + (bounds->right - bounds->left - SLIDER_THUMB) * slider_fraction(slider);
 }
 
-/// 牌按滑钮能走到的范围等距排开，第 i 张的中线正好是取值 i×10+5 时滑钮的位置。
+// 牌按滑钮能走到的范围等距排开，第 i 张的中线正好是取值 i×10+5 时滑钮的位置。
 static bool slider_card_down(const UiSlider *slider, int index)
 {
     int range = slider->maximum - slider->minimum;
     return range > 0 && (double)(slider->value - slider->minimum) / range >= (index + 0.5) / SLIDER_CARDS;
 }
 
-/// 值变了：越过中线的牌翻面。animate 为 false 时直接换面；翻到一半又退回时从当前宽度接着走。
+// 值变了：越过中线的牌翻面。animate 为 false 时直接换面；翻到一半又退回时从当前宽度接着走。
 static void slider_update_cards(UiSlider *slider, bool animate)
 {
     for (int index = 0; index < SLIDER_CARDS; index++)
@@ -389,7 +389,7 @@ static void slider_update_cards(UiSlider *slider, bool animate)
     }
 }
 
-/// 简洁的滑块：一条轨道，左边是强调色，滑钮是带强调色圆点的圆。
+// 简洁的滑块：一条轨道，左边是强调色，滑钮是带强调色圆点的圆。
 static void slider_paint_simple(UiSlider *slider)
 {
     UiElement *element = &slider->base;
@@ -572,7 +572,7 @@ void ui_slider_set_read_only(UiElement *element, bool read_only)
     element->hit_through = read_only;
 }
 
-// ───────────── 输入框 ─────────────
+/* 输入框 */
 // 内边距 10,5,10,6，最小高 32，圆角 4（纸牌 6）；有焦点时底色变亮，底部一条 2 像素的强调色。
 
 #define TEXTBOX_PADDING_LEFT 12.0f   // 10 加上文字自己的 2
@@ -613,7 +613,7 @@ static GfxRect textbox_area(const UiTextbox *box)
     return (GfxRect){ bounds->left + TEXTBOX_PADDING_LEFT, bounds->top + 1, bounds->right - TEXTBOX_PADDING_RIGHT, bounds->bottom - 2 };
 }
 
-/// 文字太长时挪一挪，让光标始终看得见。
+// 文字太长时挪一挪，让光标始终看得见。
 static void textbox_keep_caret_visible(UiTextbox *box)
 {
     GfxRect area = textbox_area(box);
@@ -627,7 +627,7 @@ static void textbox_keep_caret_visible(UiTextbox *box)
 }
 
 #ifdef _WIN32
-/// 输入法的候选窗跟着光标走。
+// 输入法的候选窗跟着光标走。
 static void textbox_place_ime(UiTextbox *box)
 {
     HWND handle = ui_window_handle(box->base.window);
@@ -646,7 +646,6 @@ static void textbox_place_ime(UiTextbox *box)
     ImmReleaseContext(handle, ime);
 }
 #else
-// Linux 上输入法由 GTK 处理；自绘文本框的输入法覆盖层在 M3 接上。
 static void textbox_place_ime(UiTextbox *box)
 {
     (void)box;
@@ -977,7 +976,7 @@ const wchar_t *ui_textbox_placeholder(UiElement *element)
     return ui_text_get(&((UiTextbox *)element)->placeholder);
 }
 
-// ───────────── 快捷键输入框 ─────────────
+/* 快捷键输入框 */
 // 最小宽 180、高 32；左边键盘图标和快捷键，右边清除按钮。录制时边框变成 2 像素的强调色。
 
 typedef struct UiHotkeyBox

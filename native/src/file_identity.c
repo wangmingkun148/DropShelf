@@ -6,7 +6,7 @@
 #define SHARE_ALL (FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
 #define MAXIMUM_PATH 32767
 
-/// 本地磁盘上的完整路径（C:\… 或 Linux 的 /…）；网络路径和相对路径不取标识。
+// 本地磁盘上的完整路径（C:\… 或 Linux 的 /…）；网络路径和相对路径不取标识。
 static bool is_local_path(const wchar_t *path)
 {
 #ifdef _WIN32
@@ -19,7 +19,7 @@ static bool is_local_path(const wchar_t *path)
 #endif
 }
 
-/// 只读属性（FILE_READ_ATTRIBUTES），不涉及文件内容，别的程序独占打开着的文件也能取到；打开文件夹需要 BACKUP_SEMANTICS。
+// 只读属性（FILE_READ_ATTRIBUTES），不涉及文件内容，别的程序独占打开着的文件也能取到；打开文件夹需要 BACKUP_SEMANTICS。
 static HANDLE open_attributes(const wchar_t *path)
 {
     return io_create_file(path, FILE_READ_ATTRIBUTES, SHARE_ALL, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
@@ -91,7 +91,7 @@ wchar_t *file_identity_resolve(const FileIdentity *identity, const wchar_t *orig
     CloseHandle(handle);
     return result;
 #else
-    // Linux 上还没实现按 inode 反查路径；改名/移动的跟随在 M4 用 GFileMonitor 补。
+    // Linux 暂不按 inode 反查重命名后的路径。
     (void)is_folder;
     return NULL;
 #endif

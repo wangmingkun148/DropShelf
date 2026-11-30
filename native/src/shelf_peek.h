@@ -9,36 +9,36 @@
 #include "base.h"
 #include "gesture.h"
 
-/// 同时探出的角最多几个。
+// 同时探出的角最多几个。
 #define SHELF_PEEK_MAXIMUM 5
 
-/// 新文件就绪（folder_watch 交来的）。在界面线程调用。
+// 新文件就绪（folder_watch 交来的）。在界面线程调用。
 void shelf_peek_add(const StrList *paths);
 
-/// 点开最新的那个角：置物架带着它的文件转出来。没有探出的角时返回 false。
+// 点开最新的那个角：置物架带着它的文件转出来。没有探出的角时返回 false。
 bool shelf_peek_open(void);
 
-/// 不点开，全部直接缩回。
+// 不点开，全部直接缩回。
 void shelf_peek_dismiss(void);
 
-/// 退出时：关掉窗口，忘掉还没提示的文件。
+// 退出时：关掉窗口，忘掉还没提示的文件。
 void shelf_peek_close(void);
 
-/// 有没有探出着的角、探出的角一共有几个、里面一共有几个文件、最新的角贴着哪条边（测试和诊断用）。
+// 有没有探出着的角、探出的角一共有几个、里面一共有几个文件、最新的角贴着哪条边（测试和诊断用）。
 bool shelf_peek_is_shown(void);
 int shelf_peek_corner_count(void);
 int shelf_peek_count(void);
 ScreenEdge shelf_peek_edge(void);
 
-/// 测试用：不看用户是不是在全屏或锁屏，有新文件就探出（构建机上可能一直算作没人在用）。
+// 测试用：不看用户是不是在全屏或锁屏，有新文件就探出（构建机上可能一直算作没人在用）。
 void shelf_peek_ignore_busy(bool ignore);
 
-/// 角的窗口放在哪里（屏幕像素）：光标靠左半边就贴左边，否则贴右边；和光标一样高，不超出工作区。
+// 角的窗口放在哪里（屏幕像素）：光标靠左半边就贴左边，否则贴右边；和光标一样高，不超出工作区。
 POINT shelf_peek_place(POINT cursor, RECT work, int width, int height, ScreenEdge *edge);
 
-/// 已经探出的角（或开着的置物架）占着这些竖直范围时，新的放在哪里（窗口的上沿，屏幕像素）：top 本身或紧贴某一段的上面、下面，
-/// 取离 top 最近的、不和它们重叠、也不超出工作区的位置；都放不下时还用 top。busy 里每两个数是一段 [上沿, 下沿)。
+// 已经探出的角（或开着的置物架）占着这些竖直范围时，新的放在哪里（窗口的上沿，屏幕像素）：top 本身或紧贴某一段的上面、下面，
+// 取离 top 最近的、不和它们重叠、也不超出工作区的位置；都放不下时还用 top。busy 里每两个数是一段 [上沿, 下沿)。
 int shelf_peek_stack(int top, int height, RECT work, const int *busy, int busy_count);
 
-/// 换风格后：探出着的角换成那种风格的大小，贴着同一条边、中心高度不变。
+// 换风格后：探出着的角换成那种风格的大小，贴着同一条边、中心高度不变。
 void shelf_peek_apply_look(void);

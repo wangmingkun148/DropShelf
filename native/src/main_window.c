@@ -21,7 +21,6 @@
 #define DROPSHELF_VERSION L"0.0.0"
 #endif
 
-
 // 内容区宽到放得下状态栏和完整页面时显示；两个阈值之间不切换，拖动窗口边缘时不会反复出现、消失。
 #define SIDE_PANEL_SHOW_WIDTH 1260.0f
 #define SIDE_PANEL_HIDE_WIDTH 1160.0f
@@ -40,7 +39,7 @@ static bool side_panel_wanted;
 static bool side_panel_pending;     // 排版时发现要切换状态栏，下一帧再切
 static float last_viewport;
 
-// ───────────── 状态栏和页面标题的动画 ─────────────
+/* 状态栏和页面标题的动画 */
 
 typedef struct SidePanelState
 {
@@ -98,61 +97,61 @@ const wchar_t *main_page_glyph(int page)
 
 void main_request_frame(void)
 {
-    ui_window_request_frame(M->window);
+    ui_window_request_frame(main_shell.window);
 }
 
 void main_repaint(void)
 {
-    ui_window_repaint(M->window);
+    ui_window_repaint(main_shell.window);
 }
 
 void main_relayout(void)
 {
-    ui_window_invalidate(M->window);
+    ui_window_invalidate(main_shell.window);
 }
 
 static float window_width(void)
 {
-    return M->root ? M->root->bounds.right : 0;
+    return main_shell.root ? main_shell.root->bounds.right : 0;
 }
 
 void main_content_columns(float *left, float *right)
 {
-    float available = window_width() - M->page_left - PAGE_MARGIN;
+    float available = window_width() - main_shell.page_left - PAGE_MARGIN;
     float width = available < PAGE_MAX_WIDTH ? available : PAGE_MAX_WIDTH;
-    *left = M->page_left + (available - width) / 2;
+    *left = main_shell.page_left + (available - width) / 2;
     *right = *left + width;
 }
 
 GfxRect main_sheet_area(void)
 {
-    float left = M->page_left - SHEET_PADDING;
+    float left = main_shell.page_left - SHEET_PADDING;
     float available = window_width() - left - (PAGE_MARGIN - SHEET_PADDING);
     float width = available < SHEET_MAX_WIDTH ? available : SHEET_MAX_WIDTH;
     float x = left + (available - width) / 2;
-    return (GfxRect){ x, M->stage.top + SHEET_TOP, x + width, M->stage.bottom - STACK_ROOM };
+    return (GfxRect){ x, main_shell.stage.top + SHEET_TOP, x + width, main_shell.stage.bottom - STACK_ROOM };
 }
 
 ShelfWindow *main_open_shelf(void)
 {
-    HWND handle = ui_window_handle(M->window);
+    HWND handle = ui_window_handle(main_shell.window);
     if (handle && IsWindowVisible(handle) && !IsIconic(handle)) return shelves_open_next_to(handle, true);
     return shelves_open_at_cursor(true);
 }
 
-// ───────────── 状态栏顶部的页面标题 ─────────────
+/* 状态栏顶部的页面标题 */
 
 static Ease roll_ease(void) { return EASE_BACK_OF(0.35); }
 static Ease pop_ease(void) { return EASE_BACK_OF(0.5); }
 
-/// 从 from 走到 to；延迟期间停在 from（和 C# 版的 Header 一样）。
+// 从 from 过渡到 to，延迟期间保持在 from。
 static void header_anim(Anim *anim, double from, double to, Ease ease, double milliseconds, double delay)
 {
     anim_set(anim, from);
     anim_start_delayed(anim, to, (milliseconds > 0 ? milliseconds : 340) / 1000.0, delay / 1000.0, ease);
 }
 
-/// “概览”标题在状态栏里的位置（字号 28，左上角），以及返回链接里“概览”的位置（字号 15）。
+// “概览”标题在状态栏里的位置（字号 28，左上角），以及返回链接里“概览”的位置（字号 15）。
 static void title_positions(float *title_x, float *title_y, float *crumb_x, float *crumb_y)
 {
     GfxTextStyle title = { GFX_FONT_TEXT, 28, 600 };
@@ -162,14 +161,14 @@ static void title_positions(float *title_x, float *title_y, float *crumb_x, floa
     float crumb_height = gfx_text_measure(S(STR_Overview), &crumb, 0).height;
     float glyph_width = gfx_text_measure(GLYPH_BACK, &glyph, 0).width;
     *title_x = 98;
-    *title_y = M->stage.top + 30 + (52 - title_height) / 2;
+    *title_y = main_shell.stage.top + 30 + (52 - title_height) / 2;
     // 返回按钮：状态栏左边距 30，按钮往左伸出 10，内边距 10，图标和文字之间隔 8。
     *crumb_x = 30 - 10 + 10 + glyph_width + 8;
-    *crumb_y = M->stage.top + 20 + 5 + (crumb_height < 22 ? (22 - crumb_height) / 2 : 0);
+    *crumb_y = main_shell.stage.top + 20 + 5 + (crumb_height < 22 ? (22 - crumb_height) / 2 : 0);
 }
 
-/// 状态栏显示时，设置页的标题放在状态栏顶部：打开设置页时图标缩小消失，“概览”缩小飞进上方的返回链接，
-/// 页面名称从上往下滚出；返回时页面名称继续向下滚走，“概览”从返回链接放大飞回，图标弹回。
+// 状态栏显示时，设置页的标题放在状态栏顶部：打开设置页时图标缩小消失，“概览”缩小飞进上方的返回链接，
+// 页面名称从上往下滚出；返回时页面名称继续向下滚走，“概览”从返回链接放大飞回，图标弹回。
 void main_set_panel_header(int page, bool animate)
 {
     bool on_overview = page == PAGE_OVERVIEW;
@@ -185,16 +184,16 @@ void main_set_panel_header(int page, bool animate)
     anim_set(&panel.back_opacity, on_overview ? 0 : 1);
     anim_set(&panel.name_opacity, on_overview ? 0 : 1);
     anim_set(&panel.name_shift, 0);
-    if (!panel.title_on_panel || !anim_enabled() || !animate || !M->side_panel_shown)
+    if (!panel.title_on_panel || !anim_enabled() || !animate || !main_shell.side_panel_shown)
     {
         anim_set(&panel.title_x, 0);
         anim_set(&panel.title_y, 0);
         anim_set(&panel.title_scale, 1);
         anim_set(&panel.title_opacity, 1);
     }
-    panel.panel_title_visible = M->side_panel_shown && on_overview;
+    panel.panel_title_visible = main_shell.side_panel_shown && on_overview;
     main_request_frame();
-    if (!animate || !M->side_panel_shown || !anim_enabled()) return;
+    if (!animate || !main_shell.side_panel_shown || !anim_enabled()) return;
     if (swap)
     {
         header_anim(&panel.name_shift, -40, 0, roll_ease(), 380, 0);
@@ -232,7 +231,7 @@ void main_set_panel_header(int page, bool animate)
     header_anim(&panel.title_opacity, 1, 0, MOTION_EASE, 120, 220);
 }
 
-// ───────────── 左侧状态栏的出现和收起 ─────────────
+/* 左侧状态栏的出现和收起 */
 
 static void start_motion(Anim *anim, double from, double to)
 {
@@ -240,32 +239,32 @@ static void start_motion(Anim *anim, double from, double to)
     anim_start(anim, to, MOTION_SECONDS, MOTION_EASE);
 }
 
-/// 先记下各元素现在看到的位置，再一次性改成新布局，然后让它们从原位置滑到新位置：
-/// 页面横向让出状态栏，概览标题飞到状态栏图标右侧（或飞回），下面的内容补上标题让出的空间。
+// 先记下各元素现在看到的位置，再一次性改成新布局，然后让它们从原位置滑到新位置：
+// 页面横向让出状态栏，概览标题飞到状态栏图标右侧（或飞回），下面的内容补上标题让出的空间。
 static void set_side_panel(bool animate)
 {
     bool show = side_panel_wanted;
-    if (show == M->side_panel_shown) return;
+    if (show == main_shell.side_panel_shown) return;
     flip_cancel();
-    bool on_overview = M->page == PAGE_OVERVIEW;
+    bool on_overview = main_shell.page == PAGE_OVERVIEW;
     float title_x, title_y, crumb_x, crumb_y;
     title_positions(&title_x, &title_y, &crumb_x, &crumb_y);
     float content_left, content_right;
     main_content_columns(&content_left, &content_right);
     // 概览页里的标题：页面内容左上角。
-    float page_title_x = content_left, page_title_y = M->stage.top + PAGE_TOP - ui_scroll_offset(M->overview_scroll);
-    float header_height = M->overview_header->desired.height + M->overview_header->margin_bottom;
-    GfxRect open_rect = M->overview_header->child_count > 1 ? M->overview_header->children[1]->bounds : (GfxRect){ 0 };
-    float panel_opacity = M->side_panel->hidden ? 0 : (float)panel.opacity.value;
-    float panel_shift = M->side_panel->hidden ? -24 : (float)panel.shift.value;
-    float before_left = M->page_left;
+    float page_title_x = content_left, page_title_y = main_shell.stage.top + PAGE_TOP - ui_scroll_offset(main_shell.overview_scroll);
+    float header_height = main_shell.overview_header->desired.height + main_shell.overview_header->margin_bottom;
+    GfxRect open_rect = main_shell.overview_header->child_count > 1 ? main_shell.overview_header->children[1]->bounds : (GfxRect){ 0 };
+    float panel_opacity = main_shell.side_panel->hidden ? 0 : (float)panel.opacity.value;
+    float panel_shift = main_shell.side_panel->hidden ? -24 : (float)panel.shift.value;
+    float before_left = main_shell.page_left;
 
-    M->side_panel_shown = show;
-    M->page_left = PAGE_MARGIN + (show ? SIDE_PANEL_WIDTH : 0);
-    M->overview_header->hidden = show;
-    for (int page = 0; page < PAGE_COUNT; page++) M->pages[page].header->hidden = show;
-    M->side_panel->hidden = false;
-    M->side_panel->hit_through = !show;
+    main_shell.side_panel_shown = show;
+    main_shell.page_left = PAGE_MARGIN + (show ? SIDE_PANEL_WIDTH : 0);
+    main_shell.overview_header->hidden = show;
+    for (int page = 0; page < PAGE_COUNT; page++) main_shell.pages[page].header->hidden = show;
+    main_shell.side_panel->hidden = false;
+    main_shell.side_panel->hit_through = !show;
     panel.panel_title_visible = show && on_overview;
     panel.title_on_panel = show;
     main_relayout();
@@ -282,30 +281,30 @@ static void set_side_panel(bool animate)
         anim_set(&panel.ghost_opacity, 0);
         anim_set(&panel.shift, show ? 0 : -24);
         anim_set(&panel.opacity, show ? 1 : 0);
-        M->side_panel->hidden = !show;
-        M->side_panel_moving = false;
-        main_set_panel_header(M->page, false);
+        main_shell.side_panel->hidden = !show;
+        main_shell.side_panel_moving = false;
+        main_set_panel_header(main_shell.page, false);
         return;
     }
 
     // 页面让出（或收回）状态栏的宽度。概览页内容居中，按内容的实际位置算。
     float after_left;
-    float saved = M->page_left;
-    M->page_left = saved;
+    float saved = main_shell.page_left;
+    main_shell.page_left = saved;
     float new_left, new_right;
     main_content_columns(&new_left, &new_right);
     after_left = new_left;
-    M->page_left = before_left;
+    main_shell.page_left = before_left;
     float old_left, old_right;
     main_content_columns(&old_left, &old_right);
-    M->page_left = saved;
+    main_shell.page_left = saved;
     float page_offset = on_overview ? old_left - after_left : (before_left - SHEET_PADDING) - (saved - SHEET_PADDING);
     if (!on_overview)
     {
         // 设置页的牌可能被最大宽度限制，按牌的实际位置算。
-        M->page_left = before_left;
+        main_shell.page_left = before_left;
         GfxRect before = main_sheet_area();
-        M->page_left = saved;
+        main_shell.page_left = saved;
         GfxRect after = main_sheet_area();
         page_offset = before.left - after.left;
     }
@@ -336,9 +335,9 @@ static void set_side_panel(bool animate)
     }
     start_motion(&panel.shift, panel_shift, show ? 0 : -24);
     start_motion(&panel.opacity, panel_opacity, show ? 1 : 0);
-    M->side_panel_moving = true;
+    main_shell.side_panel_moving = true;
     if (!show) panel.header_page = PAGE_OVERVIEW;
-    else main_set_panel_header(M->page, false);
+    else main_set_panel_header(main_shell.page, false);
     main_request_frame();
 }
 
@@ -351,14 +350,14 @@ static void check_side_panel(float width)
     main_request_frame();
 }
 
-// ───────────── 状态栏的内容 ─────────────
+/* 状态栏的内容 */
 
 typedef struct PanelIcon
 {
     UiElement base;
 } PanelIcon;
 
-/// 纸牌风格的应用图标（256 × 256 的画布）：一张牌背上叠一张牌，牌背跟随强调色，牌上是向下的箭头和托盘。
+// 纸牌风格的应用图标（256 × 256 的画布）：一张牌背上叠一张牌，牌背跟随强调色，牌上是向下的箭头和托盘。
 static void paint_cards_icon(void)
 {
     Color ink = theme_color(THEME_TEXT_PRIMARY);
@@ -381,7 +380,7 @@ static void paint_cards_icon(void)
     gfx_pop_transform();
 }
 
-/// 应用图标（256 × 256 的画布缩进 52 × 52）：简洁是线框版，跟随文字颜色；纸牌见 paint_cards_icon。
+// 应用图标（256 × 256 的画布缩进 52 × 52）：简洁是线框版，跟随文字颜色；纸牌见 paint_cards_icon。
 static void panel_icon_paint(UiElement *element, double time)
 {
     (void)time;
@@ -418,7 +417,7 @@ static void panel_icon_paint(UiElement *element, double time)
 
 static const UiElementType panel_icon_type = { NULL, NULL, panel_icon_paint, NULL, NULL, false };
 
-/// 状态栏里的“＋ 打开置物架”：强调色底，简洁向右渐隐，纸牌是圆角按钮。
+// 状态栏里的“＋ 打开置物架”：强调色底，简洁向右渐隐，纸牌是圆角按钮。
 typedef struct SoftButton
 {
     UiElement base;
@@ -459,7 +458,7 @@ static void soft_button_mouse(UiElement *element, const UiMouseEvent *event)
 
 static const UiElementType soft_button_type = { soft_button_measure, NULL, soft_button_paint, soft_button_mouse, NULL, true };
 
-/// 返回概览的胶囊按钮：图标和“概览”，悬停时有底色。
+// 返回概览的胶囊按钮：图标和“概览”，悬停时有底色。
 static GfxSize back_pill_measure(UiElement *element, float available)
 {
     (void)element;
@@ -496,8 +495,8 @@ static void back_pill_mouse(UiElement *element, const UiMouseEvent *event)
 
 static const UiElementType back_pill_type = { back_pill_measure, NULL, back_pill_paint, back_pill_mouse, NULL, true };
 
-/// 状态栏背景。简洁：卡片色的椭圆渐隐，左上角一点强调色的光晕。
-/// 纸牌：一张竖放的牌，牌面底色，右边描一条边，再露出 3 像素宽的一道牌背，和概览页的卡片一样。
+// 状态栏背景。简洁：卡片色的椭圆渐隐，左上角一点强调色的光晕。
+// 纸牌：一张竖放的牌，牌面底色，右边描一条边，再露出 3 像素宽的一道牌背，和概览页的卡片一样。
 static void side_panel_paint(UiElement *element, double time)
 {
     (void)time;
@@ -553,7 +552,7 @@ static void side_panel_paint_over(UiElement *element, double time)
 
 static const UiElementType side_panel_type = { NULL, side_panel_arrange, side_panel_paint, NULL, NULL, false, NULL, NULL, NULL, false, side_panel_paint_over };
 
-/// 一种呼出方式：图标和文字。
+// 一种呼出方式：图标和文字。
 static UiElement *way_row(const wchar_t *glyph, UiElement *content)
 {
     UiElement *row = ui_stack(true, 0);
@@ -576,7 +575,7 @@ static UiElement *way_text(StringId text)
     return label;
 }
 
-/// 快捷键的一个按键：小方块，下边框略粗。纸牌风格是墨色描边，数字用 Bahnschrift。
+// 快捷键的一个按键：小方块，下边框略粗。纸牌风格是墨色描边，数字用 Bahnschrift。
 static GfxSize key_cap_measure(UiElement *element, float available)
 {
     (void)available;
@@ -685,7 +684,7 @@ static UiElement *build_side_panel(void)
     return side;
 }
 
-/// 飞行中的“概览”标题：状态栏里的，或概览页标题行里的。
+// 飞行中的“概览”标题：状态栏里的，或概览页标题行里的。
 static void paint_flying_titles(void)
 {
     float title_x, title_y, crumb_x, crumb_y;
@@ -705,18 +704,18 @@ static void paint_flying_titles(void)
     }
 }
 
-// ───────────── 标题栏 ─────────────
+/* 标题栏 */
 
 static void on_minimize(void *context)
 {
     (void)context;
-    ShowWindow(ui_window_handle(M->window), SW_MINIMIZE);
+    ShowWindow(ui_window_handle(main_shell.window), SW_MINIMIZE);
 }
 
 static void on_maximize(void *context)
 {
     (void)context;
-    HWND handle = ui_window_handle(M->window);
+    HWND handle = ui_window_handle(main_shell.window);
     ShowWindow(handle, IsZoomed(handle) ? SW_RESTORE : SW_MAXIMIZE);
 }
 
@@ -728,7 +727,7 @@ static void on_close(void *context)
 
 static const GfxTextStyle caption_style = { GFX_FONT_TEXT, 12, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
 
-/// 标题栏里的运行状态：圆点和文字，光标停住时显示说明。
+// 标题栏里的运行状态：圆点和文字，光标停住时显示说明。
 static GfxSize status_measure(UiElement *element, float available)
 {
     (void)element;
@@ -764,7 +763,7 @@ static void refresh_status(void)
     free(detail);
 }
 
-// ───────────── 右下角的版本号 ─────────────
+/* 右下角的版本号 */
 
 static GfxSize link_measure(UiElement *element, float available)
 {
@@ -784,7 +783,7 @@ static void link_paint(UiElement *element, double time)
     GfxTextStyle style = { cards ? GFX_FONT_NUMBER : GFX_FONT_TEXT, 12, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER };
     wchar_t *text = str_version(DROPSHELF_VERSION);
     // 纸牌：概览页有历史牌时版本号压在牌桌上，跟牌桌上的文字同色。
-    bool on_table = cards && M->page == PAGE_OVERVIEW && M->history_section && !M->history_section->hidden;
+    bool on_table = cards && main_shell.page == PAGE_OVERVIEW && main_shell.history_section && !main_shell.history_section->hidden;
     gfx_text_draw(text, element->bounds, &style, theme_color(on_table ? THEME_TABLE_TEXT : element->hovered ? THEME_ACCENT_TEXT : THEME_TEXT_SECONDARY));
     free(text);
 }
@@ -792,12 +791,12 @@ static void link_paint(UiElement *element, double time)
 static void link_mouse(UiElement *element, const UiMouseEvent *event)
 {
     (void)element;
-    if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button) about_window_show(ui_window_handle(M->window));
+    if (event->kind == UI_MOUSE_UP && event->inside && !event->right_button) about_window_show(ui_window_handle(main_shell.window));
 }
 
 static const UiElementType link_type = { link_measure, NULL, link_paint, link_mouse, NULL, true };
 
-// ───────────── 根元素：各层的排版和画的顺序 ─────────────
+/* 根元素：各层的排版和画的顺序 */
 
 static GfxSize root_measure(UiElement *element, float available)
 {
@@ -809,7 +808,7 @@ static void root_arrange(UiElement *element)
 {
     GfxRect bounds = element->bounds;
     float width = bounds.right, height = bounds.bottom;
-    M->stage = (GfxRect){ 0, CAPTION_HEIGHT, width, height };
+    main_shell.stage = (GfxRect){ 0, CAPTION_HEIGHT, width, height };
     check_side_panel(width);
 
     // 标题栏。
@@ -826,34 +825,34 @@ static void root_arrange(UiElement *element)
     }
 
     // 概览页的卡片高度跟着可见范围变化。
-    float viewport = M->stage.bottom - M->stage.top;
+    float viewport = main_shell.stage.bottom - main_shell.stage.top;
     bool resized = fabsf(viewport - last_viewport) >= 1;
     last_viewport = viewport;
-    ui_measure(M->overview_scroll, width);
+    ui_measure(main_shell.overview_scroll, width);
     // 卡片高度按这次量出来的其余内容算；变了就再量一次，同一帧里就是新的高度，拖动窗口边缘时不会抖。
-    if (pages_update_card_height(viewport, resized)) ui_measure(M->overview_scroll, width);
-    ui_arrange(M->overview_scroll, M->stage);
+    if (pages_update_card_height(viewport, resized)) ui_measure(main_shell.overview_scroll, width);
+    ui_arrange(main_shell.overview_scroll, main_shell.stage);
     for (int page = 0; page < PAGE_COUNT; page++)
     {
-        ui_measure(M->pages[page].host, width);
-        ui_arrange(M->pages[page].host, M->stage);
+        ui_measure(main_shell.pages[page].host, width);
+        ui_arrange(main_shell.pages[page].host, main_shell.stage);
     }
-    ui_arrange(M->stack_layer, M->stage);
+    ui_arrange(main_shell.stack_layer, main_shell.stage);
     flip_layout_edges();
 
-    ui_measure(M->version_button, width);
-    float link_width = M->version_button->desired.width, link_height = M->version_button->desired.height;
-    ui_arrange(M->version_button, (GfxRect){ width - 10 - link_width, height - 6 - link_height, width - 10, height - 6 });
+    ui_measure(main_shell.version_button, width);
+    float link_width = main_shell.version_button->desired.width, link_height = main_shell.version_button->desired.height;
+    ui_arrange(main_shell.version_button, (GfxRect){ width - 10 - link_width, height - 6 - link_height, width - 10, height - 6 });
 
-    ui_arrange(M->side_panel, (GfxRect){ 0, M->stage.top, SIDE_PANEL_WIDTH, height });
-    ui_measure(M->dialogs, width);
-    ui_arrange(M->dialogs, bounds);
+    ui_arrange(main_shell.side_panel, (GfxRect){ 0, main_shell.stage.top, SIDE_PANEL_WIDTH, height });
+    ui_measure(main_shell.dialogs, width);
+    ui_arrange(main_shell.dialogs, bounds);
 }
 
 Color main_stage_background(void)
 {
     // 和下面 root_paint 画出来的一样：窗口先清成底色（有系统材质时全透明），内容区再盖一层 THEME_LAYER。
-    Color window = ui_window_has_backdrop(M->window) ? COLOR_TRANSPARENT : theme_color(THEME_WINDOW_BACKGROUND);
+    Color window = ui_window_has_backdrop(main_shell.window) ? COLOR_TRANSPARENT : theme_color(THEME_WINDOW_BACKGROUND);
     return color_over(theme_color(THEME_LAYER), window);
 }
 
@@ -869,17 +868,17 @@ static void root_paint(UiElement *element, double time)
     ui_paint(close_button, time);
 
     // 内容区：底色和上边的分隔线。
-    GfxRect stage = M->stage;
+    GfxRect stage = main_shell.stage;
     gfx_fill_rect(stage, theme_color(THEME_LAYER));
     gfx_fill_rect((GfxRect){ 0, stage.top, bounds.right, stage.top + 1 }, theme_color(THEME_CARD_BORDER));
     gfx_push_clip((GfxRect){ 0, stage.top + 1, bounds.right, bounds.bottom });
     flip_paint_stage(time);
     // 状态栏出现时右上角按钮留在原处淡出。
-    if (panel.ghost_opacity.value > 0.001 && M->overview_header->child_count > 1)
+    if (panel.ghost_opacity.value > 0.001 && main_shell.overview_header->child_count > 1)
     {
-        UiElement *button = M->overview_header->children[1];
+        UiElement *button = main_shell.overview_header->children[1];
         bool was_hidden = button->hidden;
-        UiElement *header = M->overview_header;
+        UiElement *header = main_shell.overview_header;
         bool header_hidden = header->hidden;
         header->hidden = button->hidden = false;
         GfxRect saved = button->bounds;
@@ -893,16 +892,16 @@ static void root_paint(UiElement *element, double time)
         button->hidden = was_hidden;
         header->hidden = header_hidden;
     }
-    ui_paint(M->version_button, time);
+    ui_paint(main_shell.version_button, time);
     // 状态栏。
-    M->side_panel->opacity = (float)panel.opacity.value;
-    M->side_panel->transformed = true;
-    M->side_panel->transform = gfx_matrix_translate((float)panel.shift.value, 0);
-    ui_paint(M->side_panel, time);
+    main_shell.side_panel->opacity = (float)panel.opacity.value;
+    main_shell.side_panel->transformed = true;
+    main_shell.side_panel->transform = gfx_matrix_translate((float)panel.shift.value, 0);
+    ui_paint(main_shell.side_panel, time);
     paint_flying_titles();
     gfx_pop_clip();
     actions_paint_overlay(time);
-    ui_paint(M->dialogs, time);
+    ui_paint(main_shell.dialogs, time);
     fan_paint_ghost(time);
 }
 
@@ -910,7 +909,7 @@ static const UiElementType root_type = {
     root_measure, root_arrange, root_paint, NULL, NULL, false, NULL, NULL, NULL, false, NULL, NULL, false, true
 };
 
-// ───────────── 窗口的回调 ─────────────
+/* 窗口的回调 */
 
 static void change_bounds(AppSettings *settings, void *context)
 {
@@ -921,15 +920,15 @@ static void change_bounds(AppSettings *settings, void *context)
     settings->window_height = bounds[3];
 }
 
-/// 把窗口的位置和大小记进设置（DIP），下次打开时还在原处。最大化、最小化时不记。
+// 把窗口的位置和大小记进设置（DIP），下次打开时还在原处。最大化、最小化时不记。
 static void save_bounds(void)
 {
-    HWND handle = ui_window_handle(M->window);
+    HWND handle = ui_window_handle(main_shell.window);
     if (!handle || IsZoomed(handle) || IsIconic(handle)) return;
     RECT outer;
     GetWindowRect(handle, &outer);
-    float scale = ui_window_scale(M->window);
-    GfxSize size = ui_window_size(M->window);
+    float scale = ui_window_scale(main_shell.window);
+    GfxSize size = ui_window_size(main_shell.window);
     double bounds[4] = { outer.left / (double)scale, outer.top / (double)scale, size.width, size.height };
     const AppSettings *settings = app_settings();
     if (settings->window_left == bounds[0] && settings->window_top == bounds[1] && settings->window_width == bounds[2] &&
@@ -944,13 +943,13 @@ static void on_moved(UiWindow *moved, void *context)
     (void)context;
     // 窗口大小或状态变了，算好的翻牌位置已经失效。
     flip_cancel();
-    if (maximize_button) ui_button_set_text(maximize_button, UI_LIT(IsZoomed(ui_window_handle(M->window)) ? GLYPH_RESTORE : GLYPH_MAXIMIZE));
+    if (maximize_button) ui_button_set_text(maximize_button, UI_LIT(IsZoomed(ui_window_handle(main_shell.window)) ? GLYPH_RESTORE : GLYPH_MAXIMIZE));
     save_bounds();
 }
 
 static bool can_go_back(void)
 {
-    return M->page != PAGE_OVERVIEW && !dialogs_open() && !actions_dragging() && !fan_dragging();
+    return main_shell.page != PAGE_OVERVIEW && !dialogs_open() && !actions_dragging() && !fan_dragging();
 }
 
 static bool on_key(UiWindow *target, void *context, unsigned key)
@@ -990,7 +989,7 @@ static bool on_message(UiWindow *target, void *context, UINT message, WPARAM wpa
         return true;
     }
     if (message == WM_DPICHANGED) flip_cancel();
-    if (message == WM_CAPTURECHANGED && (HWND)lparam != ui_window_handle(M->window)) flip_capture_lost();
+    if (message == WM_CAPTURECHANGED && (HWND)lparam != ui_window_handle(main_shell.window)) flip_capture_lost();
     if (message == WM_SIZE && wparam == SIZE_MINIMIZED) flip_cancel();
     return false;
 }
@@ -1002,7 +1001,7 @@ static void on_animate(UiWindow *target, void *context, double time)
     if (side_panel_pending)
     {
         side_panel_pending = false;
-        set_side_panel(M->root->bounds.right > 0);
+        set_side_panel(main_shell.root->bounds.right > 0);
     }
     bool running = false;
     Anim *anims[] = {
@@ -1011,25 +1010,25 @@ static void on_animate(UiWindow *target, void *context, double time)
         &panel.back_opacity, &panel.name_opacity, &panel.name_shift
     };
     for (size_t index = 0; index < sizeof(anims) / sizeof(anims[0]); index++) running |= anim_update(anims[index], time);
-    if (M->side_panel_moving && !panel.opacity.running && !panel.page_shift.running)
+    if (main_shell.side_panel_moving && !panel.opacity.running && !panel.page_shift.running)
     {
         // 动画结束：收起的状态栏不再参与画和点击。
-        M->side_panel_moving = false;
-        if (!M->side_panel_shown) M->side_panel->hidden = true;
+        main_shell.side_panel_moving = false;
+        if (!main_shell.side_panel_shown) main_shell.side_panel->hidden = true;
     }
     if (panel.title_on_panel && panel.header_page != PAGE_OVERVIEW && !panel.title_opacity.running) panel.panel_title_visible = false;
     // 页面跟着状态栏让位：概览页内容、设置页和牌的边一起平移。
-    M->page_shift = (float)panel.page_shift.value;
-    M->overview_body->transformed = panel.body_shift.value != 0;
-    M->overview_body->transform = gfx_matrix_translate(0, (float)panel.body_shift.value);
+    main_shell.page_shift = (float)panel.page_shift.value;
+    main_shell.overview_body->transformed = panel.body_shift.value != 0;
+    main_shell.overview_body->transform = gfx_matrix_translate(0, (float)panel.body_shift.value);
     // 概览页里的标题从状态栏飞回来，右上角的按钮淡入。
-    if (M->overview_header->child_count > 1)
+    if (main_shell.overview_header->child_count > 1)
     {
-        UiElement *title = M->overview_header->children[0];
+        UiElement *title = main_shell.overview_header->children[0];
         bool flying = !panel.title_on_panel && (panel.title_x.running || panel.title_y.running);
         title->transformed = flying;
         title->transform = gfx_matrix_translate((float)panel.title_x.value, (float)panel.title_y.value);
-        M->overview_header->children[1]->opacity = (float)panel.open_opacity.value;
+        main_shell.overview_header->children[1]->opacity = (float)panel.open_opacity.value;
     }
     flip_animate(time);
     pages_animate(time);
@@ -1039,7 +1038,7 @@ static void on_animate(UiWindow *target, void *context, double time)
     if (running) main_request_frame();
 }
 
-/// 内容的元素已经销毁：各部分只清掉自己记着的东西，回到没有打开过的状态（M->window 除外）。
+// 内容的元素已经销毁：各部分只清掉自己记着的东西，回到没有打开过的状态（main_shell.window 除外）。
 static void forget_content(void)
 {
     pages_close();
@@ -1047,10 +1046,10 @@ static void forget_content(void)
     actions_close();
     dialogs_close();
     flip_close();
-    UiWindow *window = M->window;
-    memset(M, 0, sizeof(*M));
-    M->window = window;
-    M->page = PAGE_OVERVIEW;
+    UiWindow *window = main_shell.window;
+    memset(&main_shell, 0, sizeof(main_shell));
+    main_shell.window = window;
+    main_shell.page = PAGE_OVERVIEW;
     minimize_button = maximize_button = close_button = status_element = NULL;
     side_panel_wanted = side_panel_pending = false;
     last_viewport = 0;
@@ -1062,8 +1061,8 @@ static void on_closed(UiWindow *closed, void *context)
     (void)closed;
     (void)context;
     // 窗口显示期间保持正常性能，关掉后交还系统决定。元素已经销毁，各部分只清掉自己记着的东西。
-    power_hold(&M->window, false);
-    M->window = NULL;
+    power_hold(&main_shell.window, false);
+    main_shell.window = NULL;
     forget_content();
     // 排好的几百段文字只有主窗口用，留着要占几兆内存；下次打开时第一帧重新排。
     gfx_release_text_cache();
@@ -1073,7 +1072,7 @@ static void on_closed(UiWindow *closed, void *context)
 static void on_history_changed(void *context)
 {
     (void)context;
-    if (!M->window) return;
+    if (!main_shell.window) return;
     fan_refresh(true);
     pages_refresh();
 }
@@ -1081,16 +1080,16 @@ static void on_history_changed(void *context)
 static void on_language_changed(void *context)
 {
     (void)context;
-    if (!M->window) return;
+    if (!main_shell.window) return;
     main_window_refresh();
     fan_refresh(false);
 }
 
-// ───────────── 打开和关闭 ─────────────
+/* 打开和关闭 */
 
 void main_window_refresh(void)
 {
-    if (!M->window) return;
+    if (!main_shell.window) return;
     refresh_status();
     refresh_side_panel();
     pages_refresh();
@@ -1101,13 +1100,13 @@ void main_window_refresh(void)
 
 bool main_window_is_open(void)
 {
-    return M->window != NULL;
+    return main_shell.window != NULL;
 }
 
 static UiElement *build_root(void)
 {
     UiElement *root = ui_element_new(&root_type, sizeof(UiElement));
-    M->root = root;
+    main_shell.root = root;
     status_element = ui_element_new(&status_type, sizeof(UiElement));
     ui_add(root, status_element);
     minimize_button = ui_button(UI_BUTTON_CAPTION, UI_LIT(GLYPH_MINIMIZE), on_minimize, NULL);
@@ -1121,24 +1120,24 @@ static UiElement *build_root(void)
 
     // 画和点击的顺序：概览页在最下面，然后是牌的边、各设置页、版本号、状态栏，对话框在最上面。
     pages_build();
-    ui_add(root, M->overview_scroll);
-    M->stack_layer = flip_create_stack_layer();
-    ui_add(root, M->stack_layer);
-    for (int page = 0; page < PAGE_COUNT; page++) ui_add(root, M->pages[page].host);
-    M->version_button = ui_element_new(&link_type, sizeof(UiElement));
-    ui_set_tooltip(M->version_button, UI_STR(STR_AboutTooltip));
-    ui_add(root, M->version_button);
-    M->side_panel = build_side_panel();
-    ui_add(root, M->side_panel);
-    M->dialogs = dialogs_create();
-    ui_add(root, M->dialogs);
+    ui_add(root, main_shell.overview_scroll);
+    main_shell.stack_layer = flip_create_stack_layer();
+    ui_add(root, main_shell.stack_layer);
+    for (int page = 0; page < PAGE_COUNT; page++) ui_add(root, main_shell.pages[page].host);
+    main_shell.version_button = ui_element_new(&link_type, sizeof(UiElement));
+    ui_set_tooltip(main_shell.version_button, UI_STR(STR_AboutTooltip));
+    ui_add(root, main_shell.version_button);
+    main_shell.side_panel = build_side_panel();
+    ui_add(root, main_shell.side_panel);
+    main_shell.dialogs = dialogs_create();
+    ui_add(root, main_shell.dialogs);
     return root;
 }
 
 static void reset_panel(void)
 {
-    M->page = PAGE_OVERVIEW;
-    M->page_left = PAGE_MARGIN;
+    main_shell.page = PAGE_OVERVIEW;
+    main_shell.page_left = PAGE_MARGIN;
     panel.header_page = PAGE_OVERVIEW;
     anim_set(&panel.opacity, 0);
     anim_set(&panel.shift, -24);
@@ -1149,7 +1148,7 @@ static void reset_panel(void)
     anim_set(&panel.icon_scale, 1);
 }
 
-/// 按现在的风格建好窗口里的内容，显示 page 那一页。
+// 按现在的风格建好窗口里的内容，显示 page 那一页。
 static void populate(int page)
 {
     if (!app_icon)
@@ -1158,32 +1157,32 @@ static void populate(int page)
         app_icon = gfx_image_from_icon(icon);
         if (icon) DestroyIcon(icon);
     }
-    ui_window_set_root(M->window, build_root());
-    ui_window_set_maximize_button(M->window, maximize_button);
+    ui_window_set_root(main_shell.window, build_root());
+    ui_window_set_maximize_button(main_shell.window, maximize_button);
     main_window_refresh();
     fan_refresh(false);
     flip_show_page(page);
 }
 
-/// 第一次排版前就按窗口的宽度定好状态栏显示与否，不播放动画。
+// 第一次排版前就按窗口的宽度定好状态栏显示与否，不播放动画。
 static void place_side_panel(void)
 {
-    GfxSize size = ui_window_size(M->window);
+    GfxSize size = ui_window_size(main_shell.window);
     side_panel_wanted = size.width >= SIDE_PANEL_SHOW_WIDTH;
     if (side_panel_wanted)
     {
-        M->root->bounds.right = size.width;
+        main_shell.root->bounds.right = size.width;
         set_side_panel(false);
     }
 }
 
 void main_window_prepare_look(void)
 {
-    if (!M->window) return;
-    rebuild_page = M->page;
+    if (!main_shell.window) return;
+    rebuild_page = main_shell.page;
     flip_cancel();
     // 先按原来的风格拆掉内容：两种风格的页面各有一份代码，各自清掉自己记着的东西。
-    ui_window_set_root(M->window, NULL);
+    ui_window_set_root(main_shell.window, NULL);
     forget_content();
     gfx_image_release(app_icon);
     app_icon = NULL;
@@ -1191,10 +1190,10 @@ void main_window_prepare_look(void)
 
 void main_window_apply_look(void)
 {
-    if (!M->window) return;
+    if (!main_shell.window) return;
     // 窗口不关，位置、大小不变；系统材质、图标和内容换成新风格的，回到原来那一页。
-    ui_window_set_backdrop(M->window, theme_is_cards() ? UI_BACKDROP_NONE : UI_BACKDROP_MICA);
-    ui_window_set_icon(M->window, LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(theme_icon_resource())));
+    ui_window_set_backdrop(main_shell.window, theme_is_cards() ? UI_BACKDROP_NONE : UI_BACKDROP_MICA);
+    ui_window_set_icon(main_shell.window, LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(theme_icon_resource())));
     reset_panel();
     populate(rebuild_page);
     place_side_panel();
@@ -1202,9 +1201,9 @@ void main_window_apply_look(void)
 
 void main_window_show(void)
 {
-    if (M->window)
+    if (main_shell.window)
     {
-        ui_window_show(M->window);
+        ui_window_show(main_shell.window);
         return;
     }
     static bool listening;
@@ -1234,37 +1233,37 @@ void main_window_show(void)
     options.closed = on_closed;
     options.animate = on_animate;
     reset_panel();
-    M->window = ui_window_create(&options);
-    if (!M->window) return;
+    main_shell.window = ui_window_create(&options);
+    if (!main_shell.window) return;
     populate(PAGE_OVERVIEW);
 
     // 回到上次的位置；没有记录、或那个位置已经不在任何显示器上（换了显示器）时放在屏幕中央。
     bool placed = false;
     if (isfinite(settings->window_left) && isfinite(settings->window_top))
     {
-        float scale = ui_window_scale(M->window);
+        float scale = ui_window_scale(main_shell.window);
         POINT corner = { (LONG)(settings->window_left * scale) + 40, (LONG)(settings->window_top * scale) + 20 };
         if (MonitorFromPoint(corner, MONITOR_DEFAULTTONULL))
         {
-            ui_window_place(M->window, (int)(settings->window_left * scale), (int)(settings->window_top * scale), options.width, options.height);
+            ui_window_place(main_shell.window, (int)(settings->window_left * scale), (int)(settings->window_top * scale), options.width, options.height);
             placed = true;
         }
     }
-    if (!placed) ui_window_center(M->window);
+    if (!placed) ui_window_center(main_shell.window);
     place_side_panel();
-    power_hold(&M->window, true);
-    ui_window_show(M->window);
+    power_hold(&main_shell.window, true);
+    ui_window_show(main_shell.window);
 }
 
 void main_window_close(void)
 {
-    if (!M->window) return;
+    if (!main_shell.window) return;
     save_bounds();
     flip_cancel();
-    ui_window_close(M->window);
+    ui_window_close(main_shell.window);
 }
 
 UiWindow *main_window_ui(void)
 {
-    return M->window;
+    return main_shell.window;
 }

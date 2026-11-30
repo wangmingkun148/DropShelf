@@ -15,7 +15,7 @@
 static HWND window;
 static void (*on_detected)(void);
 
-// ───────────── 拖放目标 ─────────────
+/* 拖放目标 */
 
 static const wchar_t *const kind_names[] = { L"None", L"Files", L"VirtualFiles", L"Link", L"Image", L"Text" };
 
@@ -89,7 +89,7 @@ static IDropTargetVtbl target_functions = {
 };
 static IDropTarget target = { &target_functions };
 
-// ───────────── 窗口 ─────────────
+/* 窗口 */
 
 static LRESULT CALLBACK probe_procedure(HWND handle, UINT message, WPARAM wparam, LPARAM lparam)
 {

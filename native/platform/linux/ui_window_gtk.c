@@ -90,7 +90,7 @@ static void drop_timers(HWND handle)
     }
 }
 
-// ───────────── 投递消息 ─────────────
+/* 投递消息 */
 
 typedef struct PostedMessage
 {
@@ -120,7 +120,7 @@ static gboolean posted_message(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-/// 别的线程（比如手势识别）往界面线程投递消息，和 Windows 的 PostMessage 一样不等处理完就返回。
+// 别的线程（比如手势识别）往界面线程投递消息，和 Windows 的 PostMessage 一样不等处理完就返回。
 BOOL PostMessageW(HWND handle, UINT message, WPARAM wparam, LPARAM lparam)
 {
     if (!handle) return FALSE;
@@ -196,7 +196,7 @@ BOOL ClientToScreen(HWND handle, POINT *point)
     return TRUE;
 }
 
-/// 客户区的大小（物理像素）：我们的窗口没有标题栏，客户区就是整个窗口。
+// 客户区的大小（物理像素）：我们的窗口没有标题栏，客户区就是整个窗口。
 BOOL GetClientRect(HWND handle, RECT *rect)
 {
     UiWindow *window = window_of(handle);
@@ -248,7 +248,7 @@ static void install_css(void)
     css_installed = true;
 }
 
-// ───────────── 帧 ─────────────
+/* 帧 */
 
 static void on_frame(void *context, double time)
 {
@@ -298,7 +298,7 @@ void ui_window_invalidate(UiWindow *window)
     gtk_widget_queue_draw(window->area);
 }
 
-// ───────────── 绘制 ─────────────
+/* 绘制 */
 
 static void layout_now(UiWindow *window, int width, int height)
 {
@@ -368,7 +368,7 @@ static void on_draw(GtkDrawingArea *area, cairo_t *cairo, int width, int height,
     draw_frame(data, cairo, width, height);
 }
 
-// ───────────── 鼠标 ─────────────
+/* 鼠标 */
 
 static void send_mouse(UiElement *element, UiMouseKind kind, const UiMouseEvent *source)
 {
@@ -424,7 +424,7 @@ static void set_cursor_for(UiWindow *window, float x, float y)
 // 包含窗口自己移动的那一段：只按本地增量算，每隔一次事件才会挪一下，拖起来发飘。
 // 所以按下时记下全局光标和窗口左上角的差，之后每次事件都用全局光标反推窗口位置。
 
-/// 把“指针离开了窗口”送给界面。
+// 把“指针离开了窗口”送给界面。
 static void send_leave_event(UiWindow *window)
 {
     UiMouseEvent event = { .kind = UI_MOUSE_LEAVE, .x = -1, .y = -1 };
@@ -432,7 +432,7 @@ static void send_leave_event(UiWindow *window)
     if (!window->captured) set_hovered(window, NULL, &event);
 }
 
-/// 结束拖动：停掉跟光标的定时器，清掉拖动状态。
+// 结束拖动：停掉跟光标的定时器，清掉拖动状态。
 static void end_move(UiWindow *window, const wchar_t *reason)
 {
     if (window->move_source)
@@ -451,15 +451,15 @@ static void end_move(UiWindow *window, const wchar_t *reason)
     if (!window->pointer_inside && !window->destroyed) send_leave_event(window);
 }
 
-/// 拖动期间固定间隔跟一次光标。GTK 的事件只在指针位于窗口内时才送来，窗口跟得慢一点
-/// 指针就跑到窗口外面，之后既收不到移动也收不到松手；这里直接问全局光标，
-/// 松手用 evdev 的全局左键状态判断，窗口就能一直贴着指针走。
+// 拖动期间固定间隔跟一次光标。GTK 的事件只在指针位于窗口内时才送来，窗口跟得慢一点
+// 指针就跑到窗口外面，之后既收不到移动也收不到松手；这里直接问全局光标，
+// 松手用 evdev 的全局左键状态判断，窗口就能一直贴着指针走。
 #define MOVE_FOLLOW_MILLISECONDS 8
-/// evdev 最多等这么久才把“一直没看到按下”当成松手（设备刚插上时要过一会儿才开始监听）。
+// evdev 最多等这么久才把“一直没看到按下”当成松手（设备刚插上时要过一会儿才开始监听）。
 #define MOVE_BLIND_MILLISECONDS 1500
 
-/// 这次拖动该不该按“左键松开了”收尾。刚按下时 evdev 可能还没轮到新设备（先返回 0），
-/// 这时不能立刻当成松手，否则拖一下就断。
+// 这次拖动该不该按“左键松开了”收尾。刚按下时 evdev 可能还没轮到新设备（先返回 0），
+// 这时不能立刻当成松手，否则拖一下就断。
 static bool move_should_release(UiWindow *window)
 {
     int buttons = gesture_left_button_state();
@@ -702,7 +702,7 @@ static gboolean on_scroll(GtkEventControllerScroll *controller, double delta_x, 
     return TRUE;
 }
 
-// ───────────── 键盘 ─────────────
+/* 键盘 */
 
 static unsigned key_to_vk(guint keyval)
 {
@@ -852,7 +852,7 @@ static void on_focus_leave(GtkEventControllerFocus *controller, gpointer data)
     if (window->options.activated) window->options.activated(window, window->options.context, false);
 }
 
-// ───────────── 生命周期 ─────────────
+/* 生命周期 */
 
 static gboolean free_window(gpointer data)
 {
@@ -1147,7 +1147,7 @@ static gboolean hide_after_frame(gpointer data)
     return G_SOURCE_REMOVE;
 }
 
-/// 共享代码里的 ShowWindow：隐藏、显示、最小化、最大化和还原。
+// 共享代码里的 ShowWindow：隐藏、显示、最小化、最大化和还原。
 BOOL ShowWindow(HWND handle, int command)
 {
     UiWindow *window = (UiWindow *)handle;
@@ -1185,8 +1185,8 @@ BOOL ShowWindow(HWND handle, int command)
     return TRUE;
 }
 
-/// 隐身：Wayland 没有 DWM 那样的 cloak。窗口照样映射、照样出帧，只是画成全透明，取消隐身后下一帧就是画好的样子。
-/// 不用透明度 0：GTK 不给透明度为 0 的窗口调绘制回调，而动画是在绘制里推进的，牌和置物架的出场会停住。
+// 隐身：Wayland 没有 DWM 那样的 cloak。窗口照样映射、照样出帧，只是画成全透明，取消隐身后下一帧就是画好的样子。
+// 不用透明度 0：GTK 不给透明度为 0 的窗口调绘制回调，而动画是在绘制里推进的，牌和置物架的出场会停住。
 void ui_window_set_cloaked(HWND handle, bool cloaked)
 {
     UiWindow *window = (UiWindow *)handle;
@@ -1230,9 +1230,9 @@ void ui_window_show(UiWindow *window)
     ui_window_show_with(window, !window->options.no_activate);
 }
 
-/// 层壳窗口要不要键盘：平时按需（点一下才收），X11 应用正拖着东西时先不要——
-/// 键盘一换到我们这边，Hyprland 就把键盘从 XWayland 收走，X 那边的拖动会被直接结束、东西放不下来。
-/// 这种时候先记着，第一次点它再打开（见 on_pressed）。
+// 层壳窗口要不要键盘：平时按需（点一下才收），X11 应用正拖着东西时先不要——
+// 键盘一换到我们这边，Hyprland 就把键盘从 XWayland 收走，X 那边的拖动会被直接结束、东西放不下来。
+// 这种时候先记着，第一次点它再打开（见 on_pressed）。
 static void update_layer_keyboard(UiWindow *window)
 {
     if (!window->layer || window->options.no_activate) return;
@@ -1329,7 +1329,7 @@ void ui_window_set_border_color(UiWindow *window, const Color *color)
     (void)color;
 }
 
-/// 换成另一份回调（换风格时置物架从一种画法换到另一种）。其余选项不变。
+// 换成另一份回调（换风格时置物架从一种画法换到另一种）。其余选项不变。
 void ui_window_set_handlers(UiWindow *window, const UiWindowOptions *handlers)
 {
     if (!window || window->destroyed || !handlers) return;
@@ -1360,7 +1360,7 @@ void ui_window_set_icon(UiWindow *window, HICON icon)
     // Linux 的窗口图标跟着 .desktop 的 app id 走，切换风格时不用换。
 }
 
-/// Wayland 窗口没有系统画的圆角（Windows 11 的 DWM 会给），置物架是方角的，替它表演的牌也用方角（见 shelf_card.c）。
+// Wayland 窗口没有系统画的圆角（Windows 11 的 DWM 会给），置物架是方角的，替它表演的牌也用方角（见 shelf_card.c）。
 bool ui_is_windows_11(void)
 {
     return false;
@@ -1436,7 +1436,7 @@ bool ui_window_snapshot(UiWindow *window, const wchar_t *path)
     return gfx_end_image(path);
 }
 
-/// 把窗口现在画的样子截成一张图片（换风格时盖在窗口上的那张牌正面就是它）。和 ui_window_snapshot 一样先离屏画一遍。
+// 把窗口现在画的样子截成一张图片（换风格时盖在窗口上的那张牌正面就是它）。和 ui_window_snapshot 一样先离屏画一遍。
 GfxImage *ui_window_capture(UiWindow *window)
 {
     if (!window || window->destroyed) return NULL;

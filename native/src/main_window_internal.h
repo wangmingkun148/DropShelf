@@ -5,7 +5,6 @@
 //   main_fan.c      概览页底部最近关闭的置物架（一手牌），以及把牌拖出窗口
 //   main_actions.c  快速操作页：拖动更换操作、拖到底部删除
 //   main_dialogs.c  添加或编辑自定义操作、确认删除、晃动示范校准三个对话框
-// 与 C# 版的 MainWindow（及其各个分部文件）、SettingsViewModel 对应。
 #pragma once
 
 #include "main_window.h"
@@ -36,13 +35,12 @@ typedef enum MainPage
 #define STACK_ROOM 64.0f            // 牌底下留给其余几张牌的边
 #define SHEET_MAX_WIDTH 908.0f
 #define SHEET_RADIUS 12.0f
-/// 纸牌：设置页四周牌背纹样的宽度：翻牌、抽牌途中由背面的轮廓画出这一圈。
+// 纸牌：设置页四周牌背纹样的宽度：翻牌、抽牌途中由背面的轮廓画出这一圈。
 #define SHEET_BAND 10.0f
 #define TILE_RADIUS 8.0f
 #define MOTION_SECONDS 0.34
 #define MOTION_EASE EASE_OF(EASE_CUBIC_OUT)
 
-// 图标字形，与 C# 版 Tokens.xaml 里的相同。
 #define GLYPH_CLOSE L"\xE711"
 #define GLYPH_INFO L"\xE946"
 #define GLYPH_COPY L"\xE8C8"
@@ -86,7 +84,7 @@ typedef enum MainPage
 #define GLYPH_SWAP L"\xE8AB"
 #define GLYPH_VIEW L"\xE890"
 
-/// 一个设置页：一张圆角的牌，内容在牌里滚动。
+// 一个设置页：一张圆角的牌，内容在牌里滚动。
 typedef struct PageView
 {
     UiElement *host;        // 翻牌时整页的变换和裁剪放在它上面（坐标就是窗口的）
@@ -127,42 +125,41 @@ typedef struct MainShell
 } MainShell;
 
 extern MainShell main_shell;
-#define M (&main_shell)
 
-// ───────────── main_window.c ─────────────
+/* main_window.c */
 
-/// 页面那张牌静止时的位置。
+// 页面那张牌静止时的位置。
 GfxRect main_sheet_area(void);
-/// 页面内容（概览页）静止时的左右边。
+// 页面内容（概览页）静止时的左右边。
 void main_content_columns(float *left, float *right);
-/// 内容区的底色：窗口的底色上盖一层内容区的颜色。
+// 内容区的底色：窗口的底色上盖一层内容区的颜色。
 Color main_stage_background(void);
 void main_request_frame(void);
 void main_repaint(void);
 void main_relayout(void);
-/// 状态栏顶部的页面标题换成 page（PAGE_OVERVIEW 是概览）。
+// 状态栏顶部的页面标题换成 page（PAGE_OVERVIEW 是概览）。
 void main_set_panel_header(int page, bool animate);
-/// 概览页卡片和页面的名称、图标。
+// 概览页卡片和页面的名称、图标。
 StringId main_page_title(int page);
 const wchar_t *main_page_glyph(int page);
-/// 打开置物架：主窗口开着时放在它旁边。返回打开的置物架（可能是 NULL）。
+// 打开置物架：主窗口开着时放在它旁边。返回打开的置物架（可能是 NULL）。
 struct ShelfWindow *main_open_shelf(void);
 
-// ───────────── main_pages.c / main_overview.c ─────────────
+/* main_pages.c / main_overview.c */
 
-/// 建好概览页和四个设置页，放进 M。
+// 构建概览页与四个设置页并挂入 main_shell。
 void pages_build(void);
-/// 设置变了：开关、选项、说明文字都按现在的设置更新。
+// 设置变了：开关、选项、说明文字都按现在的设置更新。
 void pages_refresh(void);
 void pages_animate(double time);
-/// 概览页卡片的高度：窗口较高时拉长卡片填满页面，避免纵向留白。viewport 是概览页可见范围的高度。
-/// 卡片高度变了时返回 true，调用方要重新量一次概览页。
+// 概览页卡片的高度：窗口较高时拉长卡片填满页面，避免纵向留白。viewport 是概览页可见范围的高度。
+// 卡片高度变了时返回 true，调用方要重新量一次概览页。
 bool pages_update_card_height(float viewport, bool resized);
-/// 画概览页的一张卡片：matrix 把卡片从排版的位置变到现在的样子（翻牌时）。
+// 画概览页的一张卡片：matrix 把卡片从排版的位置变到现在的样子（翻牌时）。
 void pages_paint_tile_face(UiElement *tile, GfxMatrix matrix, float opacity);
-/// 主窗口关闭：还没保存的灵敏度立即保存，记着的元素都清掉。
+// 主窗口关闭：还没保存的灵敏度立即保存，记着的元素都清掉。
 void pages_close(void);
-/// 采用校准给出的灵敏度：立即保存，滑块随之移到新的位置。
+// 采用校准给出的灵敏度：立即保存，滑块随之移到新的位置。
 void pages_apply_calibration(int level);
 
 // main_pages.c 与 main_overview.c 之间的内部协作函数
@@ -176,76 +173,76 @@ void pages_overview_animate(double time);
 void pages_overview_close(void);
 UiElement *pages_overview_getting_started(void);
 
-// ───────────── main_flip.c ─────────────
+/* main_flip.c */
 
 void flip_open(int page);
 void flip_back(void);
-/// 窗口大小、缩放或状态变了：翻牌不再播完，直接摆到终点。
+// 窗口大小、缩放或状态变了：翻牌不再播完，直接摆到终点。
 void flip_cancel(void);
 bool flip_morphing(void);
 void flip_animate(double time);
-/// 画内容区：概览页、牌的边、设置页和翻牌中的卡片。
+// 画内容区：概览页、牌的边、设置页和翻牌中的卡片。
 void flip_paint_stage(double time);
-/// 窗口的鼠标事件先交给这里（按住卡片或设置页空白处横向拖动翻牌），返回 true 表示已处理。
+// 窗口的鼠标事件先交给这里（按住卡片或设置页空白处横向拖动翻牌），返回 true 表示已处理。
 bool flip_mouse(const UiMouseEvent *event);
-/// 按 Esc：拖动翻牌时退回起点。
+// 按 Esc：拖动翻牌时退回起点。
 bool flip_escape(void);
-/// 页面切换后的显示：当前页可见，其余隐藏，牌的边摆好。
+// 页面切换后的显示：当前页可见，其余隐藏，牌的边摆好。
 void flip_show_page(int page);
-/// 设置页里牌的边的元素（放在根元素里，接收光标和点击）。
+// 设置页里牌的边的元素（放在根元素里，接收光标和点击）。
 UiElement *flip_create_stack_layer(void);
-/// 排版变了：牌的边按页面那张牌的新位置摆。
+// 排版变了：牌的边按页面那张牌的新位置摆。
 void flip_layout_edges(void);
-/// 拖动翻牌时窗口失去鼠标（如切换了窗口）：退回起点。
+// 拖动翻牌时窗口失去鼠标（如切换了窗口）：退回起点。
 void flip_capture_lost(void);
 void flip_close(void);
 
-// ───────────── main_fan.c ─────────────
+/* main_fan.c */
 
 UiElement *fan_create(void);
-/// 最近关闭的置物架有变化：牌换成新的一组（沿用已有的牌）。
+// 最近关闭的置物架有变化：牌换成新的一组（沿用已有的牌）。
 void fan_refresh(bool reuse);
 void fan_animate(double time);
 bool fan_dragging(void);
 bool fan_escape(void);
-/// 主窗口关闭：拖到窗口外的卡牌窗口一起关掉。
+// 主窗口关闭：拖到窗口外的卡牌窗口一起关掉。
 void fan_close(void);
-/// 拖着卡牌在窗口里时画在最上层。
+// 拖着卡牌在窗口里时画在最上层。
 void fan_paint_ghost(double time);
 
-// ───────────── main_actions.c ─────────────
+/* main_actions.c */
 
-/// 快速操作页的“当前操作”和“更多操作”两块，放进 content。
+// 快速操作页的“当前操作”和“更多操作”两块，放进 content。
 void actions_build(UiElement *content);
 void actions_refresh(void);
 bool actions_dragging(void);
 bool actions_escape(void);
-/// 拖动操作卡片时底部的光效和跟随光标的卡片。
+// 拖动操作卡片时底部的光效和跟随光标的卡片。
 void actions_paint_overlay(double time);
 void actions_animate(double time);
 void actions_close(void);
-/// 把操作放到第 index 个位置；已在别的位置时两者互换。
+// 把操作放到第 index 个位置；已在别的位置时两者互换。
 void actions_assign_slot(int index, const wchar_t *id);
-/// 删除自定义操作，它所在的位置换成一个没用到的内置操作。
+// 删除自定义操作，它所在的位置换成一个没用到的内置操作。
 void actions_delete_custom(const wchar_t *id);
 
-// ───────────── main_dialogs.c ─────────────
+/* main_dialogs.c */
 
 UiElement *dialogs_create(void);
-/// 添加（action 为 NULL）或编辑自定义操作。
+// 添加（action 为 NULL）或编辑自定义操作。
 void dialogs_edit_action(const CustomAction *action);
-/// 确认删除自定义操作。
+// 确认删除自定义操作。
 void dialogs_confirm_delete(const CustomAction *action, const wchar_t *title);
 void dialogs_open_calibration(void);
 bool dialogs_open(void);
 bool dialogs_escape(void);
 void dialogs_refresh(void);
 void dialogs_animate(double time);
-/// 窗口的鼠标事件：校准练习区按住拖动。
+// 窗口的鼠标事件：校准练习区按住拖动。
 bool dialogs_mouse(const UiMouseEvent *event);
 void dialogs_close(void);
 
-// ───────────── 测试用 ─────────────
+/* 测试用 */
 // 测试按用户看到的样子检查各部分：只读出现在的状态，或拿到控件后像用户一样操作它。
 
 typedef enum PagesControl
@@ -276,15 +273,15 @@ typedef enum PagesControl
 } PagesControl;
 
 UiElement *pages_control(PagesControl control);
-/// 概览页卡片上的摘要、是不是大卡片的样式。
+// 概览页卡片上的摘要、是不是大卡片的样式。
 const wchar_t *pages_tile_summary(int page);
 bool pages_tile_is_tall(int page);
-/// 概览页卡片现在的高度。
+// 概览页卡片现在的高度。
 float pages_card_height(void);
-/// 灵敏度滑块下三个字（稳健、均衡、灵敏）现在的大小比例。
+// 灵敏度滑块下三个字（稳健、均衡、灵敏）现在的大小比例。
 float pages_sensitivity_label_scale(int index);
 
-/// 快速操作页：置物架上第 index 个位置的操作和位置名称，更多操作里的操作。
+// 快速操作页：置物架上第 index 个位置的操作和位置名称，更多操作里的操作。
 int actions_slot_count(void);
 const wchar_t *actions_slot_id(int index);
 StringId actions_slot_position(int index);
@@ -304,13 +301,13 @@ typedef enum DialogPart
 } DialogPart;
 
 UiElement *dialogs_part(DialogPart part);
-/// 校准：交上一次示范（和在练习区里拖着晃一次一样），返回是否记下了。
+// 校准：交上一次示范（和在练习区里拖着晃一次一样），返回是否记下了。
 bool dialogs_calibration_submit(const ShakeSample *samples, int count);
 int dialogs_calibration_done(void);
 int dialogs_calibration_recommended(void);
 
-/// 最近关闭的一手牌：牌数、每张牌对应的记录、牌上的缩略图数、叠放次序、是否被选出；
-/// identity 在牌沿用时保持不变，重新生成时换新。
+// 最近关闭的一手牌：牌数、每张牌对应的记录、牌上的缩略图数、叠放次序、是否被选出；
+// identity 在牌沿用时保持不变，重新生成时换新。
 int fan_card_count(void);
 const struct ShelfHistoryEntry *fan_card_entry(int index);
 int fan_card_thumbs(int index);

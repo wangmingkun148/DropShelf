@@ -28,7 +28,7 @@ static UiElement *content, *close_button;
 static UiElement *size_value, *modified_value;
 static int generation;
 
-// ───────────── 显示用的文字 ─────────────
+/* 显示用的文字 */
 
 static wchar_t *format_size(long long bytes)
 {
@@ -49,7 +49,7 @@ static wchar_t *format_time(time_t time)
     return wcs_dup(text);
 }
 
-/// 扩展名转成显示的类型：PDF、PNG；没有扩展名时就是“文件”。
+// 扩展名转成显示的类型：PDF、PNG；没有扩展名时就是“文件”。
 static wchar_t *type_text(const wchar_t *path)
 {
     if (path_is_directory(path)) return wcs_dup(S(STR_PropertiesFolder));
@@ -63,7 +63,7 @@ static wchar_t *type_text(const wchar_t *path)
     return str_file_type(extension);
 }
 
-/// 所有项目都在同一个文件夹里时返回它，否则返回 NULL（表示“多个位置”）。
+// 所有项目都在同一个文件夹里时返回它，否则返回 NULL（表示“多个位置”）。
 static wchar_t *common_folder(const StrList *paths)
 {
     if (paths->count == 0) return NULL;
@@ -82,9 +82,9 @@ static wchar_t *common_folder(const StrList *paths)
     return first;
 }
 
-// ───────────── 大小和修改时间 ─────────────
+/* 大小和修改时间 */
 
-/// 递归累加大小；符号链接只算链接本身，不跟进去。修改时间取其中最新的。
+// 递归累加大小；符号链接只算链接本身，不跟进去。修改时间取其中最新的。
 static void sum_path(const wchar_t *path, long long *total, time_t *latest, bool *seen)
 {
     char *native = utf8_from_wide(path, NULL);
@@ -154,7 +154,7 @@ static void size_done(void *data)
     free(job);
 }
 
-// ───────────── 界面 ─────────────
+/* 界面 */
 
 static void on_close(void *context)
 {
@@ -245,7 +245,7 @@ static void root_arrange(UiElement *element)
 
 static const UiElementType root_type = { .measure = root_measure, .arrange = root_arrange };
 
-// ───────────── 对外接口 ─────────────
+/* 对外接口 */
 
 bool properties_show(HWND owner, const StrList *paths, QuickActionResult *result)
 {

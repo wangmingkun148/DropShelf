@@ -1,5 +1,4 @@
 // 快速操作页：置物架上显示的几个位置和更多操作。把操作卡片拖到位置上替换或交换；自定义操作拖到窗口底部删除。
-// 和 C# 版 MainWindow.ActionDrag.cs、SettingsViewModel 里的快速操作部分对应。
 #include "main_window_internal.h"
 #include "lang.h"
 #include "quick_action.h"
@@ -10,7 +9,7 @@
 
 #define DRAG_THRESHOLD 4.0f
 #define DELETE_ZONE_HEIGHT 120.0f
-/// 内置操作拖进底部区域时最多陷进去的深度。
+// 内置操作拖进底部区域时最多陷进去的深度。
 #define LOCKED_SINK 28.0f
 
 typedef struct ActionCard
@@ -43,7 +42,7 @@ static bool ghost_visible, ghost_bouncing;
 static bool zone_custom;                // 拖着的是自定义操作（红色、可以删除），否则是内置操作（灰色）
 static wchar_t *ghost_glyph, *ghost_title;
 
-// ───────────── 修改设置 ─────────────
+/* 修改设置 */
 
 typedef struct AssignChange
 {
@@ -51,7 +50,7 @@ typedef struct AssignChange
     const wchar_t *id;
 } AssignChange;
 
-/// 把操作放到指定位置。已在其他位置的操作与原位置的操作互换，避免同一个操作出现两次。
+// 把操作放到指定位置。已在其他位置的操作与原位置的操作互换，避免同一个操作出现两次。
 static void change_assign(AppSettings *settings, void *context)
 {
     const AssignChange *change = context;
@@ -77,7 +76,7 @@ void actions_assign_slot(int index, const wchar_t *id)
     app_update_settings(change_assign, &change);
 }
 
-/// 删除自定义操作；它所在的位置原地换成一个没用到的内置操作，其他按钮不移动。
+// 删除自定义操作；它所在的位置原地换成一个没用到的内置操作，其他按钮不移动。
 static void change_delete(AppSettings *settings, void *context)
 {
     const wchar_t *id = context;
@@ -111,7 +110,7 @@ void actions_delete_custom(const wchar_t *id)
     free(copy);
 }
 
-// ───────────── 卡片 ─────────────
+/* 卡片 */
 
 static const GfxTextStyle glyph_style = { GFX_FONT_ICON, 20, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_START };
 static const GfxTextStyle title_style = { GFX_FONT_TEXT, 14, 400, false, true, GFX_ALIGN_CENTER, GFX_ALIGN_START };
@@ -336,7 +335,7 @@ static StringId slot_position(int index, int layout)
     }
 }
 
-/// 操作的布局、位置、自定义操作的内容和界面语言：变了才重建卡片。
+// 操作的布局、位置、自定义操作的内容和界面语言：变了才重建卡片。
 static wchar_t *build_key(const AppSettings *settings)
 {
     WStr key = {0};
@@ -427,7 +426,7 @@ void actions_build(UiElement *content)
     actions_refresh();
 }
 
-// ───────────── 拖动 ─────────────
+/* 拖动 */
 
 bool actions_dragging(void)
 {
@@ -498,7 +497,7 @@ static ActionCard *slot_at(float x, float y)
 
 static void update_drag(float x, float y)
 {
-    GfxSize size = ui_window_size(M->window);
+    GfxSize size = ui_window_size(main_shell.window);
     float zone_top = size.height - DELETE_ZONE_HEIGHT;
     // 内置操作拖进底部区域时像碰到弹性边界：越往下越拖不动，最多陷进去一小段。
     float follow_y = zone_custom || y <= zone_top ? y : zone_top + LOCKED_SINK * (1 - expf(-(y - zone_top) / LOCKED_SINK));
@@ -533,7 +532,7 @@ static void end_drag(bool apply)
     else if (zone)
     {
         // 内置操作在底部松手：跟随的卡片弹回区域上方并淡出。
-        GfxSize size = ui_window_size(M->window);
+        GfxSize size = ui_window_size(main_shell.window);
         float top = size.height - DELETE_ZONE_HEIGHT - 40;
         ghost_visible = true;
         ghost_bouncing = true;
@@ -579,12 +578,12 @@ void actions_animate(double time)
     if (running) main_request_frame();
 }
 
-/// 拖动快速操作时窗口底部发光：自定义操作为红色，拖进去后提示松开删除；内置操作为灰色，提示不能删除。
+// 拖动快速操作时窗口底部发光：自定义操作为红色，拖进去后提示松开删除；内置操作为灰色，提示不能删除。
 void actions_paint_overlay(double time)
 {
     (void)time;
     float zone = (float)zone_opacity.value;
-    GfxSize size = ui_window_size(M->window);
+    GfxSize size = ui_window_size(main_shell.window);
     if (zone > 0.001f)
     {
         Color color = zone_custom ? COLOR_RGB(0xE5, 0x00, 0x0F) : COLOR_RGB(0x80, 0x80, 0x80);
@@ -647,7 +646,7 @@ void actions_close(void)
     anim_set(&zone_opacity, 0);
 }
 
-// ───────────── 测试用 ─────────────
+/* 测试用 */
 
 int actions_slot_count(void)
 {

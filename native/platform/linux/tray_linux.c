@@ -126,7 +126,7 @@ static bool created;
 static unsigned menu_revision = 1;
 static wchar_t *hotkey_text_cache;   // 托盘标签里显示的快捷键
 
-/// 把宽字符串转成 UTF-8；没有时返回空串。
+// 把宽字符串转成 UTF-8；没有时返回空串。
 static char *narrow(const wchar_t *text)
 {
     if (!text) return g_strdup("");
@@ -156,7 +156,7 @@ static char *new_shelf_label(void)
     return result;
 }
 
-/// 找一个能用的托盘图标文件：装好的图标主题目录，或者开发目录里的原始 PNG。
+// 找一个能用的托盘图标文件：装好的图标主题目录，或者开发目录里的原始 PNG。
 static char *icon_path(void)
 {
     const char *name = "io.github.wangmingkun148.DropShelf.png";
@@ -200,9 +200,9 @@ static char *icon_path(void)
     return found;
 }
 
-/// IconPixmap 属性的值：32 位的 ARGB 像素，按尺寸从大到小给几个。
-/// 状态栏（quickshell 等）只在 IconName 为空时才看 IconPixmap，而 AppImage 里的图标
-/// 不在系统图标主题里，所以 IconName 留空，全靠这里。
+// IconPixmap 属性的值：32 位的 ARGB 像素，按尺寸从大到小给几个。
+// 状态栏（quickshell 等）只在 IconName 为空时才看 IconPixmap，而 AppImage 里的图标
+// 不在系统图标主题里，所以 IconName 留空，全靠这里。
 static GVariant *icon_pixmap(void)
 {
     GVariantBuilder builder;
@@ -254,7 +254,7 @@ static GVariant *icon_pixmap(void)
     return g_variant_builder_end(&builder);
 }
 
-// ───────────── 菜单 ─────────────
+/* 菜单 */
 
 static bool menu_item_exists(int id)
 {
@@ -279,7 +279,7 @@ static char *menu_label(int id)
     }
 }
 
-/// 一个菜单项的属性字典；请求了部分属性时只给这些。
+// 一个菜单项的属性字典；请求了部分属性时只给这些。
 static GVariant *menu_properties(int id, const char *const *requested, int requested_count)
 {
     GVariantBuilder builder;
@@ -329,7 +329,7 @@ static GVariant *menu_layout_item(int id, const char *const *requested, int requ
         g_variant_builder_end(&children));
 }
 
-/// 菜单里的一项被点了。
+// 菜单里的一项被点了。
 static void menu_event(int id)
 {
     switch (id)
@@ -483,7 +483,7 @@ static GVariant *on_menu_property(GDBusConnection *bus, const char *sender, cons
     return NULL;
 }
 
-// ───────────── 托盘图标 ─────────────
+/* 托盘图标 */
 
 static void activate_tray(void)
 {
@@ -549,9 +549,9 @@ static void tray_register(void)
     log_info(L"托盘图标已放上通知区域");
 }
 
-// ───────────── 通知 ─────────────
+/* 通知 */
 
-/// 发一条桌面通知；没有通知服务时安静地放弃。
+// 发一条桌面通知；没有通知服务时安静地放弃。
 static void send_notification(const wchar_t *title, const wchar_t *body)
 {
     GDBusConnection *bus = connection ? connection : g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
@@ -572,7 +572,7 @@ static void send_notification(const wchar_t *title, const wchar_t *body)
     g_free(wide_body);
 }
 
-// ───────────── 对外的接口 ─────────────
+/* 对外的接口 */
 
 void tray_create(HWND window, const TrayActions *tray_actions)
 {

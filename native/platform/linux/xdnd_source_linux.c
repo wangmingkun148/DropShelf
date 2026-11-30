@@ -21,29 +21,29 @@
 #include <unistd.h>
 #include <xcb/xcb.h>
 
-// ───────────── 自己当 X11 拖动源 ─────────────
+/* 自己当 X11 拖动源 */
 // 从置物架往 WPS 这类 XWayland 程序拖东西时，Hyprland 会把 Wayland 的拖动转成 Xdnd 发给对方，
 // 可是拖动期间它不让 X11 程序读任何 selection（连剪贴板都读不到），对方拿不到数据，只能退回
 // 粘贴剪贴板，或者干脆什么都不做。所以光标停在 XWayland 程序上时改成自己发 Xdnd：消息和数据
 // 都直接由我们给，不经过合成器。
 
-/// 光标在同一个 XWayland 窗口上停这么久，才把这次拖出接过来。
+// 光标在同一个 XWayland 窗口上停这么久，才把这次拖出接过来。
 #define TAKEOVER_DWELL_MICROSECONDS 250000
-/// 取消 GTK 的拖动以后等一会儿再发 XdndEnter：让 Hyprland 先把它的那次拖动收干净。
+// 取消 GTK 的拖动以后等一会儿再发 XdndEnter：让 Hyprland 先把它的那次拖动收干净。
 #define TAKEOVER_SETTLE_MICROSECONDS 160000
-/// 每隔多久重新看一眼光标底下还是不是原来那个窗口。
+// 每隔多久重新看一眼光标底下还是不是原来那个窗口。
 #define SOURCE_RECHECK_MICROSECONDS 200000
-/// 发过 XdndDrop 以后等 XdndFinished 的上限。
+// 发过 XdndDrop 以后等 XdndFinished 的上限。
 #define SOURCE_FINISH_TIMEOUT_MICROSECONDS 3000000
-/// 自己送太久（看不到按键状态时会这样）就不再挂着。
+// 自己送太久（看不到按键状态时会这样）就不再挂着。
 #define SOURCE_TIMEOUT_MICROSECONDS 30000000
-/// 放下以后隔多久送下一批：给接收方一点时间把上一批收完。
+// 放下以后隔多久送下一批：给接收方一点时间把上一批收完。
 #define BATCH_DELAY_MILLISECONDS 450
-/// 送下一批时等接收方回应 XdndPosition 的上限。
+// 送下一批时等接收方回应 XdndPosition 的上限。
 #define BATCH_ACCEPT_TIMEOUT_MICROSECONDS 1500000
-/// 一次最多排这么多批：选中的东西再多也不会一直送个不停。
+// 一次最多排这么多批：选中的东西再多也不会一直送个不停。
 #define MAXIMUM_BATCHES 16
-/// 发出 XdndDrop 以后对方取过哪些格式。
+// 发出 XdndDrop 以后对方取过哪些格式。
 #define DROP_TYPE_URI_LIST 1u
 #define DROP_TYPE_TEXT 2u
 #define DROP_TYPE_HTML 4u
@@ -109,7 +109,7 @@ static gboolean source_batch_start(gpointer data);
 static void served_clear_all(void);
 static GList *served_transfers;
 
-/// 排着队、主拖动放下后一批一批送出去的内容。
+// 排着队、主拖动放下后一批一批送出去的内容。
 typedef struct SourceBatch
 {
     char *uri_list;
@@ -132,7 +132,7 @@ static void source_batches_clear(void)
     while ((batch = g_queue_pop_head(&batches)) != NULL) source_batch_free(batch);
 }
 
-/// 撤掉还没送出的批次。report 时把置物架那次拖出的收尾补上（分批排着的时候收尾是推迟的）。
+// 撤掉还没送出的批次。report 时把置物架那次拖出的收尾补上（分批排着的时候收尾是推迟的）。
 static void source_batches_cancel(bool report)
 {
     bool pending = source.batch_timer != 0;
@@ -209,7 +209,7 @@ GBytes *xdnd_read_drag_image(const char *path, const char **mime)
     return g_bytes_new_take(buffer, length);
 }
 
-/// 路径里的特殊字节按 URI 的规矩转义：WPS 这类程序要的是能直接用的 file:// URI。
+// 路径里的特殊字节按 URI 的规矩转义：WPS 这类程序要的是能直接用的 file:// URI。
 static void append_uri_path(GString *out, const char *path)
 {
     static const char digits[] = "0123456789ABCDEF";
@@ -228,7 +228,7 @@ static void append_uri_path(GString *out, const char *path)
     }
 }
 
-/// 把一组路径做成 text/uri-list 和一行一条的纯文字。
+// 把一组路径做成 text/uri-list 和一行一条的纯文字。
 static void source_paths_build(const char *const *paths, int count, char **uri_list, char **text)
 {
     *uri_list = NULL;
@@ -413,7 +413,7 @@ static bool window_aware(xcb_window_t window)
     return aware;
 }
 
-/// 窗口标题（_NET_WM_NAME，没有就用 WM_NAME），调用方 free。Hyprland 报的标题就是从这里读的。
+// 窗口标题（_NET_WM_NAME，没有就用 WM_NAME），调用方 free。Hyprland 报的标题就是从这里读的。
 static wchar_t *window_title(xcb_window_t window)
 {
     xcb_atom_t names[2] = { xdnd_bridge.atoms.net_wm_name, XCB_ATOM_WM_NAME };
@@ -430,11 +430,11 @@ static wchar_t *window_title(xcb_window_t window)
     return NULL;
 }
 
-/// 位置和大小都对上才认：两份坐标都是屏幕坐标，差几个像素是窗口边框，差几十就说明不是同一个窗口。
+// 位置和大小都对上才认：两份坐标都是屏幕坐标，差几个像素是窗口边框，差几十就说明不是同一个窗口。
 #define TARGET_GEOMETRY_TOLERANCE 64
 
-/// 在 X 的顶层窗口里找光标下那个窗口：同一个程序可能开着好几个大小一样的窗口，先按标题认，再看大小。
-/// pid 也不一定靠得住（微信把自己的 _NET_WM_PID 写成了 22），对不上时再按位置和大小兜底。
+// 在 X 的顶层窗口里找光标下那个窗口：同一个程序可能开着好几个大小一样的窗口，先按标题认，再看大小。
+// pid 也不一定靠得住（微信把自己的 _NET_WM_PID 写成了 22），对不上时再按位置和大小兜底。
 static bool source_find_target(int pid, const RECT *rect, const wchar_t *title)
 {
     if (!xdnd_bridge.connection || !xdnd_bridge.screen || !rect) return false;
@@ -566,7 +566,7 @@ bool xdnd_source_assist_begin(void)
     return true;
 }
 
-/// 松手以后接收方可能还在读数据；等够了再放手，下一次拖动开始前也会立刻清掉。
+// 松手以后接收方可能还在读数据；等够了再放手，下一次拖动开始前也会立刻清掉。
 #define ASSIST_CLEAR_MICROSECONDS 5000000
 
 static gboolean assist_clear(gpointer data)
@@ -636,7 +636,7 @@ static void source_send_leave(void)
     source.have_point = false;
 }
 
-/// 光标在接收方窗口里的本地坐标 -> X 根坐标。缩放过的屏幕上两边的尺寸不一样，按比例折算。
+// 光标在接收方窗口里的本地坐标 -> X 根坐标。缩放过的屏幕上两边的尺寸不一样，按比例折算。
 static bool source_root_position(int *root_x, int *root_y)
 {
     POINT cursor;
@@ -710,7 +710,7 @@ static bool source_start(void)
     return true;
 }
 
-/// 排着的批次不再送了：清掉队列，把置物架那次拖出的收尾补上。
+// 排着的批次不再送了：清掉队列，把置物架那次拖出的收尾补上。
 static void source_batches_abort(void)
 {
     source_batches_cancel(false);
@@ -793,7 +793,7 @@ static void source_finish(bool dropped)
     ui_drag_taken_over_finished(action);
 }
 
-/// 送下一批：取出排在最前面的一批，重新和同一个窗口走一遍 Xdnd，不需要鼠标按键。
+// 送下一批：取出排在最前面的一批，重新和同一个窗口走一遍 Xdnd，不需要鼠标按键。
 static gboolean source_batch_start(gpointer data)
 {
     (void)data;
@@ -917,11 +917,11 @@ static void source_send_notify(xcb_selection_request_event_t *request, xcb_atom_
 }
 
 #define INCR_CHUNK_SIZE ((size_t)128 * 1024)
-/// 分段送时对方这么久没来取下一段，就当它不要了：放掉那份拷贝（最大是一整张图片）。
+// 分段送时对方这么久没来取下一段，就当它不要了：放掉那份拷贝（最大是一整张图片）。
 #define INCR_STALL_SECONDS 5
 #define INCR_MAX_TRANSFERS 8
 
-/// 正在分段（ICCCM 的 INCR）送给对方的数据：一次 X 请求塞不下时一段一段写。
+// 正在分段（ICCCM 的 INCR）送给对方的数据：一次 X 请求塞不下时一段一段写。
 typedef struct ServedTransfer
 {
     xcb_window_t requestor;
@@ -1291,7 +1291,6 @@ void xdnd_source_abort(void)
     if (!source.active && !source.starting) return;
     source_finish(false);
 }
-
 
 xcb_window_t xdnd_source_window(void)
 {

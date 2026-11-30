@@ -3,8 +3,8 @@
 
 #include "base.h"
 
-/// 写进注册表的命令："程序路径" --background。调用方负责 free。
+// 写进注册表的命令："程序路径" --background。调用方负责 free。
 wchar_t *startup_build_command(const wchar_t *executable);
 
-/// 打开或关闭开机启动。写入注册表失败时返回 false，已记入日志。
+// 打开或关闭开机启动。写入注册表失败时返回 false，已记入日志。
 bool startup_set_enabled(bool enabled);

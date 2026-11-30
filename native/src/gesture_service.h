@@ -14,21 +14,21 @@ typedef enum GestureEvent
     GESTURE_RELEASED            // 识别到手势后，按住的鼠标键被松开
 } GestureEvent;
 
-/// 开始监听。识别到手势时向 window 投递 message：wparam 是 gesture_event_pack 的结果，lparam 是光标位置。
+// 开始监听。识别到手势时向 window 投递 message：wparam 是 gesture_event_pack 的结果，lparam 是光标位置。
 bool gesture_service_start(HWND window, UINT message, int sensitivity);
 void gesture_service_stop(void);
 bool gesture_service_is_running(void);
 
 void gesture_service_set_sensitivity(int sensitivity);
 
-/// 选择用晃动、屏幕边缘停留或两者来呼出置物架（TRIGGER_*）。
+// 选择用晃动、屏幕边缘停留或两者来呼出置物架（TRIGGER_*）。
 void gesture_service_set_trigger(int trigger);
 void gesture_service_set_edge_dwell(int dwell);
 
-/// 屏蔽的应用在前台时暂停识别晃动和边缘停留。
+// 屏蔽的应用在前台时暂停识别晃动和边缘停留。
 void gesture_service_set_paused(bool paused);
 
-/// 消息参数的拆解。光标位置是屏幕物理像素，可能是负数。
+// 消息参数的拆解。光标位置是屏幕物理像素，可能是负数。
 GestureEvent gesture_message_event(WPARAM wparam);
 ScreenEdge gesture_message_edge(WPARAM wparam);
 POINT gesture_message_point(LPARAM lparam);

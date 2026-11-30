@@ -98,9 +98,9 @@ void task_delay(unsigned milliseconds, TaskDone done, void *data)
     if (!task_window || !SetTimer(task_window, (UINT_PTR)task, milliseconds ? milliseconds : 1, NULL)) free(task);
 }
 
-// ───────────── 图片处理线程 ─────────────
+/* 图片处理线程 */
 
-/// 一个单线程套间的工作线程和它的队列，按顺序做完排进来的工作。
+// 一个单线程套间的工作线程和它的队列，按顺序做完排进来的工作。
 typedef struct Worker
 {
     INIT_ONCE once;
@@ -111,7 +111,7 @@ typedef struct Worker
     const wchar_t *name;
 } Worker;
 
-/// 取缩略图（晚一点出现不影响操作）；压缩、转换图片（用户在等结果，可能要好几秒）另用一个，不和缩略图互相耽误。
+// 取缩略图（晚一点出现不影响操作）；压缩、转换图片（用户在等结果，可能要好几秒）另用一个，不和缩略图互相耽误。
 static Worker imaging = { INIT_ONCE_STATIC_INIT, {0}, {0}, NULL, NULL, NULL, L"图片处理线程" };
 static Worker long_imaging = { INIT_ONCE_STATIC_INIT, {0}, {0}, NULL, NULL, NULL, L"图片转换线程" };
 

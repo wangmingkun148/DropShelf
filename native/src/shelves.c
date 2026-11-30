@@ -1,4 +1,4 @@
-// 管理同时打开的多个置物架，并预先准备一个隐藏的窗口，让晃动后能立即弹出。和 C# 版的 ShelfManager 对应。
+// 管理所有已打开的置物架，并预热隐藏窗口以加快呼出。
 #include "shelf_window_internal.h"
 #include "shelf_card.h"
 #include "lang.h"
@@ -82,7 +82,7 @@ void shelves_on_closed(ShelfWindow *shelf)
     }
 }
 
-// ───────────── 备用窗口 ─────────────
+/* 备用窗口 */
 
 static bool any_busy(void)
 {
@@ -91,7 +91,7 @@ static bool any_busy(void)
     return false;
 }
 
-/// 创建窗口会占用界面线程一点时间，在动画或拖动途中进行会造成卡顿，所以等到空闲再创建。
+// 创建窗口会占用界面线程一点时间，在动画或拖动途中进行会造成卡顿，所以等到空闲再创建。
 static void prewarm_tick(void *data)
 {
     (void)data;
@@ -117,7 +117,7 @@ void shelves_prewarm(void)
     task_delay(600, prewarm_tick, NULL);
 }
 
-// ───────────── 打开 ─────────────
+/* 打开 */
 
 ShelfWindow *shelves_open_at(POINT center, bool by_gesture, bool activate, ScreenEdge edge)
 {
@@ -201,7 +201,7 @@ ShelfWindow *shelves_open_at_cursor(bool activate)
     return shelves_open_at(cursor, false, activate, EDGE_NONE);
 }
 
-/// 紧挨着 anchor 窗口的位置：放在右边，右边放不下就放左边，两边都不行时叠在它右侧靠里一点。
+// 紧挨着 anchor 窗口的位置：放在右边，右边放不下就放左边，两边都不行时叠在它右侧靠里一点。
 static POINT next_to(HWND anchor)
 {
     POINT center = {0};

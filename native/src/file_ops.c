@@ -10,7 +10,7 @@
 // 自己用的几个错误码：用 Windows 留给程序自定义的范围（第 29 位），彼此不能重复。
 #define ERROR_INTO_ITSELF 0x20000001u
 #define ERROR_CONTAINS_LINKS 0x20000002u
-/// move_one 的结果：已经完整复制到新位置，原来的却没能全部删掉；算成功，只标出原位置有残留。
+// move_one 的结果：已经完整复制到新位置，原来的却没能全部删掉；算成功，只标出原位置有残留。
 #define SOURCE_LEFT_BEHIND 0x20000003u
 
 static bool is_separator(wchar_t character)
@@ -18,7 +18,7 @@ static bool is_separator(wchar_t character)
     return character == L'\\' || character == L'/';
 }
 
-// ───────────── 路径 ─────────────
+/* 路径 */
 
 bool path_is_available(const wchar_t *path)
 {
@@ -72,7 +72,7 @@ wchar_t *path_trim_end_separator(const wchar_t *path)
 {
     wchar_t *trimmed = wcs_dup(path);
     size_t length = wcslen(trimmed);
-    // 根目录（C:\、\\server\share\ 之外的单个分隔符）不去掉，和 Path.TrimEndingDirectorySeparator 相同。
+    // 根目录（如 C:\、\\server\share\）保留末尾分隔符。
     while (length > 1 && is_separator(trimmed[length - 1]) && !(length == 3 && trimmed[1] == L':')) trimmed[--length] = 0;
     return trimmed;
 }
@@ -128,7 +128,7 @@ bool path_is_direct_child(const wchar_t *path, const wchar_t *folder)
     return child;
 }
 
-/// 把联接点和目录符号链接换成实际指向的位置：取最长的、存在的上级，交给系统解析，再接上后面还不存在的部分。
+// 把联接点和目录符号链接换成实际指向的位置：取最长的、存在的上级，交给系统解析，再接上后面还不存在的部分。
 static wchar_t *resolve_links(const wchar_t *path)
 {
     wchar_t *existing = full_trimmed(path);
@@ -218,7 +218,7 @@ wchar_t *persistent_output_directory(void)
     return directory;
 }
 
-// ───────────── 复制和移动 ─────────────
+/* 复制和移动 */
 
 static StringId message_for(DWORD error)
 {
@@ -235,14 +235,14 @@ static StringId message_for(DWORD error)
     }
 }
 
-/// 由系统复制，连同下载来源标记（Zone.Identifier 等备用数据流）、文件属性和修改时间一起保留。
+// 由系统复制，连同下载来源标记（Zone.Identifier 等备用数据流）、文件属性和修改时间一起保留。
 static DWORD copy_file(const wchar_t *source, const wchar_t *target)
 {
     return io_copy_file_ex(source, target, NULL, NULL, NULL, COPY_FILE_FAIL_IF_EXISTS) ? ERROR_SUCCESS : GetLastError();
 }
 
-/// 联接点和目录符号链接无法原样复制，跳过又会让移动后删掉源文件夹时丢失它们；扫描时一并检查，发现就在复制之前报错。
-/// OneDrive 等按需下载的文件夹也带重解析点属性，但是真正的文件夹，照常复制（见 find_data_is_link）。
+// 联接点和目录符号链接无法原样复制，跳过又会让移动后删掉源文件夹时丢失它们；扫描时一并检查，发现就在复制之前报错。
+// OneDrive 等按需下载的文件夹也带重解析点属性，但是真正的文件夹，照常复制（见 find_data_is_link）。
 static DWORD copy_directory(const wchar_t *source, const wchar_t *destination)
 {
     StrList directories = {0}, files = {0}, pending = {0};

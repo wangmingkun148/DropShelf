@@ -1,4 +1,4 @@
-// 第一次运行时的引导：五步，每步上面是一段循环播放的演示，下面是说明。和 C# 版 OnboardingWindow 对应，前四步演示的关键帧相同。
+// 首次运行引导窗口：五步循环动画演示与说明。
 // 最后一步问要不要观察文件夹；升级来的老用户只看这一步（onboarding_window_show_watch）。
 #include "onboarding_window.h"
 #include "app.h"
@@ -77,7 +77,7 @@ bool onboarding_window_is_watch_only(void)
     return window && watch_only;
 }
 
-// ───────────── 关键帧 ─────────────
+/* 关键帧 */
 
 typedef enum FrameKind { FRAME_DISCRETE, FRAME_LINEAR, FRAME_EASE } FrameKind;
 
@@ -93,7 +93,7 @@ typedef struct KeyFrame
 #define LINEAR(t, v) { (t), (v), FRAME_LINEAR, { 0 } }
 #define EASED(t, v, e) { (t), (v), FRAME_EASE, e }
 
-/// 和 WPF 的关键帧动画一样：离散的帧到点就跳，线性和缓动的帧从上一帧的值过渡过来；最后一帧之后停在最后的值。
+// 关键帧插值：离散帧到点跳变，线性/缓动帧从上一帧过渡，结束后停在末帧。
 static double keyframes(const KeyFrame *frames, int count, double time)
 {
     double value = frames[0].value, previous_time = 0;
@@ -121,7 +121,7 @@ static Ease cubic_in_out(void)
     return EASE_OF(EASE_CUBIC_IN_OUT);
 }
 
-// ───────────── 画演示的小零件 ─────────────
+/* 画演示的小零件 */
 
 static Color with_opacity(Color color, double opacity)
 {
@@ -129,7 +129,7 @@ static Color with_opacity(Color color, double opacity)
     return color;
 }
 
-/// 小置物架：预制的阴影，圆角 14（纸牌圆角 8，描置物架的边框色）。
+// 小置物架：预制的阴影，圆角 14（纸牌圆角 8，描置物架的边框色）。
 static void mini_shelf(GfxRect rect)
 {
     bool cards = theme_is_cards();
@@ -151,7 +151,7 @@ static void text(const wchar_t *value, GfxRect rect, float size, int weight, Col
     gfx_text_draw(value, rect, &style, color);
 }
 
-/// 一张小卡片（58 × 58，纸牌是圆角 4 的小牌），中间一个图标；绕中心转 angle 度。
+// 一张小卡片（58 × 58，纸牌是圆角 4 的小牌），中间一个图标；绕中心转 angle 度。
 static void mini_card(float center_x, float center_y, float size, const wchar_t *icon, float icon_size, float angle)
 {
     GfxRect rect = { center_x - size / 2, center_y - size / 2, center_x + size / 2, center_y + size / 2 };
@@ -163,7 +163,7 @@ static void mini_card(float center_x, float center_y, float size, const wchar_t 
     if (angle != 0) gfx_pop_transform();
 }
 
-/// 鼠标指针：白色填充、黑色描边。
+// 鼠标指针：白色填充、黑色描边。
 static void cursor(float x, float y)
 {
     static const float shape[] = { 0, 0, 0, 19, 4.6f, 14.4f, 7.8f, 21.4f, 11.2f, 19.9f, 8.1f, 13, 14, 13 };
@@ -176,7 +176,7 @@ static void cursor(float x, float y)
     gfx_polygon(points, 7, COLOR_WHITE, COLOR_BLACK, 1.2f);
 }
 
-/// 虚线框，圆角 10、4 3 的虚线。纸牌的放置区域（drop 为 true）是圆角 6、3 2 的短虚线，和置物架里拖入时的虚线牌一样。
+// 虚线框，圆角 10、4 3 的虚线。纸牌的放置区域（drop 为 true）是圆角 6、3 2 的短虚线，和置物架里拖入时的虚线牌一样。
 static void dashed(GfxRect rect, float radius, ThemeColor stroke, ThemeColor fill, float width, double opacity, bool drop)
 {
     bool short_dashes = drop && theme_is_cards();
@@ -185,10 +185,10 @@ static void dashed(GfxRect rect, float radius, ThemeColor stroke, ThemeColor fil
     gfx_stroke_rounded_dashed(rect, radius, with_opacity(theme_color(stroke), opacity), width, short_dashes ? 3.0f : 4.0f, short_dashes ? 2.0f : 3.0f);
 }
 
-// ───────────── 四步的演示 ─────────────
+/* 四步的演示 */
 
-/// 第 1 步：欢迎。和真实的置物架一样：左上角钉子和移动/复制切换，右上角菜单和关闭，堆叠下方是名称和数量。
-/// 选风格那一步：左边是简洁的置物架（列表），右边是纸牌的（一摞牌），选中的那一边描强调色的框。两边各按自己风格的颜色画。
+// 第 1 步：欢迎。和真实的置物架一样：左上角钉子和移动/复制切换，右上角菜单和关闭，堆叠下方是名称和数量。
+// 选风格那一步：左边是简洁的置物架（列表），右边是纸牌的（一摞牌），选中的那一边描强调色的框。两边各按自己风格的颜色画。
 static GfxRect look_panel(float x, float y, int look)
 {
     return look == LOOK_CARDS ? (GfxRect){ x + 296, y + 28, x + 296 + 220, y + 28 + 190 } : (GfxRect){ x + 36, y + 28, x + 36 + 220, y + 28 + 190 };
@@ -317,7 +317,7 @@ static void paint_step1(float x, float y, double time)
         glyph(actions[index], (GfxRect){ left + index * 34, footer_top, left + index * 34 + 34, shelf.bottom }, 14, theme_color(THEME_TEXT_PRIMARY));
 }
 
-/// 第 2 步：拖住并晃动，置物架弹出来。
+// 第 2 步：拖住并晃动，置物架弹出来。
 static void paint_step2(float x, float y, double time)
 {
     static const KeyFrame move[] = { LINEAR(0, 0), LINEAR(0.4, 0), LINEAR(0.58, -48), LINEAR(0.76, 46), LINEAR(0.94, -46), LINEAR(1.12, 44), LINEAR(1.32, 0) };
@@ -347,7 +347,7 @@ static void paint_step2(float x, float y, double time)
     cursor(x + 246 + 40 + offset, y + 96 + 38);
 }
 
-/// 第 3 步：放进来，再拖出去。
+// 第 3 步：放进来，再拖出去。
 static void paint_step3(float x, float y, double time)
 {
     KeyFrame in_x[] = { DISCRETE(0, 250), EASED(1.0, 0, cubic_in_out()) };
@@ -393,7 +393,7 @@ static void paint_step3(float x, float y, double time)
     }
 }
 
-/// 第 4 步：拖到底部 → 按钮栏向上展开成一排操作并点亮“压缩” → 放下后收起，压缩包留在置物架上并提示。
+// 第 4 步：拖到底部 → 按钮栏向上展开成一排操作并点亮“压缩” → 放下后收起，压缩包留在置物架上并提示。
 static void paint_step4(float x, float y, double time)
 {
     KeyFrame move_x[] = { DISCRETE(0, -150), EASED(1.0, 0, cubic_in_out()) };
@@ -494,8 +494,8 @@ static void paint_step4(float x, float y, double time)
     }
 }
 
-/// 第 5 步：新文件落进下载文件夹 → 右边缘探出置物架的一角（纸牌：斜着探出一张牌，牌角印着 1 和文档的花色）
-/// → 光标移过去，角再伸出一点 → 点一下，置物架带着文件伸出来。
+// 第 5 步：新文件落进下载文件夹 → 右边缘探出置物架的一角（纸牌：斜着探出一张牌，牌角印着 1 和文档的花色）
+// → 光标移过去，角再伸出一点 → 点一下，置物架带着文件伸出来。
 static void paint_step5(float x, float y, double time)
 {
     KeyFrame drop_y[] = { DISCRETE(0, -70), EASED(0.55, 0, EASE_OF(EASE_CUBIC_IN)) };
@@ -589,7 +589,7 @@ static void paint_step5(float x, float y, double time)
     }
 }
 
-/// 关闭了动画效果时各步演示停在这一刻：画面里该有的都在。第 5 步停在光标移到探出的角上。
+// 关闭了动画效果时各步演示停在这一刻：画面里该有的都在。第 5 步停在光标移到探出的角上。
 static const double still_frames[STEP_COUNT] = { 0, 0, 2, 1.3, 1.1, 1.8 };
 
 static double story_time(int index, double time)
@@ -601,7 +601,7 @@ static double story_time(int index, double time)
     return index == 0 ? elapsed : fmod(elapsed, LOOP_SECONDS);
 }
 
-// ───────────── 窗口 ─────────────
+/* 窗口 */
 
 static void update_step_text(void)
 {
@@ -643,7 +643,7 @@ static void update_step_text(void)
     ui_segmented_set_selected(look_choice, theme_look());
 }
 
-/// 换到第 next 步：旧的演示淡出、新的淡入，说明文字从前进的方向滑入，指示点变宽变色。第一次显示和关闭了动画效果时直接到位。
+// 换到第 next 步：旧的演示淡出、新的淡入，说明文字从前进的方向滑入，指示点变宽变色。第一次显示和关闭了动画效果时直接到位。
 static void show_step(int next)
 {
     int previous = step;
@@ -837,7 +837,7 @@ static void change_look(AppSettings *settings, void *context)
     settings->look = (int)(intptr_t)context;
 }
 
-/// 换风格要等这一轮消息处理完再做（换的时候整串窗口翻牌）。
+// 换风格要等这一轮消息处理完再做（换的时候整串窗口翻牌）。
 static void apply_look_choice(void *data)
 {
     if (window && (int)(intptr_t)data != app_settings()->look) app_update_settings(change_look, data);
@@ -849,7 +849,7 @@ static void on_look_choice(int index, void *context)
     task_post(apply_look_choice, (void *)(intptr_t)index);
 }
 
-/// 选风格那一步：点左右两边的预览也能选。
+// 选风格那一步：点左右两边的预览也能选。
 static void root_mouse(UiElement *element, const UiMouseEvent *event)
 {
     if (step != LOOK_STEP || event->kind != UI_MOUSE_UP || !event->inside || event->right_button) return;

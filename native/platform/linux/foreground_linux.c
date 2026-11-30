@@ -23,7 +23,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-/// 本程序自己的窗口不算“前台程序”。
+// 本程序自己的窗口不算“前台程序”。
 static const wchar_t *self_classes[] = { L"dropshelf", L"io.github.wangmingkun148.DropShelf" };
 
 static bool is_self(const wchar_t *name)
@@ -33,7 +33,7 @@ static bool is_self(const wchar_t *name)
     return false;
 }
 
-// ───────────── 解析（纯函数，测试用） ─────────────
+/* 解析（纯函数，测试用） */
 
 static const wchar_t *client_class(const JsonValue *client)
 {
@@ -42,7 +42,7 @@ static const wchar_t *client_class(const JsonValue *client)
     return name->string;
 }
 
-/// 有映射、没被隐藏的窗口才算“有窗口”。
+// 有映射、没被隐藏的窗口才算“有窗口”。
 static bool client_visible(const JsonValue *client)
 {
     const JsonValue *mapped = json_get(client, L"mapped");
@@ -163,7 +163,7 @@ void foreground_clients_at(const wchar_t *text, int x, int y, StrList *classes)
     json_free(value);
 }
 
-// ───────────── 监视 ─────────────
+/* 监视 */
 
 static StrList blocked;
 static bool is_blocked;
@@ -178,7 +178,7 @@ static char *request_clients(void)
     return hyprland_request("j/clients");
 }
 
-/// 问一次前台窗口，更新屏蔽状态；变了就告诉监听者。
+// 问一次前台窗口，更新屏蔽状态；变了就告诉监听者。
 static void update(void)
 {
     if (blocked.count == 0)
@@ -218,7 +218,7 @@ static void schedule_update(void)
     if (g_atomic_int_compare_and_exchange(&update_pending, 0, 1)) g_idle_add(update_idle, NULL);
 }
 
-/// 收 Hyprland 的事件流；只关心前台窗口变了，收到就重新问一次。
+// 收 Hyprland 的事件流；只关心前台窗口变了，收到就重新问一次。
 static void *watch_events(void *parameter)
 {
     (void)parameter;

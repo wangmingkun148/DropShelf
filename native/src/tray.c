@@ -156,7 +156,7 @@ static void on_menu_chosen(int id, void *context)
     }
 }
 
-/// 没有最近关闭的置物架时“最近关闭的置物架”是灰的。
+// 没有最近关闭的置物架时“最近关闭的置物架”是灰的。
 static void show_menu(int x, int y)
 {
     if (ui_menu_is_open()) return;

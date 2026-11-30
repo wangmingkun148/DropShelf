@@ -72,7 +72,7 @@ static GfxImage *scaled_image(const wchar_t *path, int size)
     return image;
 }
 
-// ───────────── 文件图标 ─────────────
+/* 文件图标 */
 // 图片可以给出真正的缩略图；别的文件没有统一的缩略图协议，用图标主题里按 MIME 类型找到的图标。
 // GTK 的图标主题要在主线程上查，这里自己按 freedesktop 的目录规则找文件，后台线程也能跑。
 

@@ -18,7 +18,7 @@
 #define MINIMUM_EDGE 32
 #define COMPRESS_MAXIMUM_PIXELS 40000000ll
 #define CONVERT_JPEG_QUALITY 92
-/// 转换不压缩尺寸，处理上限比压缩图片时宽：一亿像素以内原样转换，再大的在解码时缩小。
+// 转换不压缩尺寸，处理上限比压缩图片时宽：一亿像素以内原样转换，再大的在解码时缩小。
 #define CONVERT_MAXIMUM_PIXELS 100000000ll
 
 static const wchar_t *const image_extensions[] = {
@@ -39,7 +39,7 @@ bool image_is_path(const wchar_t *path)
     return false;
 }
 
-/// 网页和聊天软件普遍接受的格式；已经足够小时不需要转换。
+// 网页和聊天软件普遍接受的格式；已经足够小时不需要转换。
 static bool widely_supported(const wchar_t *path)
 {
     const wchar_t *extension = extension_of(path);
@@ -62,7 +62,7 @@ wchar_t *image_format_limit(long long maximum_bytes)
     return wcs_dup(text);
 }
 
-// ───────────── 读取 ─────────────
+/* 读取 */
 
 static int read_orientation(IWICBitmapFrameDecode *frame)
 {
@@ -90,7 +90,7 @@ static int read_orientation(IWICBitmapFrameDecode *frame)
     return orientation;
 }
 
-/// 在 source 后面接一步旋转或翻转；成功时换掉 source。
+// 在 source 后面接一步旋转或翻转；成功时换掉 source。
 static HRESULT apply_transform(IWICImagingFactory *factory, IWICBitmapSource **source, WICBitmapTransformOptions options)
 {
     IWICBitmapFlipRotator *rotator = NULL;
@@ -106,7 +106,7 @@ static HRESULT apply_transform(IWICImagingFactory *factory, IWICBitmapSource **s
     return S_OK;
 }
 
-/// 按 EXIF 方向值转正：2/4 为镜像，3 为旋转 180°，5–8 为旋转 90° 的组合（先转再左右翻转）。
+// 按 EXIF 方向值转正：2/4 为镜像，3 为旋转 180°，5–8 为旋转 90° 的组合（先转再左右翻转）。
 static HRESULT apply_orientation(IWICImagingFactory *factory, IWICBitmapSource **source, int orientation)
 {
     switch (orientation)
@@ -145,7 +145,7 @@ static HRESULT scale_to(IWICImagingFactory *factory, IWICBitmapSource **source, 
     return S_OK;
 }
 
-/// 透明部分铺白色（JPG 不支持透明）。按条带逐段转换，只需要几十行像素的临时缓冲区。
+// 透明部分铺白色（JPG 不支持透明）。按条带逐段转换，只需要几十行像素的临时缓冲区。
 static HRESULT flatten(IWICImagingFactory *factory, IWICBitmapSource **source)
 {
     IWICFormatConverter *converter = NULL;
@@ -203,7 +203,7 @@ static HRESULT flatten(IWICImagingFactory *factory, IWICBitmapSource **source)
     return S_OK;
 }
 
-/// 读取图片：按拍摄方向转正；flatten 时透明部分铺白色，否则保留透明。超大的图片在解码时就缩小到处理上限以内。
+// 读取图片：按拍摄方向转正；flatten 时透明部分铺白色，否则保留透明。超大的图片在解码时就缩小到处理上限以内。
 static HRESULT load(IWICImagingFactory *factory, const wchar_t *path, bool flatten_alpha, long long maximum_pixels, IWICBitmapSource **image)
 {
     *image = NULL;
@@ -248,7 +248,7 @@ static HRESULT load(IWICImagingFactory *factory, const wchar_t *path, bool flatt
     return S_OK;
 }
 
-// ───────────── 编码 ─────────────
+/* 编码 */
 
 static HRESULT reset_stream(IStream *stream)
 {
@@ -265,7 +265,7 @@ static unsigned long long stream_size(IStream *stream)
     return SUCCEEDED(IStream_Stat(stream, &stat, STATFLAG_NONAME)) ? stat.cbSize.QuadPart : 0;
 }
 
-/// 编码到 output 中，覆盖原有内容。quality 小于 0 时是 PNG。
+// 编码到 output 中，覆盖原有内容。quality 小于 0 时是 PNG。
 static HRESULT encode(IWICImagingFactory *factory, IWICBitmapSource *image, int quality, IStream *output)
 {
     HRESULT result = reset_stream(output);
@@ -307,7 +307,7 @@ static HRESULT encode(IWICImagingFactory *factory, IWICBitmapSource *image, int 
     return result;
 }
 
-/// 把缩放结果固定下来，之后多次编码不必每次重新缩放。
+// 把缩放结果固定下来，之后多次编码不必每次重新缩放。
 static HRESULT resize(IWICImagingFactory *factory, IWICBitmapSource **image, double ratio)
 {
     UINT width = 0, height = 0;
@@ -352,11 +352,11 @@ static long long probe_quality(void *context, int quality)
     return size;
 }
 
-/// 找出不超过上限的最高画质；最低画质仍然过大时按比例缩小后重试。两个缓冲区轮流使用，一个存目前最好的结果，另一个写新的候选。
-/// 返回装着结果的那个（另一个调用方照常释放）。
-/// 每编码一次都要处理整张图片，所以能省就省：画质按估计的位置去试（见 image_quality_search）；
-/// 缩小以后先试最低画质——尺寸是按“最低画质刚好放得下”算的，最高画质几乎不可能放得下，不值得先花一次去试，
-/// 它留在搜索范围里，真放得下时照样会选到。
+// 找出不超过上限的最高画质；最低画质仍然过大时按比例缩小后重试。两个缓冲区轮流使用，一个存目前最好的结果，另一个写新的候选。
+// 返回装着结果的那个（另一个调用方照常释放）。
+// 每编码一次都要处理整张图片，所以能省就省：画质按估计的位置去试（见 image_quality_search）；
+// 缩小以后先试最低画质——尺寸是按“最低画质刚好放得下”算的，最高画质几乎不可能放得下，不值得先花一次去试，
+// 它留在搜索范围里，真放得下时照样会选到。
 static IStream *encode_within_limit(IWICImagingFactory *factory, IWICBitmapSource *image, long long maximum_bytes, IStream *best, IStream *candidate,
     HRESULT *result)
 {
@@ -419,9 +419,9 @@ static IStream *encode_within_limit(IWICImagingFactory *factory, IWICBitmapSourc
     return SUCCEEDED(*result) ? found : NULL;
 }
 
-// ───────────── 保存 ─────────────
+/* 保存 */
 
-/// 先写到临时文件，写完再改名，不会留下写了一半的文件。
+// 先写到临时文件，写完再改名，不会留下写了一半的文件。
 static bool save_stream(IStream *stream, const wchar_t *directory, const wchar_t *output)
 {
     HGLOBAL memory = NULL;

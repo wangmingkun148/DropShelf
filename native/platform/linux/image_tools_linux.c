@@ -66,7 +66,7 @@ wchar_t *image_format_limit(long long maximum_bytes)
     return wcs_dup(text);
 }
 
-// ───────────── 读取 ─────────────
+/* 读取 */
 
 static bool is_file(const wchar_t *path)
 {
@@ -89,7 +89,7 @@ static bool file_size_of(const wchar_t *path, long long *size)
     return ok;
 }
 
-/// 读入图片，按 EXIF 方向转正；像素太多时在解码时缩小。
+// 读入图片，按 EXIF 方向转正；像素太多时在解码时缩小。
 static GdkPixbuf *load_image(const wchar_t *source, long long maximum_pixels)
 {
     char *native = utf8_from_wide(source, NULL);
@@ -122,7 +122,7 @@ static GdkPixbuf *load_image(const wchar_t *source, long long maximum_pixels)
     return image;
 }
 
-/// JPEG 不支持透明：先铺一层白底。
+// JPEG 不支持透明：先铺一层白底。
 static GdkPixbuf *flatten_for_jpeg(GdkPixbuf *image)
 {
     if (!gdk_pixbuf_get_has_alpha(image)) return g_object_ref(image);
@@ -134,9 +134,9 @@ static GdkPixbuf *flatten_for_jpeg(GdkPixbuf *image)
     return flat;
 }
 
-// ───────────── 编码 ─────────────
+/* 编码 */
 
-/// 编码成 JPEG（quality 1–100）或 PNG（quality < 0）。返回 g_malloc 的字节，调用方 g_free。
+// 编码成 JPEG（quality 1–100）或 PNG（quality < 0）。返回 g_malloc 的字节，调用方 g_free。
 static guchar *encode_image(GdkPixbuf *image, int quality, gsize *size)
 {
     *size = 0;
@@ -192,7 +192,7 @@ static long long probe_quality(void *context, int quality)
     return (long long)probe->candidate_size;
 }
 
-/// 找出不超过上限的最高画质；最低画质仍然过大时按比例缩小后重试。和 Windows 版同样的策略。
+// 找出不超过上限的最高画质；最低画质仍然过大时按比例缩小后重试。和 Windows 版同样的策略。
 static guchar *encode_within_limit(GdkPixbuf *image, long long maximum_bytes, gsize *result_size)
 {
     GdkPixbuf *current = g_object_ref(image);
@@ -260,9 +260,9 @@ static guchar *encode_within_limit(GdkPixbuf *image, long long maximum_bytes, gs
     return found;
 }
 
-// ───────────── 保存 ─────────────
+/* 保存 */
 
-/// 先写临时文件再改名，不会留下写了一半的文件。
+// 先写临时文件再改名，不会留下写了一半的文件。
 static bool save_bytes(const unsigned char *bytes, size_t size, const wchar_t *directory, const wchar_t *output)
 {
     wchar_t *temporary = path_available(directory, L".dropshelf-image", L".tmp");
@@ -295,7 +295,7 @@ static wchar_t *output_directory_for(const wchar_t *source, const wchar_t *reque
     return directory;
 }
 
-// ───────────── 对外接口 ─────────────
+/* 对外接口 */
 
 ImageStatus image_compress(const wchar_t *source, long long maximum_bytes, const wchar_t *output_directory, wchar_t **output)
 {

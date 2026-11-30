@@ -9,7 +9,7 @@ int shake_sensitivity_clamp(int value)
     return value < SHAKE_STEADY ? SHAKE_STEADY : value > SHAKE_RESPONSIVE ? SHAKE_RESPONSIVE : value;
 }
 
-// ───────────── 按时间排列的记录 ─────────────
+/* 按时间排列的记录 */
 
 static void queue_push(TimeQueue *queue, long long time, double distance)
 {
@@ -47,19 +47,19 @@ static void queue_clear(TimeQueue *queue)
     queue->count = 0;
 }
 
-// ───────────── 灵敏度 ─────────────
+/* 灵敏度 */
 
 static const GestureProfile steady_profile = { 88, 700, 6, 380, 1400 };
 static const GestureProfile balanced_profile = { 34, 153, 3, 180, 800 };
 static const GestureProfile responsive_profile = { 15, 70, 2, 100, 850 };
 
-/// 正好晃 required_reversals + 1 段时，每段平均要多远。
+// 正好晃 required_reversals + 1 段时，每段平均要多远。
 static double profile_amplitude(const GestureProfile *profile)
 {
     return profile->minimum_total_travel / (profile->required_reversals + 1);
 }
 
-/// 正好晃这么多段时，每段最多可以用多久。
+// 正好晃这么多段时，每段最多可以用多久。
 static double profile_segment_time(const GestureProfile *profile)
 {
     return profile->maximum_duration_milliseconds / (profile->required_reversals + 1.0);
@@ -87,9 +87,9 @@ static void profile_range(int sensitivity, const GestureProfile **from, const Ge
     }
 }
 
-/// 0–50 在稳健与均衡之间、50–100 在均衡与灵敏之间按比例取值，掉头次数和每段幅度都连续变化。
-/// 掉头次数不是整数时，取整后少掉的部分换成总距离：例如 3.5 次，要么掉头 4 次，要么掉头 3 次但每段晃得更远。
-/// 取整和 C# 的 Math.Round 一样，正好一半时取偶数（rint）。
+// 0–50 在稳健与均衡之间、50–100 在均衡与灵敏之间按比例取值，掉头次数和每段幅度都连续变化。
+// 掉头次数不是整数时，取整后少掉的部分换成总距离：例如 3.5 次，要么掉头 4 次，要么掉头 3 次但每段晃得更远。
+// 四舍六入五成双（rint）。
 GestureProfile gesture_profile_for(int sensitivity)
 {
     const GestureProfile *from, *to;
@@ -114,7 +114,7 @@ void shake_describe(int sensitivity, int *reversals, int *distance)
     *distance = (int)rint(mix(profile_amplitude(from), profile_amplitude(to), t));
 }
 
-// ───────────── 晃动 ─────────────
+/* 晃动 */
 
 void shake_detector_init(ShakeDetector *detector, int sensitivity)
 {
@@ -297,7 +297,7 @@ bool shake_detector_add_sample(ShakeDetector *detector, int x, int y, long long 
     return true;
 }
 
-// ───────────── 屏幕边缘停留 ─────────────
+/* 屏幕边缘停留 */
 
 void edge_dwell_init(EdgeDwellDetector *detector, int dwell_milliseconds)
 {
@@ -334,7 +334,7 @@ bool edge_dwell_update(EdgeDwellDetector *detector, ScreenEdge edge, int x, int 
     return true;
 }
 
-// ───────────── 按示范定灵敏度 ─────────────
+/* 按示范定灵敏度 */
 // 把每次示范原样交给识别器，看它最稳健能在哪一档触发，取几次里最吃力的那次再往灵敏方向留一点余量。
 // 用的就是平时识别晃动的那套判断，结果和实际使用一致。
 
@@ -349,7 +349,7 @@ bool shake_calibration_triggers(const ShakeSample *stroke, int count, int sensit
     return triggered;
 }
 
-/// 从最灵敏往稳健方向找，到第一个触发不了的为止。
+// 从最灵敏往稳健方向找，到第一个触发不了的为止。
 int shake_calibration_steadiest_level(const ShakeSample *stroke, int count)
 {
     int steadiest = -1;

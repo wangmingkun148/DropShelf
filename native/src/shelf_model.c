@@ -15,15 +15,15 @@
 #include <stdlib.h>
 #include <string.h>
 
-/// 交给别的程序的临时附件，关闭置物架后再留这么久（毫秒）。
+// 交给别的程序的临时附件，关闭置物架后再留这么久（毫秒）。
 #define TEMPORARY_FILE_GRACE (10u * 60 * 1000)
-/// 拖出后资源管理器可能还在后台移动大文件，过这么久再确认一次。
+// 拖出后资源管理器可能还在后台移动大文件，过这么久再确认一次。
 #define REMOVE_WHEN_GONE_DELAY 2500
 #define MAXIMUM_STEM_LENGTH 40
-/// 每次项目变化时预先解析最近的这么多个文件（拖出用的缓存能放 256 个）。
+// 每次项目变化时预先解析最近的这么多个文件（拖出用的缓存能放 256 个）。
 #define SHELF_PREFETCH_COUNT 64
 
-// ───────────── 基本 ─────────────
+/* 基本 */
 
 ShelfModel *shelf_model_new(const ShelfModelEvents *events)
 {
@@ -131,7 +131,7 @@ static void insert_item(ShelfModel *model, int index, ShelfItem *item)
     model->count++;
 }
 
-/// 从各个附带的记录里去掉这一项（拖出用的文件、等着移走的）。
+// 从各个附带的记录里去掉这一项（拖出用的文件、等着移走的）。
 static void forget_item(ShelfModel *model, ShelfItem *item)
 {
     for (int index = 0; index < model->drag_count; index++)
@@ -153,7 +153,7 @@ static void forget_item(ShelfModel *model, ShelfItem *item)
     item->selected = false;
 }
 
-/// 数量变了：空了就收起列表，再告诉窗口，最后按新的顶部三张和显示的行更新缩略图。
+// 数量变了：空了就收起列表，再告诉窗口，最后按新的顶部三张和显示的行更新缩略图。
 static void items_changed(ShelfModel *model)
 {
     if (model->count == 0 && model->expanded)
@@ -182,7 +182,7 @@ static void adopt_cache(ShelfModel *model, const wchar_t *directory)
     strlist_add(&model->caches, directory);
 }
 
-// ───────────── 文件夹统计 ─────────────
+/* 文件夹统计 */
 
 typedef struct MeasureJob
 {
@@ -196,7 +196,7 @@ typedef struct MeasureJob
     struct MeasureJob *next;
 } MeasureJob;
 
-/// 同时统计的文件夹不超过两个：一次拖入很多文件夹时不把磁盘占满。
+// 同时统计的文件夹不超过两个：一次拖入很多文件夹时不把磁盘占满。
 static MeasureJob *measure_queue_head, *measure_queue_tail;
 static int measuring;
 
@@ -265,7 +265,7 @@ static void measure_folder(ShelfModel *model, ShelfItem *item)
     start_measuring();
 }
 
-// ───────────── 放入 ─────────────
+/* 放入 */
 
 static bool has_value(const ShelfModel *model, const wchar_t *value, bool file_system)
 {
@@ -278,13 +278,13 @@ static bool has_value(const ShelfModel *model, const wchar_t *value, bool file_s
     return false;
 }
 
-/// 一次放入的项目达到这么多时，查重改用排好序的集合。
+// 一次放入的项目达到这么多时，查重改用排好序的集合。
 #define SORTED_FROM_COUNT 16
 
-/// 放入一批项目期间用来查重：置物架上已经有没有同样的路径（Windows 上不分大小写）或同样的文本、链接。
-/// 一两项时逐个比较就够了；一次放入几千个文件时逐个比较要比几百万次路径，界面会卡住，
-/// 所以数量多时先把已有的排好序，之后每项只比十几次。期间放入的用 value_index_add 记进去，
-/// 项目的 value 在这期间不能变。
+// 放入一批项目期间用来查重：置物架上已经有没有同样的路径（Windows 上不分大小写）或同样的文本、链接。
+// 一两项时逐个比较就够了；一次放入几千个文件时逐个比较要比几百万次路径，界面会卡住，
+// 所以数量多时先把已有的排好序，之后每项只比十几次。期间放入的用 value_index_add 记进去，
+// 项目的 value 在这期间不能变。
 typedef struct ValueIndex
 {
     const ShelfModel *model;
@@ -415,7 +415,7 @@ ShelfAddSummary shelf_model_add_files(ShelfModel *model, const StrList *paths)
     return summary;
 }
 
-// ───────────── 合并和拆分 ─────────────
+/* 合并和拆分 */
 
 int shelf_model_adopt(ShelfModel *model, ShelfItem *const *items, int count, ShelfModel *from)
 {
@@ -460,7 +460,7 @@ int shelf_model_adopt(ShelfModel *model, ShelfItem *const *items, int count, She
     return added;
 }
 
-// ───────────── 重新排序 ─────────────
+/* 重新排序 */
 
 void shelf_model_move(ShelfModel *model, ShelfItem *const *items, int count, int index)
 {
@@ -509,7 +509,7 @@ void shelf_model_move(ShelfModel *model, ShelfItem *const *items, int count, int
     items_changed(model);
 }
 
-// ───────────── 移除和撤销 ─────────────
+/* 移除和撤销 */
 
 ShelfRemoval *shelf_model_remove(ShelfModel *model, ShelfItem *const *items, int count)
 {
@@ -606,7 +606,7 @@ int shelf_model_restore(ShelfModel *model, const ShelfRemoval *removal, ShelfIte
     return count;
 }
 
-// ───────────── 文本和链接当文件用 ─────────────
+/* 文本和链接当文件用 */
 
 static bool is_shortcut(const ShelfItem *item)
 {
@@ -660,7 +660,7 @@ wchar_t *shelf_item_file_name(const ShelfItem *item)
     return wstr_take(&name);
 }
 
-/// 网址里的非 ASCII 字符按 UTF-8 转义，和 Uri.AbsoluteUri 一样能写进 ASCII 的快捷方式文件。
+// 将 URL 中的非 ASCII 字符按 UTF-8 百分号转义，以便写入 ASCII 快捷方式文件。
 static char *ascii_url(const wchar_t *url)
 {
     size_t utf8_length;
@@ -678,7 +678,7 @@ static char *ascii_url(const wchar_t *url)
     return result;
 }
 
-/// 写到 directory 里，同名时在名称后面加序号，不覆盖已有的文件。失败时返回 NULL。
+// 写到 directory 里，同名时在名称后面加序号，不覆盖已有的文件。失败时返回 NULL。
 static wchar_t *write_item_file(const ShelfItem *item, const wchar_t *directory)
 {
     wchar_t *name = shelf_item_file_name(item);
@@ -729,7 +729,7 @@ static wchar_t *write_item_file(const ShelfItem *item, const wchar_t *directory)
     return NULL;
 }
 
-/// 置物架自己的临时文件夹，放文本和链接转成的文件；和接收的临时附件一样，关闭后清理。
+// 置物架自己的临时文件夹，放文本和链接转成的文件；和接收的临时附件一样，关闭后清理。
 static const wchar_t *own_cache(ShelfModel *model)
 {
     if (model->own_cache && path_is_directory(model->own_cache)) return model->own_cache;
@@ -818,7 +818,7 @@ void shelf_model_write_for_drag(ShelfModel *model, ShelfItem *const *items, int 
     }
 }
 
-// ───────────── 拖出、打开、复制 ─────────────
+/* 拖出、打开、复制 */
 
 static void remove_shown(ShelfModel *model, ShelfItem *const *items, int count)
 {
@@ -1041,7 +1041,7 @@ void shelf_model_reveal(ShelfModel *model, ShelfItem *const *items, int count)
     if (!opened) notify(model, S(STR_CannotOpenFolder), false);
 }
 
-// ───────────── 快速操作 ─────────────
+/* 快速操作 */
 
 static int index_of_path(const ShelfModel *model, const wchar_t *path)
 {
@@ -1050,10 +1050,10 @@ static int index_of_path(const ShelfModel *model, const wchar_t *path)
     return -1;
 }
 
-// ───────────── 跟着改名和移动 ─────────────
+/* 跟着改名和移动 */
 
-/// 原来的路径找不到时，按文件标识找它现在的路径（在别处被改名，或在同一个磁盘里被移动）；
-/// 没有标识、进了回收站或找不到时返回 NULL。可以在后台线程上调用。
+// 原来的路径找不到时，按文件标识找它现在的路径（在别处被改名，或在同一个磁盘里被移动）；
+// 没有标识、进了回收站或找不到时返回 NULL。可以在后台线程上调用。
 static wchar_t *find_moved_path(ShelfItemKind kind, const wchar_t *path, const FileIdentity *identity)
 {
     if ((kind != ITEM_FILE && kind != ITEM_FOLDER) || !file_identity_valid(identity)) return NULL;
@@ -1073,8 +1073,8 @@ static bool is_leaving(const ShelfModel *model, const ShelfItem *item)
     return false;
 }
 
-/// 可以把项目换成新的路径：不在拖出途中（这期间不见了多半是被目标程序移走的）、项目还在置物架上、
-/// 不是拖出后正要移走的，新路径也没有别的项目占着。
+// 可以把项目换成新的路径：不在拖出途中（这期间不见了多半是被目标程序移走的）、项目还在置物架上、
+// 不是拖出后正要移走的，新路径也没有别的项目占着。
 static bool can_follow(const ShelfModel *model, const ShelfItem *item, const wchar_t *path)
 {
     return !model->dragging_out && shelf_model_contains(model, item) && !is_leaving(model, item) && index_of_path(model, path) < 0;
@@ -1099,7 +1099,7 @@ void shelf_model_relink(ShelfModel *model, ShelfItem *const *items, int count)
     if (any) changed(model, SHELF_CHANGED_ITEM_TEXT);
 }
 
-/// 移动之后，置物架上的项目跟着指向新位置；缩略图、大小这些不变。
+// 移动之后，置物架上的项目跟着指向新位置；缩略图、大小这些不变。
 static void apply_moves(ShelfModel *model, const StrList *sources, const StrList *destinations)
 {
     bool any = false;
@@ -1120,7 +1120,7 @@ static void apply_moves(ShelfModel *model, const StrList *sources, const StrList
     if (any) changed(model, SHELF_CHANGED_ITEM_TEXT);
 }
 
-/// 用处理后的文件替换置物架中的原项目；原项目不在置物架上时（直接拖到按钮上）把新文件放进来。
+// 用处理后的文件替换置物架中的原项目；原项目不在置物架上时（直接拖到按钮上）把新文件放进来。
 static void apply_replacements(ShelfModel *model, const StrList *sources, const StrList *outputs)
 {
     StrList additions = {0};
@@ -1304,7 +1304,7 @@ void shelf_model_run_action_on_dropped(ShelfModel *model, const QuickAction *act
     run_core(model, action, &paths, temporary, owner, finished, context);
 }
 
-// ───────────── 检查是否还在 ─────────────
+/* 检查是否还在 */
 
 typedef struct AvailabilityCheck
 {
@@ -1400,7 +1400,7 @@ void shelf_model_refresh_availability_in_background(ShelfModel *model)
     task_run(availability_work, availability_done, check);
 }
 
-// ───────────── 显示 ─────────────
+/* 显示 */
 
 wchar_t *shelf_model_title(const ShelfModel *model)
 {
@@ -1446,7 +1446,7 @@ wchar_t *shelf_model_stack_detail(ShelfModel *model)
     return total > 0 ? format_size(total) : wcs_dup(L"");
 }
 
-// ───────────── 缩略图 ─────────────
+/* 缩略图 */
 
 typedef struct ThumbnailRequest
 {

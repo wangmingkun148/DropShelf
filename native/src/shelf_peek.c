@@ -153,14 +153,14 @@ static unsigned next_random(void)
     return state;
 }
 
-// ───────────── 画 ─────────────
+/* 画 */
 
 typedef struct Pose
 {
     float x, y, angle;          // 小置物架（或牌）的中心（窗口里的 DIP）和转角（度，顺时针为正）
 } Pose;
 
-/// 简洁：小置物架现在的位置。先按贴右边、露出下面的角算，再按实际的边和角镜像。
+// 简洁：小置物架现在的位置。先按贴右边、露出下面的角算，再按实际的边和角镜像。
 static Pose shelf_pose(const Peek *peek, GfxSize size)
 {
     float a = SHELF_WIDTH / 2, b = SHELF_HEIGHT / 2, r = RADIUS;
@@ -189,7 +189,7 @@ static Pose shelf_pose(const Peek *peek, GfxSize size)
     return pose;
 }
 
-/// 纸牌：牌的中心放在屏幕边缘外面，露出靠里的那一截。
+// 纸牌：牌的中心放在屏幕边缘外面，露出靠里的那一截。
 static Pose card_pose(const Peek *peek, GfxSize size)
 {
     float visible = (float)peek->slide.value * PEEK_WIDTH + (float)peek->hover.value * CARD_HOVER_EXTRA;
@@ -217,7 +217,7 @@ static void draw_fitted(GfxImage *image, float center_x, float center_y, float b
     gfx_draw_image(image, (GfxRect){ center_x - width / 2, center_y - height / 2, center_x + width / 2, center_y + height / 2 }, 1);
 }
 
-/// 简洁：数量（两个以上才显示），正着写，跟着置物架走。
+// 简洁：数量（两个以上才显示），正着写，跟着置物架走。
 static void paint_badge(const Peek *peek, float center_x, float center_y)
 {
     if (peek->paths.count < 2) return;
@@ -263,7 +263,7 @@ static void paint_shelf_corner(const Peek *peek, GfxSize size)
     paint_badge(peek, badge_x, badge_y);
 }
 
-/// 牌面：中间是最新那个文件的缩略图（露出来多少算多少），没有缩略图时是文档图标。
+// 牌面：中间是最新那个文件的缩略图（露出来多少算多少），没有缩略图时是文档图标。
 static void paint_card_picture(const Peek *peek, GfxRect card)
 {
     GfxRect area = { card.left + 7, card.top + 20, card.right - 7, card.bottom - 16 };
@@ -276,7 +276,7 @@ static void paint_card_picture(const Peek *peek, GfxRect card)
     gfx_text_draw(L"\xE8A5", area, &style, theme_color(THEME_TEXT_SECONDARY));
 }
 
-/// 牌角印在露出来的那一侧：张数在上、花色在下。来了新文件时数字从下面滚上来。
+// 牌角印在露出来的那一侧：张数在上、花色在下。来了新文件时数字从下面滚上来。
 static void paint_card_corner(const Peek *peek, GfxRect card)
 {
     wchar_t rank[8];
@@ -314,7 +314,7 @@ static void peek_paint(UiWindow *target, void *context, double time)
     gfx_pop_layer();
 }
 
-// ───────────── 计时 ─────────────
+/* 计时 */
 
 static void start_timer(Peek *peek, DWORD milliseconds)
 {
@@ -335,7 +335,7 @@ static void forget_icon(Peek *peek)
     peek->icon = NULL;
 }
 
-/// 缩略图读完时用：低 3 位是第几个角，其余是读的时候那个角的 icon_generation。
+// 缩略图读完时用：低 3 位是第几个角，其余是读的时候那个角的 icon_generation。
 static void icon_loaded(GfxImage *image, void *context)
 {
     uintptr_t value = (uintptr_t)context;
@@ -400,7 +400,7 @@ void shelf_peek_dismiss(void)
     for (int index = 0; index < SHELF_PEEK_MAXIMUM; index++) dismiss(&peeks[index]);
 }
 
-// ───────────── 窗口 ─────────────
+/* 窗口 */
 
 static void peek_animate(UiWindow *target, void *context, double time)
 {
@@ -501,7 +501,7 @@ static bool ensure_window(Peek *peek)
     return peek->window != NULL;
 }
 
-/// 全屏游戏、演示、锁屏时不打扰。
+// 全屏游戏、演示、锁屏时不打扰。
 static bool user_is_busy(void)
 {
     QUERY_USER_NOTIFICATION_STATE state;
@@ -516,7 +516,7 @@ static double scale_of(HMONITOR monitor)
     return GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi_x, &dpi_y) == S_OK && dpi_x > 0 ? dpi_x / 96.0 : 1.0;
 }
 
-/// 新探出的角放在哪里：已经有角探出着时贴同一条边，否则贴光标那一侧；和光标一样高，被别的角占着时挪到最近的空处。
+// 新探出的角放在哪里：已经有角探出着时贴同一条边，否则贴光标那一侧；和光标一样高，被别的角占着时挪到最近的空处。
 static void place(Peek *peek)
 {
     POINT cursor = { 0, 0 };
@@ -607,7 +607,7 @@ static void add_to(Peek *peek, const StrList *added)
     show(peek);
 }
 
-/// 空着的角：先找没在用的，再找正在缩回的（直接收起、清空，重新探出）。
+// 空着的角：先找没在用的，再找正在缩回的（直接收起、清空，重新探出）。
 static Peek *free_peek(void)
 {
     for (int index = 0; index < SHELF_PEEK_MAXIMUM; index++)
@@ -686,7 +686,7 @@ void shelf_peek_add(const StrList *added)
     deliver(added);
 }
 
-/// 角现在的样子（屏幕像素的中心、DIP 的大小和转角），置物架从这里转出来。
+// 角现在的样子（屏幕像素的中心、DIP 的大小和转角），置物架从这里转出来。
 static ShelfPopOrigin pop_origin(Peek *peek)
 {
     RECT rect = {0};

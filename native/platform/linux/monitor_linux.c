@@ -1,5 +1,4 @@
 // 显示器和工作区的 Win32 形状垫片。GTK 只知道每台显示器的位置和缩放；
-// 工作区里被面板/停靠栏占掉的部分（Windows 的 rcWork）在 Wayland 上要问合成器，M2 接 Hyprland IPC 后再扣掉。
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
@@ -114,8 +113,8 @@ void ui_pointer_seen_global(int x, int y)
     pointer_known = true;
 }
 
-/// 开发时用 DROPSHELF_POINTER=x,y 强制指定光标位置：可以把测试用的窗口放到指定的显示器上，
-/// 不用真的把鼠标移过去。设了它就不再问 Hyprland。
+// 开发时用 DROPSHELF_POINTER=x,y 强制指定光标位置：可以把测试用的窗口放到指定的显示器上，
+// 不用真的把鼠标移过去。设了它就不再问 Hyprland。
 static bool pointer_from_environment(POINT *point)
 {
     static bool checked;

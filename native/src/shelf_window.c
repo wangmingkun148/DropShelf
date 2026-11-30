@@ -18,8 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-
-// ───────────── 尺寸 ─────────────
+/* 尺寸 */
 
 static float resolve_width(int size)
 {
@@ -31,14 +30,14 @@ float shelf_width_for(int size)
     return resolve_width(size);
 }
 
-/// 缩略图堆叠区域的高度，按宽度等比计算（Math.Round 恰好一半时取偶数）。
+// 缩略图堆叠区域高度，按宽度等比四舍六入五成双计算。
 static float resolve_stack_height(int size)
 {
     return (float)rint(resolve_width(size) * 0.66);
 }
 
 #ifdef LOOK_VARIANT_CARDS
-// ───────────── 平铺的格子，和 C# style 版的 CardGridPanel 相同 ─────────────
+/* 平铺的格子 */
 
 int shelf_grid_columns_for(float width)
 {
@@ -210,9 +209,9 @@ void shelf_repaint(ShelfWindow *shelf)
     if (shelf && shelf->ui) ui_window_invalidate(shelf->ui);
 }
 
-// ───────────── 文字 ─────────────
+/* 文字 */
 
-/// 一行文字的高度（按字号和粗细缓存）。
+// 一行文字的高度（按字号和粗细缓存）。
 float shelf_line_height(float size, int weight)
 {
     typedef struct LineHeight { float size; int weight; float height; } LineHeight;
@@ -234,11 +233,11 @@ float shelf_text_width(const wchar_t *text, float size, int weight, GfxFont font
     return gfx_text_measure(text, &style, 0).width;
 }
 
-// ───────────── 排版 ─────────────
+/* 排版 */
 
 CardPose shelf_card_home(int card)
 {
-    // XAML 里三张牌的位置：最上面一张不转，第二张转 7° 往右挪，最下面一张转 -10° 往左挪；中心 = 左上角 + 42 + 平移。
+    // 三张牌叠放姿态：顶牌不转，中牌右偏 7°，底牌左偏 -10°。
     static const CardPose homes[3] = {
 #ifdef LOOK_VARIANT_CARDS
         { 48 + 32, 12 + 43, 0, 1, 1 },
@@ -367,7 +366,7 @@ void shelf_visible_tiles(ShelfWindow *shelf, int *first, int *last)
     if (*last > count - 1) *last = count - 1;
 }
 
-/// 平铺里牌右上角的移除按钮：墨色小圆，伸出牌角 7。
+// 平铺里牌右上角的移除按钮：墨色小圆，伸出牌角 7。
 GfxRect shelf_tile_remove_rect(GfxRect card)
 {
     return shelf_rect_of(card.right - 11, card.top - 7, 18, 18);
@@ -600,7 +599,7 @@ void shelf_layout(ShelfWindow *shelf)
     layout_toast(shelf);
 }
 
-// ───────────── 视图 ─────────────
+/* 视图 */
 
 static void refresh_posted(void *data)
 {
@@ -618,8 +617,8 @@ void shelf_request_refresh(ShelfWindow *shelf)
     task_post(refresh_posted, shelf_window_retain(shelf));
 }
 
-/// 数量或视图变化后更新界面：只是切换了堆叠和列表时播放切换动画，刚拖入文件时播放落下的动画。
-/// 列表里多了几行、窗口要变高时先平滑长高再落下；列表里移除之后先补位，窗口等补完再变小。
+// 数量或视图变化后更新界面：只是切换了堆叠和列表时播放切换动画，刚拖入文件时播放落下的动画。
+// 列表里多了几行、窗口要变高时先平滑长高再落下；列表里移除之后先补位，窗口等补完再变小。
 void shelf_refresh_views(ShelfWindow *shelf)
 {
     bool switched = !shelf->count_changed && shelf->shown_expanded != shelf->model->expanded;
@@ -726,7 +725,7 @@ static void on_model_changed(void *context, ShelfChange change)
     }
 }
 
-// ───────────── 窗口 ─────────────
+/* 窗口 */
 
 static void on_activated(UiWindow *window, void *context, bool active)
 {
@@ -905,9 +904,9 @@ bool shelf_window_is_animating(const ShelfWindow *shelf)
 #endif
 }
 
-// ───────────── 由牌替置物架出场 ─────────────
+/* 由牌替置物架出场 */
 
-/// 出场的牌落定：置物架现身。
+// 出场的牌落定：置物架现身。
 static void entrance_finished(void *context)
 {
     ShelfWindow *shelf = context;
@@ -970,7 +969,7 @@ void shelf_cancel_card(ShelfWindow *shelf)
     shelf->card = NULL;
 }
 
-/// 以 center 为中心、完整落在那个显示器的工作区内；跨缩放比例不同的显示器时按实际大小再放一次。
+// 以 center 为中心、完整落在那个显示器的工作区内；跨缩放比例不同的显示器时按实际大小再放一次。
 static void center_on(ShelfWindow *shelf, POINT center)
 {
     float width, height;
@@ -1085,7 +1084,7 @@ void shelf_window_add_paths(ShelfWindow *shelf, const StrList *paths)
     shelf_add_paths(shelf, paths);
 }
 
-// ───────────── 换风格 ─────────────
+/* 换风格 */
 
 void shelf_window_leave_look(ShelfWindow *shelf)
 {

@@ -21,11 +21,11 @@ Color color_with_alpha(Color color, uint8_t alpha)
 
 static uint8_t mix_channel(uint8_t from, uint8_t to, double amount)
 {
-    // 与 C# 的 Math.Round 一样，恰好一半时取偶数。
+    // 四舍六入五成双。
     return (uint8_t)rint(from + (to - from) * amount);
 }
 
-/// 只混合 RGB，结果不透明。
+// 只混合 RGB，结果不透明。
 static Color mix(Color from, Color to, double amount)
 {
     return COLOR_RGB(mix_channel(from.r, to.r, amount), mix_channel(from.g, to.g, amount), mix_channel(from.b, to.b, amount));
@@ -59,7 +59,7 @@ Color color_lerp(Color from, Color to, double amount)
     return result;
 }
 
-// ───────────── 强调色 ─────────────
+/* 强调色 */
 
 AccentPalette accent_palette_default(void)
 {
@@ -87,7 +87,7 @@ AccentPalette accent_palette_from_color(Color color)
     };
 }
 
-// ───────────── 对比度 ─────────────
+/* 对比度 */
 
 static double luminance_channel(uint8_t value)
 {
@@ -126,7 +126,7 @@ Color color_ensure_contrast(Color color, Color background, double ratio, bool li
     return current;
 }
 
-// ───────────── 调色板 ─────────────
+/* 调色板 */
 
 typedef struct NeutralColor
 {
@@ -219,7 +219,7 @@ static Color color_from_argb(uint32_t value)
     return COLOR_ARGB((uint8_t)(value >> 24), (uint8_t)(value >> 16), (uint8_t)(value >> 8), (uint8_t)value);
 }
 
-/// 先垫一层透明度为 shade 的黑，再铺一层透明度为 alpha 的 color，合成为一种半透明色。
+// 先垫一层透明度为 shade 的黑，再铺一层透明度为 alpha 的 color，合成为一种半透明色。
 static Color tint(Color color, double alpha, double shade)
 {
     double total = 1 - (1 - shade) * (1 - alpha);
@@ -295,7 +295,7 @@ void theme_build_patterns(bool dark, const Color palette[THEME_COLOR_COUNT], The
     patterns[THEME_PATTERN_TABLE] = (ThemePattern){ THEME_PATTERN_LATTICE, palette[THEME_TABLE_FILL], color_with_alpha(COLOR_WHITE, dark ? 0x0F : 0x12), 12 };
 }
 
-// ───────────── 当前主题 ─────────────
+/* 当前主题 */
 
 typedef struct Listener
 {
@@ -320,7 +320,7 @@ static const wchar_t *const accent_presets[] = {
     L"#0078D4", L"#8764B8", L"#C239B3", L"#E74856", L"#CA5010", L"#498205", L"#038387", L"#68768A"
 };
 
-/// 纸牌的默认强调色是钴蓝，色板里就不再放 Windows 默认的蓝色。
+// 纸牌的默认强调色是钴蓝，色板里就不再放 Windows 默认的蓝色。
 static int first_preset(void)
 {
     return current_look == LOOK_CARDS ? 1 : 0;

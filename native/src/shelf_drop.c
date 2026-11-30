@@ -27,7 +27,7 @@
 #define TILES_COLLAPSE_DURATION 0.240
 #define HOVER_DURATION 0.140
 
-// ───────────── 拖入 ─────────────
+/* 拖入 */
 
 #ifdef _WIN32
 static DWORD preferred_effect(DWORD allowed)
@@ -55,7 +55,7 @@ static void ease_to(Anim *anim, double to, double duration, bool animate)
     else if (anim->value != to || anim->running) anim_start(anim, to, duration, EASE_OF(EASE_CUBIC_OUT));
 }
 
-/// 展开时快速操作从按钮栏向上长高并淡入，按钮栏同时淡出。
+// 展开时快速操作从按钮栏向上长高并淡入，按钮栏同时淡出。
 static void apply_tiles(ShelfWindow *shelf, bool expanded, double duration)
 {
     bool has_actions = shelf->actions.count > 0;
@@ -97,7 +97,7 @@ void shelf_set_hovered_action(ShelfWindow *shelf, int action, bool force)
 }
 
 #ifdef _WIN32
-/// 拖到哪张卡片上（四周多留 3）；卡片没展开时是 -1。
+// 拖到哪张卡片上（四周多留 3）；卡片没展开时是 -1。
 static int hit_test_tiles(ShelfWindow *shelf, float x, float y)
 {
     if (!shelf->tiles_expanded) return -1;
@@ -217,7 +217,7 @@ static ShelfWindow *target_shelf(IDropTarget *self)
     return ((struct ShelfDropTarget *)self)->shelf;
 }
 
-/// 屏幕上的点换成窗口里的位置（DIP）。
+// 屏幕上的点换成窗口里的位置（DIP）。
 static void client_point(ShelfWindow *shelf, POINTL point, float *x, float *y)
 {
     POINT client = { point.x, point.y };
@@ -481,9 +481,9 @@ void shelf_revoke_drop_target(ShelfWindow *shelf)
     shelf->drag_data = NULL;
 }
 
-// ───────────── 拖出 ─────────────
+/* 拖出 */
 
-/// 拖出：被拖的牌或行变淡，取消或留在置物架上时恢复，移走的由移除动画接着淡出。
+// 拖出：被拖的牌或行变淡，取消或留在置物架上时恢复，移走的由移除动画接着淡出。
 void shelf_begin_drag_out(ShelfWindow *shelf, ShelfItem **items, int count)
 {
     ShelfModel *model = shelf->model;
@@ -608,7 +608,7 @@ static DropContentKind classify_drop(GdkDrop *drop)
     return DROP_NONE;
 }
 
-/// 文件列表里的本地路径放进 paths；网页一类的地址没有本地路径，放进 uris 当链接。
+// 文件列表里的本地路径放进 paths；网页一类的地址没有本地路径，放进 uris 当链接。
 static void add_file_paths(GdkFileList *list, StrList *paths, StrList *uris)
 {
     GSList *files = gdk_file_list_get_files(list);
@@ -675,7 +675,7 @@ void shelf_receive_text_at(ShelfWindow *shelf, const wchar_t *text, float x, flo
     shelf_received(result, receive);
 }
 
-/// 浏览器拖来的网页地址（链接、网页图片的地址）：没有本地文件，当成链接放进去。
+// 浏览器拖来的网页地址（链接、网页图片的地址）：没有本地文件，当成链接放进去。
 static void receive_links_at(ShelfWindow *shelf, const StrList *uris, float x, float y)
 {
     if (uris->count == 0) return;
@@ -926,7 +926,7 @@ static bool linux_drop(UiWindow *window, void *context, UiDropPhase phase, GdkDr
     return shelf_drop_phase(shelf, phase, kind, from_self, value, x, y, action);
 }
 
-// ───────────── X11 应用的拖放 ─────────────
+/* X11 应用的拖放 */
 // Hyprland 不会把 X11 源的拖动转给原生 Wayland 窗口（见 xdnd_linux.c），X11 拖放桥在探针或置物架的
 // 位置放一个看不见的 X11 窗口接住拖动。数据在这里变回和 GTK 一样的 GValue，再走同一个 shelf_drop_phase。
 
@@ -952,7 +952,7 @@ static const wchar_t *xdnd_kind_name(XdndKind kind)
     }
 }
 
-/// text/uri-list 里一行一个地址：本地文件变成路径，网页地址按链接收（和 GTK 那边一样）。
+// text/uri-list 里一行一个地址：本地文件变成路径，网页地址按链接收（和 GTK 那边一样）。
 static GdkFileList *file_list_from_uri_list(const char *text)
 {
     if (!text) return NULL;

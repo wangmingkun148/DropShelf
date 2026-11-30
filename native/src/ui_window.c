@@ -25,12 +25,12 @@
 #define CORNER_DO_NOT_ROUND 1
 #define BORDER_COLOR_NONE 0xFFFFFFFE
 
-/// 两帧之间隔了这么久（秒），算作新的一段绘制，统计分开记。
+// 两帧之间隔了这么久（秒），算作新的一段绘制，统计分开记。
 #define FRAME_BURST_GAP 0.25
-/// 所有窗口都不在显示、也没有画过这么久（毫秒）以后，放掉显卡上留着下次用的缓存。
+// 所有窗口都不在显示、也没有画过这么久（毫秒）以后，放掉显卡上留着下次用的缓存。
 #define IDLE_TRIM_MILLISECONDS 3000
 
-/// 一段连续的绘制（一段动画、一次拖动边框调整大小）用了多少时间。DROPSHELF_TRACE=1 时记进日志，用来比较优化前后。
+// 一段连续的绘制（一段动画、一次拖动边框调整大小）用了多少时间。DROPSHELF_TRACE=1 时记进日志，用来比较优化前后。
 typedef struct FrameStats
 {
     int frames;
@@ -75,7 +75,7 @@ static UiWindow *windows;
 static UiWindow *creating;      // 正在 CreateWindowEx 里的窗口
 static bool theme_listener_added;
 
-// ───────────── 系统版本和窗口外观 ─────────────
+/* 系统版本和窗口外观 */
 
 static DWORD windows_build(void)
 {
@@ -100,8 +100,8 @@ static bool supports_system_backdrop(void)
     return windows_build() >= 22621;
 }
 
-/// 按主题设置窗口深浅色并启用系统材质。材质的深浅在启用时确定，之后只改深浅色不会重绘，
-/// 所以先设深浅色，主题切换时（force）先去掉材质再重新启用。
+// 按主题设置窗口深浅色并启用系统材质。材质的深浅在启用时确定，之后只改深浅色不会重绘，
+// 所以先设深浅色，主题切换时（force）先去掉材质再重新启用。
 static void apply_appearance(UiWindow *window, bool force)
 {
     HWND handle = window->handle;
@@ -148,7 +148,7 @@ static void apply_appearance(UiWindow *window, bool force)
     }
 }
 
-// ───────────── 帧耗时和空闲 ─────────────
+/* 帧耗时和空闲 */
 
 static void flush_frame_stats(UiWindow *window)
 {
@@ -164,7 +164,7 @@ static void flush_frame_stats(UiWindow *window)
     *stats = (FrameStats){0};
 }
 
-/// 画完一帧：began、ended 是开始和画完的时刻（真实时间，不是动画用的显示时刻）。
+// 画完一帧：began、ended 是开始和画完的时刻（真实时间，不是动画用的显示时刻）。
 static void record_frame(UiWindow *window, double began, double ended, float width, float height)
 {
     FrameStats *stats = &window->stats;
@@ -205,7 +205,7 @@ static void schedule_idle_check(unsigned milliseconds)
     task_delay(milliseconds, idle_check, NULL);
 }
 
-/// 画了一帧（drew），或者有窗口隐藏、关闭：空闲从现在起重新计时。
+// 画了一帧（drew），或者有窗口隐藏、关闭：空闲从现在起重新计时。
 static void note_activity(bool drew)
 {
     last_activity = GetTickCount64();
@@ -220,8 +220,8 @@ static bool any_window_showing(void)
     return false;
 }
 
-/// 空闲了一阵：把各窗口还没记下的绘制统计记下；所有窗口都不在显示时（只剩托盘图标），放掉显卡上留着下次用的缓存。
-/// 有窗口在显示时不放：放掉以后下一次重画（比如光标移过控件）要把窗口里的字全部重新栅格化，会顿一下。
+// 空闲了一阵：把各窗口还没记下的绘制统计记下；所有窗口都不在显示时（只剩托盘图标），放掉显卡上留着下次用的缓存。
+// 有窗口在显示时不放：放掉以后下一次重画（比如光标移过控件）要把窗口里的字全部重新栅格化，会顿一下。
 static void idle_check(void *data)
 {
     (void)data;
@@ -242,11 +242,11 @@ static void idle_check(void *data)
     trace_memory(L"放掉显卡缓存之后");
 }
 
-// ───────────── 画 ─────────────
+/* 画 */
 
 static void on_frame(void *context, double time);
 
-/// 隐藏或最小化的窗口不用逐帧回调（不然后台线程每次刷新都要叫醒界面线程）；再显示时系统会让它重画。
+// 隐藏或最小化的窗口不用逐帧回调（不然后台线程每次刷新都要叫醒界面线程）；再显示时系统会让它重画。
 static void stop_frames(UiWindow *window)
 {
     if (window->subscribed) frames_unsubscribe(on_frame, window);
@@ -357,7 +357,7 @@ void ui_window_repaint(UiWindow *window)
     if (window && window->handle && IsWindowVisible(window->handle)) ui_window_request_frame(window);
 }
 
-// ───────────── 鼠标 ─────────────
+/* 鼠标 */
 
 static void send_mouse(UiElement *element, UiMouseKind kind, const UiMouseEvent *source)
 {
@@ -457,7 +457,7 @@ static UiElement *element_at(UiWindow *window, float x, float y)
     return window->root ? ui_hit_test(window->root, x, y) : NULL;
 }
 
-/// nonclient：光标在最大化按钮上，系统按非客户区发来的消息，离开时的通知也要按非客户区请求。
+// nonclient：光标在最大化按钮上，系统按非客户区发来的消息，离开时的通知也要按非客户区请求。
 static void on_mouse_move(UiWindow *window, LPARAM lparam, bool nonclient)
 {
     bool *tracking = nonclient ? &window->tracking_nonclient : &window->tracking_mouse;
@@ -485,7 +485,7 @@ static void on_mouse_leave(UiWindow *window)
         set_hovered(window, NULL, &event);
 }
 
-/// 光标离开最大化按钮（非客户区），或在非客户区里移到了按钮以外。
+// 光标离开最大化按钮（非客户区），或在非客户区里移到了按钮以外。
 static void leave_maximize_button(UiWindow *window)
 {
     if (window->captured || !window->hovered || window->hovered != window->maximize_button) return;
@@ -493,7 +493,7 @@ static void leave_maximize_button(UiWindow *window)
     set_hovered(window, NULL, &event);
 }
 
-/// 非客户区消息带的是屏幕坐标，换成客户区坐标交给和客户区一样的处理。
+// 非客户区消息带的是屏幕坐标，换成客户区坐标交给和客户区一样的处理。
 static LPARAM client_lparam(HWND handle, LPARAM lparam)
 {
     POINT point = { GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam) };
@@ -596,7 +596,7 @@ void ui_window_forget(UiWindow *window, UiElement *element)
     if (window->root == element) window->root = NULL;
 }
 
-// ───────────── 窗口消息 ─────────────
+/* 窗口消息 */
 
 static int frame_thickness(HWND handle)
 {
@@ -604,7 +604,7 @@ static int frame_thickness(HWND handle)
     return GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
 }
 
-/// 没有系统标题栏的窗口：顶边可以调整大小，顶部一条可以拖动。
+// 没有系统标题栏的窗口：顶边可以调整大小，顶部一条可以拖动。
 static LRESULT hit_test(UiWindow *window, LPARAM lparam)
 {
     LRESULT result = DefWindowProcW(window->handle, WM_NCHITTEST, 0, lparam);
@@ -913,9 +913,9 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
     return DefWindowProcW(handle, message, wparam, lparam);
 }
 
-// ───────────── 创建和放置 ─────────────
+/* 创建和放置 */
 
-/// 界面语言变了：控件上的文字是现取的，重新排版并重画就是新的语言。
+// 界面语言变了：控件上的文字是现取的，重新排版并重画就是新的语言。
 static void on_language_changed(void *context)
 {
     (void)context;
@@ -955,7 +955,7 @@ bool ui_window_snapshot(UiWindow *window, const wchar_t *path)
     return gfx_end_image(path);
 }
 
-/// 按窗口现在的大小排版，画进一张图片（gfx_begin_image）；画不了时返回 false。
+// 按窗口现在的大小排版，画进一张图片（gfx_begin_image）；画不了时返回 false。
 static bool begin_window_image(UiWindow *window, double *time)
 {
     RECT client;
@@ -1222,7 +1222,7 @@ void ui_window_set_maximize_button(UiWindow *window, UiElement *button)
 void ui_window_begin_move(UiWindow *window)
 {
     if (!window || !window->handle) return;
-    // 和 WPF 的 DragMove 一样：放开鼠标捕获，假装按在标题栏上，系统接着拖动窗口。
+    // 释放鼠标捕获并发送标题栏拖动消息，由系统接管窗口移动。
     if (window->captured)
     {
         window->captured->pressed = false;
@@ -1232,9 +1232,9 @@ void ui_window_begin_move(UiWindow *window)
     SendMessageW(window->handle, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
 }
 
-// ───────────── 提示 ─────────────
+/* 提示 */
 
-/// 整个窗口作为一个提示区域：光标停住一会儿就显示当前的文字，文字换了先收起，光标再停住时显示新的。
+// 整个窗口作为一个提示区域：光标停住一会儿就显示当前的文字，文字换了先收起，光标再停住时显示新的。
 static bool ensure_tooltip(UiWindow *window)
 {
     if (window->tooltip) return true;
@@ -1254,7 +1254,7 @@ static bool ensure_tooltip(UiWindow *window)
     tool.uId = (UINT_PTR)window->handle;
     tool.lpszText = L"";
     SendMessageW(window->tooltip, TTM_ADDTOOLW, 0, (LPARAM)&tool);
-    // 长的说明折成几行，宽度和 WPF 的提示差不多。
+    // 过长提示按固定最大宽度折行。
     SendMessageW(window->tooltip, TTM_SETMAXTIPWIDTH, 0, (LPARAM)(int)(320 * ui_window_scale(window)));
     return true;
 }

@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ───────────── 控件上的文字 ─────────────
+/* 控件上的文字 */
 
 static StoredText text_store(UiText text)
 {
@@ -18,7 +18,7 @@ static void text_free(StoredText *text)
     text->literal = NULL;
 }
 
-/// 现在该显示的文字：文字表里的按当前语言现取。
+// 现在该显示的文字：文字表里的按当前语言现取。
 static const wchar_t *text_get(const StoredText *text)
 {
     return text->string >= 0 ? S((StringId)text->string) : text->literal;
@@ -39,7 +39,7 @@ const wchar_t *ui_text_get(const StoredText *text)
     return text_get(text);
 }
 
-// ───────────── 元素的公共部分 ─────────────
+/* 元素的公共部分 */
 
 UiElement *ui_element_new(const UiElementType *type, size_t size)
 {
@@ -261,7 +261,7 @@ UiElement *ui_hit_test_any(UiElement *element, float x, float y)
     return hit_test(element, x, y, true);
 }
 
-/// 元素连同外边距占多大。
+// 元素连同外边距占多大。
 static float outer_width(const UiElement *element)
 {
     return element->hidden ? 0 : element->desired.width + element->margin_left + element->margin_right;
@@ -272,7 +272,7 @@ static float outer_height(const UiElement *element)
     return element->hidden ? 0 : element->desired.height + element->margin_top + element->margin_bottom;
 }
 
-// ───────────── 容器 ─────────────
+/* 容器 */
 
 typedef struct UiStack
 {
@@ -452,7 +452,7 @@ UiElement *ui_spacer(void)
     return spacer;
 }
 
-// ───────────── 文字 ─────────────
+/* 文字 */
 
 typedef struct UiLabel
 {
@@ -537,7 +537,7 @@ const wchar_t *ui_label_text(UiElement *element)
     return text_get(&((UiLabel *)element)->text);
 }
 
-// ───────────── 按钮 ─────────────
+/* 按钮 */
 
 typedef struct UiButton
 {
@@ -723,7 +723,7 @@ const wchar_t *ui_button_text(UiElement *element)
     return text_get(&((UiButton *)element)->text);
 }
 
-// ───────────── 开关 ─────────────
+/* 开关 */
 // 左边是“开/关”的文字，右边是 40×20 的滑轨；圆钮切换时滑过去（0.16 秒）。
 
 #define TOGGLE_TRACK_WIDTH 40.0f
@@ -821,7 +821,7 @@ void ui_toggle_set_checked(UiElement *element, bool checked)
     ui_window_repaint(element->window);
 }
 
-// ───────────── 分段选择 ─────────────
+/* 分段选择 */
 // 选中块垫在选项下面：切换时从原来的选项滑到新的选项，宽度跟着变，两个选项的文字颜色同时过渡（0.22 秒）。
 
 #define SEGMENT_PADDING_X 14.0f
@@ -995,7 +995,7 @@ int ui_segmented_selected(UiElement *element)
     return ((UiSegmented *)element)->selected;
 }
 
-// ───────────── 设置卡片 ─────────────
+/* 设置卡片 */
 
 UiElement *ui_settings_card(const wchar_t *glyph, UiText header, UiText description, UiElement *control, UiElement **description_label)
 {

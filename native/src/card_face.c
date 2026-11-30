@@ -19,7 +19,7 @@ static bool is_separator(wchar_t character)
     return character == L'\\' || character == L'/';
 }
 
-/// 和 .NET 的 Path.GetExtension 相同（含点），先去掉末尾的分隔符；没有扩展名时 *length 为 0。
+// 和 .NET 的 Path.GetExtension 相同（含点），先去掉末尾的分隔符；没有扩展名时 *length 为 0。
 static const wchar_t *extension_of(const wchar_t *path, size_t *length)
 {
     *length = 0;
@@ -118,7 +118,7 @@ static GfxTextStyle rank_style(const CardCorner *corner)
     return style;
 }
 
-/// 牌角占多大：宽是数字和花色里较宽的那个，高是数字那一行加上空隙和花色。
+// 牌角占多大：宽是数字和花色里较宽的那个，高是数字那一行加上空隙和花色。
 GfxSize card_corner_size(const wchar_t *rank, const CardCorner *corner)
 {
     GfxTextStyle style = rank_style(corner);

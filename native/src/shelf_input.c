@@ -1,5 +1,4 @@
-// 置物架的鼠标、键盘、右键菜单、拖入拖出、提示和处理中的遮罩，和 C# 版的
-// ShelfWindow.DropIn.cs、ShelfWindow.DragOut.cs、ShelfWindow.Menu.cs 以及 ShelfWindow.xaml.cs 里的提示部分对应。
+// 置物架的鼠标、键盘、右键菜单、提示与处理中遮罩。
 #include "look_variant.h"
 #include "shelf_window_internal.h"
 #include "attachment_cache.h"
@@ -50,7 +49,7 @@ enum
     MENU_HISTORY_FIRST = 100
 };
 
-/// “最近关闭的置物架”子菜单打开期间拿着的记录。
+// “最近关闭的置物架”子菜单打开期间拿着的记录。
 static HistoryMenu history_menu;
 
 bool shelf_close_when_empty(void)
@@ -77,9 +76,9 @@ void shelf_request_frame(ShelfWindow *shelf)
     if (shelf->ui) ui_window_request_frame(shelf->ui);
 }
 
-// ───────────── 选中的项目 ─────────────
+/* 选中的项目 */
 
-/// 选中的项目，按在置物架里的顺序。调用方 free 数组。
+// 选中的项目，按在置物架里的顺序。调用方 free 数组。
 ShelfItem **shelf_selected_items(ShelfWindow *shelf, int *count)
 {
     ShelfModel *model = shelf->model;
@@ -90,7 +89,7 @@ ShelfItem **shelf_selected_items(ShelfWindow *shelf, int *count)
     return items;
 }
 
-/// 展开且有选中项时只处理选中项，否则处理整个置物架。
+// 展开且有选中项时只处理选中项，否则处理整个置物架。
 static ShelfItem **target_items(ShelfWindow *shelf, int *count)
 {
     ShelfItem **items = shelf->model->expanded ? shelf_selected_items(shelf, count) : NULL;
@@ -121,7 +120,7 @@ static void select_all(ShelfWindow *shelf)
     shelf_repaint(shelf);
 }
 
-// ───────────── 提示 ─────────────
+/* 提示 */
 
 static void free_convert_items(ShelfWindow *shelf)
 {
@@ -197,7 +196,7 @@ static void offer_undo(ShelfWindow *shelf, ShelfRemoval *removal, bool expanded)
 }
 
 #ifdef _WIN32
-/// 文本或链接拖到了不接收文字的地方：提示可以转成文件，转好后再拖就和别的文件一样。
+// 文本或链接拖到了不接收文字的地方：提示可以转成文件，转好后再拖就和别的文件一样。
 void shelf_offer_convert(ShelfWindow *shelf, ShelfItem **items, int count)
 {
     shelf_show_toast(shelf, S(STR_TextNotAccepted), false, TOAST_ACTION_CONVERT);
@@ -220,7 +219,7 @@ static void convert_to_files(ShelfWindow *shelf, ShelfItem **items, int count)
     else if (shelf->toast_action != TOAST_ACTION_NONE) shelf_hide_toast(shelf);
 }
 
-/// 放回刚才移除的项目：列表里各行从左边滑回来，堆叠里的牌从“撤销”按钮处飞回去。
+// 放回刚才移除的项目：列表里各行从左边滑回来，堆叠里的牌从“撤销”按钮处飞回去。
 static bool undo_removal(ShelfWindow *shelf)
 {
     if (!shelf->undo || shelf->closing) return false;
@@ -264,9 +263,9 @@ static void on_toast_action(ShelfWindow *shelf)
     }
 }
 
-// ───────────── 正在处理 ─────────────
+/* 正在处理 */
 
-/// 处理中的遮罩：很快就完成的操作不显示，免得一闪而过；显示出来以后至少停留一会儿再淡出。
+// 处理中的遮罩：很快就完成的操作不显示，免得一闪而过；显示出来以后至少停留一会儿再淡出。
 void shelf_update_busy_overlay(ShelfWindow *shelf, bool waited)
 {
     if (shelf->handle) KillTimer(shelf->handle, SHELF_TIMER_BUSY);
@@ -290,7 +289,7 @@ void shelf_update_busy_overlay(ShelfWindow *shelf, bool waited)
     shelf_request_frame(shelf);
 }
 
-// ───────────── 移除 ─────────────
+/* 移除 */
 
 void shelf_perform_remove(ShelfWindow *shelf, ShelfItem **items, int count, RemoveKind kind, bool expanded_before)
 {
@@ -305,7 +304,7 @@ void shelf_perform_remove(ShelfWindow *shelf, ShelfItem **items, int count, Remo
     if (shelf->model->count == 0 && shelf_close_when_empty()) shelf_window_close_animated(shelf);
 }
 
-/// 移除项目并播放移除动画；全部移走且设置为自动关闭时不播放，直接关闭置物架。用于拖出之后。
+// 移除项目并播放移除动画；全部移走且设置为自动关闭时不播放，直接关闭置物架。用于拖出之后。
 void shelf_remove_items(ShelfWindow *shelf, ShelfItem **items, int count)
 {
     if (count == 0) return;
@@ -319,7 +318,7 @@ void shelf_remove_visibly(void *context, ShelfItem **items, int count)
     shelf_remove_items(context, items, count);
 }
 
-/// 手动移除（行尾的按钮、Delete、菜单里的移除和清空）：移除后提示“已移除 N 项”，几秒内可以撤销。
+// 手动移除（行尾的按钮、Delete、菜单里的移除和清空）：移除后提示“已移除 N 项”，几秒内可以撤销。
 static void remove_by_user(ShelfWindow *shelf, ShelfItem **items, int count)
 {
     if (count == 0) return;
@@ -339,9 +338,9 @@ void shelf_close_if_still_empty(ShelfWindow *shelf)
     SetTimer(shelf->handle, SHELF_TIMER_CLOSE_EMPTY, 1500, NULL);
 }
 
-// ───────────── 放入 ─────────────
+/* 放入 */
 
-// ───────────── 快速操作 ─────────────
+/* 快速操作 */
 
 void shelf_produced(void *context, const StrList *paths)
 {
@@ -647,9 +646,9 @@ static void paste(ShelfWindow *shelf)
 }
 #endif
 
-// ───────────── 菜单 ─────────────
+/* 菜单 */
 
-/// 收下 items 数组本身（调用方不再释放），并持有其中每一项。
+// 收下 items 数组本身（调用方不再释放），并持有其中每一项。
 static void set_menu_items(ShelfWindow *shelf, ShelfItem **items, int count)
 {
     for (int index = 0; index < shelf->menu_count; index++) shelf_item_release(shelf->menu_items[index]);
@@ -724,7 +723,7 @@ static UiMenuItem separator(void)
     return item;
 }
 
-/// 打开菜单的置物架拿着一份引用，直到下一次有菜单打开：菜单关着不选时不会回调，置物架先关掉了也不会访问到释放的内存。
+// 打开菜单的置物架拿着一份引用，直到下一次有菜单打开：菜单关着不选时不会回调，置物架先关掉了也不会访问到释放的内存。
 static ShelfWindow *menu_owner;
 
 static void show_menu(ShelfWindow *shelf, UiMenuItem *items, int count)
@@ -805,7 +804,7 @@ static void open_item_menu(ShelfWindow *shelf)
     show_menu(shelf, items, n);
 }
 
-// ───────────── 鼠标 ─────────────
+/* 鼠标 */
 
 static bool in_rect(GfxRect rect, float x, float y)
 {
@@ -874,7 +873,7 @@ ShelfTarget shelf_hit_test(ShelfWindow *shelf, float x, float y, int *row)
 #endif
 }
 
-/// 光标下的按钮的提示，和 C# 版各个按钮的 ToolTip 相同。
+// 根据悬停目标返回按钮提示文字。
 static const wchar_t *tooltip_for(ShelfWindow *shelf, ShelfTarget target, int row)
 {
     switch (target)
@@ -896,7 +895,7 @@ static void update_tooltip(ShelfWindow *shelf)
 }
 
 #ifdef LOOK_VARIANT_CARDS
-/// 光标下的那张牌（悬停时抬起），没有时为 -1。
+// 光标下的那张牌（悬停时抬起），没有时为 -1。
 static int hovered_tile(ShelfTarget target, int row)
 {
     return target == TARGET_ROW || target == TARGET_ROW_REMOVE ? row : -1;
@@ -943,7 +942,7 @@ static bool passed_drag_threshold(ShelfWindow *shelf, float x, float y)
 }
 
 #ifdef LOOK_VARIANT_CARDS
-/// 平铺的可见高度（DIP）。
+// 平铺的可见高度（DIP）。
 static float grid_viewport(ShelfWindow *shelf)
 {
     return shelf->layout.list.bottom - shelf->layout.list.top - 2;
@@ -1319,7 +1318,7 @@ LPCWSTR shelf_on_cursor(UiWindow *window, void *context, float x, float y)
     }
 }
 
-// ───────────── 键盘 ─────────────
+/* 键盘 */
 
 bool shelf_on_key(UiWindow *window, void *context, unsigned key)
 {
@@ -1376,7 +1375,7 @@ bool shelf_on_key(UiWindow *window, void *context, unsigned key)
     return false;
 }
 
-// ───────────── 其他消息 ─────────────
+/* 其他消息 */
 
 bool shelf_on_message(UiWindow *window, void *context, UINT message, WPARAM wparam, LPARAM lparam, LRESULT *result)
 {

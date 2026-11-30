@@ -171,7 +171,7 @@ typedef struct BY_HANDLE_FILE_INFORMATION
     DWORD nFileIndexLow;
 } BY_HANDLE_FILE_INFORMATION, *LPBY_HANDLE_FILE_INFORMATION;
 
-/// 和 Win32 一样：cFileName 是当前这一项的名字，不含文件夹。
+// 和 Win32 一样：cFileName 是当前这一项的名字，不含文件夹。
 typedef struct WIN32_FIND_DATAW
 {
     DWORD dwFileAttributes;
@@ -209,7 +209,7 @@ typedef enum FINDEX_SEARCH_OPS
 typedef DWORD(WINAPI *LPPROGRESS_ROUTINE)(LARGE_INTEGER total_size, LARGE_INTEGER total_transferred, LARGE_INTEGER stream_size,
     LARGE_INTEGER stream_transferred, DWORD stream_number, DWORD reason, HANDLE source, HANDLE destination, LPVOID data);
 
-// ───────────── 不透明的系统对象 ─────────────
+/* 不透明的系统对象 */
 // 共享代码只把窗口句柄、图标、位图传来传去；真正的对象由各自的 Linux 实现照看。
 
 struct UiWindow;
@@ -233,7 +233,7 @@ typedef struct IDropSource IDropSource;
 typedef struct IStream IStream;
 typedef struct IEnumFORMATETC IEnumFORMATETC;
 
-// ───────────── 错误码 ─────────────
+/* 错误码 */
 
 #define ERROR_SUCCESS 0u
 #define ERROR_INVALID_FUNCTION 1u
@@ -259,7 +259,7 @@ typedef void *HLOCAL;
 DWORD GetLastError(void);
 void SetLastError(DWORD error);
 
-// ───────────── 文件 ─────────────
+/* 文件 */
 
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
 #define INVALID_FILE_ATTRIBUTES ((DWORD)0xFFFFFFFFu)
@@ -348,7 +348,7 @@ BOOL GetFileInformationByHandle(HANDLE handle, BY_HANDLE_FILE_INFORMATION *infor
 DWORD GetTempPathW(DWORD length, LPWSTR buffer);
 DWORD GetFullPathNameW(LPCWSTR path, DWORD length, LPWSTR buffer, LPWSTR *file_part);
 
-// ───────────── 时间 ─────────────
+/* 时间 */
 
 void GetSystemTimeAsFileTime(FILETIME *time);
 void GetSystemTimePreciseAsFileTime(FILETIME *time);
@@ -356,7 +356,7 @@ BOOL FileTimeToLocalFileTime(const FILETIME *utc, FILETIME *local);
 BOOL FileTimeToSystemTime(const FILETIME *file_time, SYSTEMTIME *system_time);
 BOOL SystemTimeToFileTime(const SYSTEMTIME *system_time, FILETIME *file_time);
 
-// ───────────── 语言 ─────────────
+/* 语言 */
 
 typedef uint16_t LANGID;
 #define MAKELANGID(primary, sub) ((LANGID)(((WORD)(sub) << 10) | (WORD)(primary)))
@@ -371,7 +371,7 @@ typedef uint16_t LANGID;
 
 LANGID GetUserDefaultUILanguage(void);
 
-// ───────────── 字符和格式 ─────────────
+/* 字符和格式 */
 // 共享代码里用到的 MSVC 名称。Linux 上由 wide_linux.c 实现，语义尽量和 MSVC 一致。
 
 int _wcsicmp(const wchar_t *first, const wchar_t *second);
@@ -385,16 +385,16 @@ int _snwprintf(wchar_t *buffer, size_t count, const wchar_t *format, ...);
 #define LOCALE_NAME_USER_DEFAULT NULL
 #define NORM_IGNORECASE 0x00000001u
 
-/// 语言包按名称排序时只需要不区分大小写的比较，不需要完整的区域规则。
+// 语言包按名称排序时只需要不区分大小写的比较，不需要完整的区域规则。
 int CompareStringEx(LPCWSTR locale, DWORD flags, LPCWSTR first, int first_length, LPCWSTR second, int second_length,
     void *reserved1, void *reserved2, LONG_PTR parameter);
 int CompareStringOrdinal(const wchar_t *first, int first_length, const wchar_t *second, int second_length, BOOL ignore_case);
 
-/// Windows 的宽字符格式串在 glibc 上的翻译：%s 是宽字符串、%hs/%S 是窄字符串、%I64d 是 64 位整数。
-/// 返回的格式串由调用方 free。失败时返回 NULL。
+// Windows 的宽字符格式串在 glibc 上的翻译：%s 是宽字符串、%hs/%S 是窄字符串、%I64d 是 64 位整数。
+// 返回的格式串由调用方 free。失败时返回 NULL。
 wchar_t *wide_format_translate(const wchar_t *format);
 
-// ───────────── 虚拟键码 ─────────────
+/* 虚拟键码 */
 // 值就是 Windows 的值；后续按 Wayland 的键符号映射回来，快捷键的解析和显示因此可以共用。
 
 #define VK_LBUTTON 0x01
@@ -541,14 +541,14 @@ wchar_t *wide_format_translate(const wchar_t *format);
 #define MOD_WIN 0x0008u
 #define MOD_NOREPEAT 0x4000u
 
-// ───────────── 拖放效果 ─────────────
+/* 拖放效果 */
 
 #define DROPEFFECT_NONE 0u
 #define DROPEFFECT_COPY 1u
 #define DROPEFFECT_MOVE 2u
 #define DROPEFFECT_LINK 4u
 
-// ───────────── 窗口消息 ─────────────
+/* 窗口消息 */
 
 #define WM_NULL 0x0000u
 #define WM_CREATE 0x0001u
@@ -621,7 +621,7 @@ wchar_t *wide_format_translate(const wchar_t *format);
 #define GET_X_LPARAM(lp) ((int)(short)LOWORD(lp))
 #define GET_Y_LPARAM(lp) ((int)(short)HIWORD(lp))
 
-// ───────────── 显示器和工作区 ─────────────
+/* 显示器和工作区 */
 
 typedef struct MONITORINFO
 {
@@ -639,14 +639,14 @@ typedef struct MONITORINFO
 #define SWP_NOZORDER 0x0004u
 #define SWP_NOACTIVATE 0x0010u
 
-/// 返回的句柄是显示器列表里的序号加一；显示器重新排列前一直有效。
+// 返回的句柄是显示器列表里的序号加一；显示器重新排列前一直有效。
 HMONITOR MonitorFromPoint(POINT point, DWORD flags);
 BOOL GetMonitorInfoW(HMONITOR monitor, MONITORINFO *info);
 HRESULT GetDpiForMonitor(HMONITOR monitor, int dpi_type, UINT *dpi_x, UINT *dpi_y);
 
-/// 窗口在屏幕上的位置和大小（物理像素）；没有显示时为 false。
+// 窗口在屏幕上的位置和大小（物理像素）；没有显示时为 false。
 BOOL GetWindowRect(HWND window, RECT *rect);
-/// 客户区大小和窗口左上角（物理像素）；我们的窗口没有标题栏，客户区就是整个窗口。
+// 客户区大小和窗口左上角（物理像素）；我们的窗口没有标题栏，客户区就是整个窗口。
 BOOL GetClientRect(HWND window, RECT *rect);
 BOOL ClientToScreen(HWND window, POINT *point);
 UINT GetDpiForWindow(HWND window);
@@ -661,8 +661,8 @@ BOOL DestroyIcon(HICON icon);
 #define MB_ICONWARNING 0x00000030u
 int MessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT type);
 
-/// 最近一次在任意窗口里看到的鼠标位置（屏幕像素）；Wayland 不允许随时查询全局光标，
-/// 光标不在自己的窗口上时这里只是最后看到的位置。M2 会用 Hyprland IPC 补上全局位置。
+// 最近一次在任意窗口里看到的鼠标位置（屏幕像素）；Wayland 不允许随时查询全局光标，
+// 光标不在本程序窗口内时，通过合成器查询或回退到最后已知位置。
 BOOL GetCursorPos(POINT *point);
 void ui_pointer_seen_global(int x, int y);
 
@@ -671,7 +671,7 @@ static inline BOOL PtInRect(const RECT *rect, POINT point)
     return point.x >= rect->left && point.x < rect->right && point.y >= rect->top && point.y < rect->bottom;
 }
 
-// ───────────── 同步 ─────────────
+/* 同步 */
 // 共享代码里的 SRWLOCK 只用来保护短小的临界区，读写都换成一回事的互斥量就够了。
 
 typedef pthread_mutex_t SRWLOCK;
@@ -692,7 +692,7 @@ BOOL InitOnceExecuteOnce(INIT_ONCE *once, BOOL (*function)(PINIT_ONCE once, void
 #define AcquireSRWLockExclusive(lock) pthread_mutex_lock(lock)
 #define ReleaseSRWLockExclusive(lock) pthread_mutex_unlock(lock)
 
-// ───────────── 外壳 ─────────────
+/* 外壳 */
 // Linux 没有 Windows 外壳的文件类型名；shelf_item 会退回到按扩展名的内置名称。
 
 #define SHGFI_TYPENAME 0x000000400u
@@ -713,7 +713,7 @@ LPWSTR CharUpperW(LPWSTR text);
 // 用系统的默认程序打开一个路径或网址（对应 Windows 的 ShellExecuteW"open"）。
 bool platform_open_external(const wchar_t *target);
 
-// ───────────── 光标 ─────────────
+/* 光标 */
 // 共享代码只拿光标和 IDC_* 比较来决定鼠标指针的样子；Linux 后端再把这些字符串映射成 GdkCursor 的名字。
 // 用字符串而不是句柄，是因为 Windows 的 IDC_* 本来就是 MAKEINTRESOURCE 出来的假指针，没法直接照搬。
 
@@ -727,7 +727,7 @@ bool platform_open_external(const wchar_t *target);
 #define IDC_WAIT L"IDC_WAIT"
 #define IDC_NO L"IDC_NO"
 
-// ───────────── 其它 ─────────────
+/* 其它 */
 
 #define MAXIMUM_WAIT_OBJECTS 64
 #define INFINITE 0xFFFFFFFFu
@@ -735,7 +735,7 @@ bool platform_open_external(const wchar_t *target);
 
 typedef void *PVOID;
 
-// ───────────── COM 形状的占位 ─────────────
+/* COM 形状的占位 */
 // 共享的拖放代码在 Windows 上使用 IDataObject / IDropTarget；Linux 版用 GdkDrop / GdkDrag，
 // 只保留类型名让头文件能编译，真正的实现不会在 Linux 上调用。
 
@@ -757,7 +757,7 @@ struct IDropTarget
 #define IDataObject_Release(object) ((void)(object))
 #define IDataObject_AddRef(object) ((void)(object))
 
-// ───────────── 窗口辅助 ─────────────
+/* 窗口辅助 */
 
 #define SM_CXDRAG 68
 #define SM_CYDRAG 69
@@ -779,7 +779,7 @@ struct IDropTarget
 #define SPI_GETWHEELSCROLLLINES 104u
 #define WHEEL_PAGESCROLL ((UINT)-1)
 
-// ───────────── 窗口显示、通知状态和程序图标 ─────────────
+/* 窗口显示、通知状态和程序图标 */
 
 #define SW_HIDE 0
 #define SW_SHOWNORMAL 1
@@ -790,7 +790,7 @@ struct IDropTarget
 #define SW_SHOW 5
 BOOL ShowWindow(HWND window, int command);
 
-/// 系统现在适不适合弹通知。Linux 上只把“前台全屏”当作忙；勿扰之类的交给通知服务自己判断。
+// 系统现在适不适合弹通知。Linux 上只把“前台全屏”当作忙；勿扰之类的交给通知服务自己判断。
 typedef int QUERY_USER_NOTIFICATION_STATE;
 #define QUNS_NOT_PRESENT 1
 #define QUNS_BUSY 2
@@ -822,7 +822,7 @@ HWND SetCapture(HWND window);
 HWND GetCapture(void);
 BOOL ReleaseCapture(void);
 
-// ───────────── UTF-16 / 时间 / 计时 ─────────────
+/* UTF-16 / 时间 / 计时 */
 
 #define CP_UTF8 65001u
 #define IS_HIGH_SURROGATE(c) ((c) >= 0xD800 && (c) <= 0xDBFF)
@@ -847,7 +847,7 @@ static inline LONG InterlockedDecrement(volatile LONG *target)
     return __atomic_sub_fetch(target, 1, __ATOMIC_SEQ_CST);
 }
 
-/// Linux 没有嵌在可执行文件里的图标资源：主窗口和“关于”用 .desktop 的图标，这里返回 NULL。
+// Linux 没有嵌在可执行文件里的图标资源：主窗口和“关于”用 .desktop 的图标，这里返回 NULL。
 HICON LoadImageW(HMODULE instance, LPCWSTR name, UINT type, int width, int height, UINT flags);
 
 ULONGLONG GetTickCount64(void);

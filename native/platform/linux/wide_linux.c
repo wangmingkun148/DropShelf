@@ -111,7 +111,7 @@ static void append_length(WStr *out, FormatLength length)
     }
 }
 
-/// 把一段 MSVC 风格的格式串翻译成 glibc 能按原意解释的格式串。
+// 把一段 MSVC 风格的格式串翻译成 glibc 能按原意解释的格式串。
 wchar_t *wide_format_translate(const wchar_t *format)
 {
     if (!format) return NULL;
@@ -289,7 +289,7 @@ int _snwprintf(wchar_t *buffer, size_t count, const wchar_t *format, ...)
     free(translated);
     return written;
 }
-// ───────────── 共享代码用到的其它宽字符函数 ─────────────
+/* 共享代码用到的其它宽字符函数 */
 
 static size_t encode_utf8(uint32_t codepoint, char bytes[4])
 {

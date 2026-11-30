@@ -1,4 +1,4 @@
-// “关于”窗口：程序和数据的位置、语言包、检查更新、退出与卸载。和 C# 版的 AboutWindow 对应。
+// “关于”窗口：程序和数据路径、语言包、检查更新、退出与卸载。
 #include "about_window.h"
 #include "app.h"
 #include "file_dialog.h"
@@ -41,7 +41,7 @@ bool about_window_is_open(void)
     return window != NULL;
 }
 
-// ───────────── 打开文件夹 ─────────────
+/* 打开文件夹 */
 
 static void open_folder(const wchar_t *path)
 {
@@ -99,7 +99,7 @@ static void on_open_languages(void *context)
     free(path);
 }
 
-/// 选个位置导出翻译模板，默认放在语言包文件夹里；写好后在资源管理器里选中它。
+// 选个位置导出翻译模板，默认放在语言包文件夹里；写好后在资源管理器里选中它。
 static void on_export_template(void *context)
 {
     (void)context;
@@ -136,7 +136,7 @@ static void on_export_template(void *context)
     free(path);
 }
 
-// ───────────── 检查更新 ─────────────
+/* 检查更新 */
 
 static void refresh_update(void)
 {
@@ -175,7 +175,7 @@ static void on_update_checked(const UpdateInfo *info, void *context)
     if (window) refresh_update();
 }
 
-/// 点“检查更新”：访问一次 GitHub 上的发布列表，告诉用户有没有新版本；有的话再点一次打开下载页。
+// 点“检查更新”：访问一次 GitHub 上的发布列表，告诉用户有没有新版本；有的话再点一次打开下载页。
 static void on_check_update(void *context)
 {
     (void)context;
@@ -193,9 +193,9 @@ static void on_check_update(void *context)
     update_check_start(on_update_checked, NULL);
 }
 
-// ───────────── 退出和卸载 ─────────────
+/* 退出和卸载 */
 
-/// 安装版的卸载程序与主程序在同一文件夹；便携版和开发版没有。
+// 安装版的卸载程序与主程序在同一文件夹；便携版和开发版没有。
 static wchar_t *uninstaller_path(void)
 {
     wchar_t *directory = executable_directory();
@@ -210,7 +210,7 @@ static void on_quit(void *context)
     app_exit();
 }
 
-/// 启动卸载程序后退出，卸载时文件不会被占用。
+// 启动卸载程序后退出，卸载时文件不会被占用。
 static void on_uninstall(void *context)
 {
     (void)context;
@@ -243,7 +243,7 @@ static void refresh_uninstall(void)
     ui_set_disabled(uninstall_button, !can);
 }
 
-// ───────────── 内容 ─────────────
+/* 内容 */
 
 static void on_close(void *context)
 {
@@ -433,7 +433,7 @@ void about_window_show(HWND owner)
     refresh_update();
     refresh_uninstall();
 
-    // 高度随内容（和 WPF 的 SizeToContent 一样），放在主窗口中央。
+    // 高度按内容自适应，居中显示在主窗口上方。
     float height = ui_measure(root, WINDOW_WIDTH).height;
     RECT anchor;
     float scale = ui_window_scale(window);

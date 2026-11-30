@@ -22,7 +22,7 @@
 #include <time.h>
 #include <unistd.h>
 
-/// 一条命令最多等这么久（毫秒）。Hyprland 正常时几微秒就回了；等不到就当 IPC 不可用。
+// 一条命令最多等这么久（毫秒）。Hyprland 正常时几微秒就回了；等不到就当 IPC 不可用。
 static const int reply_timeout = 120;
 
 static unsigned long long now_milliseconds(void)
@@ -80,7 +80,7 @@ bool hyprland_available(void)
     return result;
 }
 
-/// 发一条命令，读回全部回复；失败时返回 NULL。回复按字节读。
+// 发一条命令，读回全部回复；失败时返回 NULL。回复按字节读。
 char *hyprland_request(const char *command)
 {
     char path[512];
@@ -170,7 +170,7 @@ bool hyprland_cursor_position(int *x, int *y)
     return result;
 }
 
-/// hyprctl -j monitors 的一条：逻辑大小要按缩放折算，旋转 90° 或 270° 时宽高对调。
+// hyprctl -j monitors 的一条：逻辑大小要按缩放折算，旋转 90° 或 270° 时宽高对调。
 static bool parse_monitor(const JsonValue *value, HyprMonitor *monitor)
 {
     const JsonValue *name = json_get(value, L"name");
@@ -231,7 +231,7 @@ void hyprland_monitors_free(HyprMonitor *monitors, int count)
     memset(monitors, 0, (size_t)count * sizeof(HyprMonitor));
 }
 
-/// 从 JSON 数组里取第 index 个数字。
+// 从 JSON 数组里取第 index 个数字。
 static bool json_number_at(const JsonValue *array, int index, double *out)
 {
     if (!array || array->type != JSON_ARRAY || index < 0 || index >= array->count) return false;
@@ -241,7 +241,7 @@ static bool json_number_at(const JsonValue *array, int index, double *out)
     return true;
 }
 
-/// hyprctl -j clients 的一条：窗口在逻辑坐标里的位置。缩放和旋转都已经算进去了。
+// hyprctl -j clients 的一条：窗口在逻辑坐标里的位置。缩放和旋转都已经算进去了。
 static bool parse_client_rect(const JsonValue *value, RECT *rect)
 {
     const JsonValue *at = json_get(value, L"at");
@@ -320,9 +320,9 @@ bool hyprland_client_at(int x, int y, HyprClientAt *out)
     return result;
 }
 
-// ───────────── 快捷键 ─────────────
+/* 快捷键 */
 
-/// 我们加的绑定用这个描述，运行时再看到它就知道是自己上次留下的。
+// 我们加的绑定用这个描述，运行时再看到它就知道是自己上次留下的。
 static const wchar_t *bind_description = L"DropShelf";
 
 HyprBindState hyprland_bind_state(unsigned modmask, const char *key, const char *command)
@@ -381,7 +381,7 @@ HyprBindState hyprland_bind_state(unsigned modmask, const char *key, const char 
     return state;
 }
 
-/// "CTRL SHIFT" 和 "SPACE" 拼成 Lua 配置里的写法 "CTRL + SHIFT + SPACE"。调用方 free。
+// "CTRL SHIFT" 和 "SPACE" 拼成 Lua 配置里的写法 "CTRL + SHIFT + SPACE"。调用方 free。
 static char *lua_key_text(const char *modifiers, const char *key)
 {
     char buffer[256];
@@ -416,7 +416,7 @@ static char *lua_key_text(const char *modifiers, const char *key)
     return strdup(buffer);
 }
 
-/// 放进 Lua 双引号字符串里的转义。
+// 放进 Lua 双引号字符串里的转义。
 static char *lua_escape(const char *text)
 {
     GString *escaped = g_string_new(NULL);
@@ -456,7 +456,7 @@ bool hyprland_bind_hotkey(unsigned modmask, const char *modifiers, const char *k
     return keyword_ok(line);
 }
 
-/// modmask 转回配置文件里的修饰键写法。
+// modmask 转回配置文件里的修饰键写法。
 static char *modifiers_from_mask(unsigned mask)
 {
     char buffer[64];

@@ -4,10 +4,10 @@
 
 #include <stdlib.h>
 
-/// 光标停着不动时没有鼠标输入，按住期间用计时器定期检查是否停在边缘。
+// 光标停着不动时没有鼠标输入，按住期间用计时器定期检查是否停在边缘。
 #define EDGE_POLL_MILLISECONDS 40
 #define EDGE_TOLERANCE 1
-/// 没按住鼠标时，处理完手上的输入后休息这么久再处理下一批。
+// 没按住鼠标时，处理完手上的输入后休息这么久再处理下一批。
 #define IDLE_BATCH_MILLISECONDS 8
 
 _Static_assert(sizeof(LPARAM) == 8, "光标位置按两个 32 位数放进 lparam");
@@ -38,7 +38,7 @@ static UINT_PTR edge_timer;
 static bool has_monitor;
 static RECT monitor_bounds;
 static RECT monitor_work;
-/// 所有显示器合起来的范围，每次按下后第一次用到时读取。
+// 所有显示器合起来的范围，每次按下后第一次用到时读取。
 static bool has_virtual_screen;
 static RECT virtual_screen;
 
@@ -64,8 +64,8 @@ static void notify(GestureEvent event, ScreenEdge edge, POINT point)
     PostMessageW(notify_window, notify_message, (WPARAM)event | ((WPARAM)edge << 8), (LPARAM)packed);
 }
 
-/// 高精度毫秒时间。GetTickCount64 的精度只有约 15.6 毫秒，
-/// 会让高回报率鼠标的多次采样拿到相同时间，导致晃动无法识别。
+// 高精度毫秒时间。GetTickCount64 的精度只有约 15.6 毫秒，
+// 会让高回报率鼠标的多次采样拿到相同时间，导致晃动无法识别。
 static long long now_milliseconds(void)
 {
     static LARGE_INTEGER frequency;
@@ -85,7 +85,7 @@ static bool contains(const RECT *rect, POINT point)
     return point.x >= rect->left && point.x < rect->right && point.y >= rect->top && point.y < rect->bottom;
 }
 
-// ───────────── 屏幕边缘 ─────────────
+/* 屏幕边缘 */
 
 static void start_edge_timer(void)
 {
@@ -115,8 +115,8 @@ static bool is_outside_all_monitors(POINT point)
     return MonitorFromPoint(point, MONITOR_DEFAULTTONULL) == NULL;
 }
 
-/// 光标是否贴在屏幕的外侧边缘：左、右、上三边，且边缘外没有其他显示器。
-/// 任务栏所在位置（工作区以外）和底边不算，避免与拖到任务栏切换窗口冲突。
+// 光标是否贴在屏幕的外侧边缘：左、右、上三边，且边缘外没有其他显示器。
+// 任务栏所在位置（工作区以外）和底边不算，避免与拖到任务栏切换窗口冲突。
 static ScreenEdge hit_test_edge(POINT point)
 {
     if (!has_monitor || !contains(&monitor_bounds, point))
@@ -137,7 +137,7 @@ static ScreenEdge hit_test_edge(POINT point)
     return EDGE_NONE;
 }
 
-/// 检查边缘停留；触发时返回 true。
+// 检查边缘停留；触发时返回 true。
 static bool check_edge(POINT point, long long now)
 {
     edge_detector.dwell_milliseconds = requested_dwell;
@@ -150,7 +150,7 @@ static bool check_edge(POINT point, long long now)
     return true;
 }
 
-/// 按住期间每条输入都要判断，屏幕范围一次按下只向系统查询一次。
+// 按住期间每条输入都要判断，屏幕范围一次按下只向系统查询一次。
 static bool is_near_outer_screen_edge(POINT point)
 {
     const int margin = 5;
@@ -165,7 +165,7 @@ static bool is_near_outer_screen_edge(POINT point)
            point.x >= virtual_screen.right - margin || point.y >= virtual_screen.bottom - margin;
 }
 
-// ───────────── 按下和松开 ─────────────
+/* 按下和松开 */
 
 static void begin_press(void)
 {
@@ -266,7 +266,7 @@ static void on_edge_timer(void)
     if (GetCursorPos(&point)) check_edge(point, now_milliseconds());
 }
 
-/// 处理一条鼠标原始输入。原始输入只有相对位移，光标位置另行读取。
+// 处理一条鼠标原始输入。原始输入只有相对位移，光标位置另行读取。
 static void on_input(HRAWINPUT handle)
 {
     RAWINPUT input;
@@ -284,15 +284,15 @@ static void on_input(HRAWINPUT handle)
     if (buttons & RI_MOUSE_RIGHT_BUTTON_UP) release(false);
 }
 
-/// 没按住鼠标时只需要知道有没有按下。高回报率的鼠标每秒有上千条输入，逐条唤醒线程不划算：
-/// 队列里暂时没有新的输入时休息一小会儿，这期间到达的输入攒在队列里，醒来后按顺序一口气处理完。
-/// 按下最多晚一次休息的时间（系统计时精度下约 16 毫秒）才被注意到，晃动至少要一百多毫秒，不受影响；按住期间不休息。
+// 没按住鼠标时只需要知道有没有按下。高回报率的鼠标每秒有上千条输入，逐条唤醒线程不划算：
+// 队列里暂时没有新的输入时休息一小会儿，这期间到达的输入攒在队列里，醒来后按顺序一口气处理完。
+// 按下最多晚一次休息的时间（系统计时精度下约 16 毫秒）才被注意到，晃动至少要一百多毫秒，不受影响；按住期间不休息。
 static void rest_while_idle(void)
 {
     if (((GetQueueStatus(QS_RAWINPUT) >> 16) & QS_RAWINPUT) == 0) Sleep(IDLE_BATCH_MILLISECONDS);
 }
 
-// ───────────── 监听线程 ─────────────
+/* 监听线程 */
 
 static bool register_mouse(DWORD flags, HWND target)
 {
@@ -300,7 +300,7 @@ static bool register_mouse(DWORD flags, HWND target)
     return RegisterRawInputDevices(&device, 1, sizeof(device)) != 0;
 }
 
-/// 创建只接收消息的隐藏窗口，并登记为程序在后台时也接收鼠标原始输入。
+// 创建只接收消息的隐藏窗口，并登记为程序在后台时也接收鼠标原始输入。
 static bool start_listening(void)
 {
     input_window = CreateWindowExW(0, L"STATIC", L"DropShelf Input", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, GetModuleHandleW(NULL), NULL);

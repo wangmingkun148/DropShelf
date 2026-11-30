@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ───────────── 语言包 ─────────────
+/* 语言包 */
 
 struct LanguagePack
 {
@@ -122,7 +122,7 @@ const wchar_t *language_pack_find(const LanguagePack *pack, const wchar_t *sourc
     return pack->values[pack_slot(pack, source)];
 }
 
-// ───────────── 当前语言 ─────────────
+/* 当前语言 */
 
 typedef struct Listener
 {
@@ -287,7 +287,7 @@ LanguagePack *language_packs_find(const wchar_t *id)
     return NULL;
 }
 
-// ───────────── 文字 ─────────────
+/* 文字 */
 
 static LanguageCollector collector;
 static void *collector_context;

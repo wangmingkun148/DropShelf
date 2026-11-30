@@ -5,14 +5,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-/// 虚拟附件最多读这么多个，异常的数据不会让程序分配大量内存。
+// 虚拟附件最多读这么多个，异常的数据不会让程序分配大量内存。
 #define MAXIMUM_ATTACHMENT_COUNT 256
-/// 读一个格式最多读这么多字节。
+// 读一个格式最多读这么多字节。
 #define MAXIMUM_FORMAT_BYTES (256u * 1024 * 1024)
 
 static const wchar_t *const url_formats[] = { L"UniformResourceLocatorW", L"UniformResourceLocator", L"text/x-moz-url" };
 static const wchar_t *const qq_rich_edit_formats[] = { L"QQ_Unicode_RichEdit_Format", L"QQ_RichEdit_Format" };
-/// 以压缩数据提供的图片格式，按优先顺序排列。
+// 以压缩数据提供的图片格式，按优先顺序排列。
 static const wchar_t *const encoded_image_formats[] = { L"PNG", L"image/png", L"JFIF", L"image/jpeg", L"GIF", L"image/gif" };
 
 #define COUNT_OF(array) ((int)(sizeof(array) / sizeof((array)[0])))
@@ -22,7 +22,7 @@ CLIPFORMAT drop_format(const wchar_t *name)
     return (CLIPFORMAT)RegisterClipboardFormatW(name);
 }
 
-/// 与 WPF 相同：同时接受所有常见的存储方式，只问有没有这个格式。
+// 接受常见存储介质，仅查询该格式是否存在。
 bool drop_has_format(IDataObject *data, CLIPFORMAT format)
 {
     if (!data || !format) return false;
@@ -73,7 +73,7 @@ static unsigned char *read_stream(IStream *stream, size_t *size)
     return bytes;
 }
 
-/// 先按全局内存读，不行再按流读，和 WPF 的顺序相同。末尾多留两个 0，按字符串读时不会越界。
+// 先按全局内存读取，失败再按流读取；末尾补两个 0 便于按字符串读取。
 unsigned char *drop_read_bytes(IDataObject *data, CLIPFORMAT format, size_t *size)
 {
     *size = 0;
@@ -94,7 +94,7 @@ unsigned char *drop_read_bytes(IDataObject *data, CLIPFORMAT format, size_t *siz
     return NULL;
 }
 
-/// UTF-16 文本，到第一个 0 为止。
+// UTF-16 文本，到第一个 0 为止。
 wchar_t *drop_read_unicode(IDataObject *data, CLIPFORMAT format)
 {
     size_t size;
@@ -105,7 +105,7 @@ wchar_t *drop_read_unicode(IDataObject *data, CLIPFORMAT format)
     return text;
 }
 
-/// 按系统的 ANSI 代码页读出的文本，到第一个 0 为止。
+// 按系统的 ANSI 代码页读出的文本，到第一个 0 为止。
 wchar_t *drop_read_ansi(IDataObject *data, CLIPFORMAT format)
 {
     size_t size;
@@ -120,7 +120,7 @@ wchar_t *drop_read_ansi(IDataObject *data, CLIPFORMAT format)
     return text;
 }
 
-/// UTF-8 文本，到第一个 0 为止（WPF 读 HTML Format 的方式）。
+// 按 NUL 结尾读取 UTF-8 文本。
 wchar_t *drop_read_utf8(IDataObject *data, CLIPFORMAT format)
 {
     size_t size;
@@ -148,7 +148,7 @@ static bool file_exists(const wchar_t *path)
     return attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-/// 只提供 FileNameW 或 FileName（一个路径）的来源；路径不存在时返回 NULL。
+// 只提供 FileNameW 或 FileName（一个路径）的来源；路径不存在时返回 NULL。
 wchar_t *drop_read_single_file_name(IDataObject *data)
 {
     CLIPFORMAT unicode = drop_format(L"FileNameW"), ansi = drop_format(L"FileName");
@@ -247,7 +247,7 @@ static void keep_existing_files(StrList *paths)
     paths->count = kept;
 }
 
-/// 旧版 QQ 的富文本或只含图片的网页片段中，仍然存在的本地图片。
+// 旧版 QQ 的富文本或只含图片的网页片段中，仍然存在的本地图片。
 void drop_read_local_image_paths(IDataObject *data, StrList *paths)
 {
     *paths = (StrList){0};
@@ -313,7 +313,6 @@ DropContentKind drop_classify(IDataObject *data)
 
 static void append_format_name(WStr *names, CLIPFORMAT format)
 {
-    // 与 WPF 的格式名称相同，便于和 C# 版的日志对照。
     static const wchar_t *const standard[] = {
         NULL, L"Text", L"Bitmap", L"MetaFilePict", L"SymbolicLink", L"DataInterchangeFormat", L"TaggedImageFileFormat",
         L"OEMText", L"DeviceIndependentBitmap", L"Palette", L"PenData", L"RiffAudio", L"WaveAudio", L"UnicodeText",
@@ -349,7 +348,7 @@ wchar_t *drop_format_names(IDataObject *data, int maximum)
     return wstr_take(&names);
 }
 
-// ───────────── 字符引用 ─────────────
+/* 字符引用 */
 
 typedef struct HtmlEntity
 {
@@ -357,7 +356,7 @@ typedef struct HtmlEntity
     wchar_t value;
 } HtmlEntity;
 
-/// 常见的命名字符引用（HTML 4 的拉丁字母表和常用标点）。
+// 常见的命名字符引用（HTML 4 的拉丁字母表和常用标点）。
 static const HtmlEntity html_entities[] = {
     { L"quot", 34 }, { L"amp", 38 }, { L"apos", 39 }, { L"lt", 60 }, { L"gt", 62 },
     { L"nbsp", 160 }, { L"iexcl", 161 }, { L"cent", 162 }, { L"pound", 163 }, { L"curren", 164 }, { L"yen", 165 },
@@ -463,7 +462,7 @@ wchar_t *html_decode(const wchar_t *text, size_t length)
     return wstr_take(&output);
 }
 
-// ───────────── 聊天软件 ─────────────
+/* 聊天软件 */
 
 static bool is_word_character(wchar_t c)
 {
@@ -476,7 +475,7 @@ static bool starts_with_ignore_case(const wchar_t *text, const wchar_t *end, con
     return (size_t)(end - text) >= length && CompareStringOrdinal(text, (int)length, part, (int)length, TRUE) == CSTR_EQUAL;
 }
 
-/// 在 [from, end) 里找 word（前面不能紧挨着字母、数字或下划线，相当于正则表达式的 \b）。
+// 在 [from, end) 里找 word（前面不能紧挨着字母、数字或下划线，相当于正则表达式的 \b）。
 static const wchar_t *find_word(const wchar_t *text, const wchar_t *from, const wchar_t *end, const wchar_t *word)
 {
     for (const wchar_t *p = from; p < end; p++)
@@ -593,7 +592,7 @@ void chat_parse_qq_rich_edit(const wchar_t *xml, StrList *paths)
     }
 }
 
-/// 图片地址换成本机路径：file: 地址和 C:\ 这样的路径；其他地址返回 NULL。
+// 图片地址换成本机路径：file: 地址和 C:\ 这样的路径；其他地址返回 NULL。
 static wchar_t *local_path_from_source(const wchar_t *source)
 {
     if (_wcsnicmp(source, L"file:", 5) == 0)
@@ -687,7 +686,6 @@ void chat_parse_html_local_images(const wchar_t *html, StrList *paths)
 wchar_t *chat_decode_rich_edit(const unsigned char *bytes, size_t size)
 {
     if (!bytes || size == 0) return NULL;
-    // 末尾的 0 在转换后成了字符串的结尾，相当于 C# 版的 TrimEnd('\0')。
     wchar_t *utf8 = wide_from_utf8((const char *)bytes, size);
     if (wcs_find_ignore_case(utf8, L"<QQRichEditFormat")) return utf8;
     free(utf8);

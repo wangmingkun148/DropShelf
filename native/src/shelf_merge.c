@@ -1,4 +1,4 @@
-// 合并和拆分置物架，和 C# 版 ShelfWindow.DragOut.cs 里“合并和拆分”的部分、ShelfDragSession 以及 SplitPadWindow 对应：
+// 置物架合并与拆分（跨置物架拖拽会话与拆分面板）：
 // 把项目拖到另一个置物架上就移过去；从列表里只拖出一部分时下边伸出“新置物架”，放上去就拆成一个新的置物架；
 // 拖着标题栏把整个置物架拖到另一个上面，停一下再松手就合并过去。
 #include "shelf_window_internal.h"
@@ -50,7 +50,7 @@ static bool contains_screen_point(const ShelfWindow *shelf, POINT point)
     return shelf->handle && GetWindowRect(shelf->handle, &rect) && PtInRect(&rect, point);
 }
 
-/// 屏幕上的点换到窗口里（DIP），并限制在窗口里面：飞进来的牌从窗口边上出现，不会在看不见的地方起飞。
+// 屏幕上的点换到窗口里（DIP），并限制在窗口里面：飞进来的牌从窗口边上出现，不会在看不见的地方起飞。
 static void client_point_inside(ShelfWindow *shelf, POINT screen, float *x, float *y)
 {
     POINT client = screen;
@@ -63,7 +63,7 @@ static void client_point_inside(ShelfWindow *shelf, POINT screen, float *x, floa
     *y = py < 16 ? 16 : py > high_y ? high_y : py;
 }
 
-// ───────────── 拖出的那一次 ─────────────
+/* 拖出的那一次 */
 
 static ShelfDragSession *current_session;
 
@@ -100,7 +100,7 @@ void shelf_drag_session_drop_on(ShelfDragSession *session, ShelfWindow *target, 
     session->drop_y = y;
 }
 
-// ───────────── 交接 ─────────────
+/* 交接 */
 
 int shelf_receive(ShelfWindow *shelf, ShelfItem **items, int count, ShelfModel *from, float x, float y)
 {
@@ -129,7 +129,7 @@ void shelf_let_go(ShelfWindow *shelf, ShelfItem **items, int count)
     else shelf_remove_items(shelf, items, count);
 }
 
-// ───────────── 拆分 ─────────────
+/* 拆分 */
 
 static RECT work_area_of(POINT point, float *scale)
 {
@@ -187,7 +187,7 @@ void shelf_split_off_from_menu(ShelfWindow *shelf, ShelfItem **items, int count)
     if (shelf_split_place(shelf, &place)) shelf_split_off(shelf, items, count, &place, NULL);
 }
 
-// ───────────── “新置物架”小窗口 ─────────────
+/* “新置物架”小窗口 */
 // 全程只有一个，轮流给各个置物架用；拖动结束就收起。
 
 typedef struct SplitPad
@@ -367,7 +367,7 @@ static bool pad_linux_drop(UiWindow *window, void *context, UiDropPhase phase, G
     return false;
 }
 
-/// 拖出结束时问一下：刚才松手是不是落在“新置物架”上（问过就清掉）。
+// 拖出结束时问一下：刚才松手是不是落在“新置物架”上（问过就清掉）。
 bool split_pad_take_request(void)
 {
     bool requested = pad_split_requested;
@@ -490,14 +490,14 @@ void split_pad_close_shared(void)
     pad.drop_helper = NULL;
 }
 
-// ───────────── 拖着标题栏合并 ─────────────
+/* 拖着标题栏合并 */
 
 static bool can_receive_merge(const ShelfWindow *shelf)
 {
     return shelf_window_is_visible(shelf) && !shelf->closing && !shelf->closed && !shelf->model->busy && !shelf->drag_inside;
 }
 
-/// 放置区域收起后回到平常拖入时的样子：没有蓄力的底色，写着字。
+// 放置区域收起后回到平常拖入时的样子：没有蓄力的底色，写着字。
 void shelf_reset_merge_charge(ShelfWindow *shelf)
 {
     anim_set(&shelf->merge_charge_opacity, 0);
@@ -507,8 +507,8 @@ void shelf_reset_merge_charge(ShelfWindow *shelf)
     shelf->pulse_phase = 0;
 }
 
-/// 蓄力：只亮出放置区域的边框，里面的底色在 MERGE_DWELL 内从中间涨满，还不写“松开以合并”，这时松手只是挪了窗口。
-/// 内容照常显示：只是路过时不会把内容整个换掉又换回来。
+// 蓄力：只亮出放置区域的边框，里面的底色在 MERGE_DWELL 内从中间涨满，还不写“松开以合并”，这时松手只是挪了窗口。
+// 内容照常显示：只是路过时不会把内容整个换掉又换回来。
 static void begin_merge_charge(ShelfWindow *shelf)
 {
     shelf_finish_motion(shelf);
@@ -529,7 +529,7 @@ static void begin_merge_charge(ShelfWindow *shelf)
     shelf_repaint(shelf);
 }
 
-/// 停够了：内容淡出，写上“松开以合并”（纸牌还标出带过来几张），边框变成强调色，涨满的放置区域轻轻弹一下，表示可以松手了。
+// 停够了：内容淡出，写上“松开以合并”（纸牌还标出带过来几张），边框变成强调色，涨满的放置区域轻轻弹一下，表示可以松手了。
 static void arm_merge(ShelfWindow *shelf, int incoming)
 {
     if (theme_is_cards()) cards_shelf_show_drop_overlay(shelf, NULL, incoming);
@@ -557,7 +557,7 @@ void shelf_update_merge_pulse(ShelfWindow *shelf)
     anim_start(&shelf->drop_zone_scale, 1, 0.170, EASE_OF(EASE_SINE_IN_OUT));
 }
 
-/// incoming 是可以合并时带过来几张（纸牌在放置区域的角标上标出）。
+// incoming 是可以合并时带过来几张（纸牌在放置区域的角标上标出）。
 static void show_merge_hint(ShelfWindow *shelf, MergeHint hint, int incoming)
 {
     if (hint == shelf->merge_hint || (shelf->closing && hint != MERGE_HINT_NONE)) return;
@@ -580,7 +580,7 @@ static void set_reference(ShelfWindow **slot, ShelfWindow *shelf)
     shelf_window_release(previous);
 }
 
-/// 换合并的对象：对方显示放置区域和“松开以合并”，边框变成强调色；这边内容变淡、边框也变色并提示，表示松手就并过去。
+// 换合并的对象：对方显示放置区域和“松开以合并”，边框变成强调色；这边内容变淡、边框也变色并提示，表示松手就并过去。
 static void set_merge_target(ShelfWindow *shelf, ShelfWindow *target)
 {
     if (target == shelf->merge_target) return;
@@ -602,7 +602,7 @@ static void set_merge_target(ShelfWindow *shelf, ShelfWindow *target)
     }
 }
 
-/// 换蓄力的对象：原来的那个收起提示，新的开始蓄力并计时。
+// 换蓄力的对象：原来的那个收起提示，新的开始蓄力并计时。
 static void set_merge_candidate(ShelfWindow *shelf, ShelfWindow *candidate)
 {
     if (shelf->handle) KillTimer(shelf->handle, SHELF_TIMER_MERGE);
@@ -613,7 +613,7 @@ static void set_merge_candidate(ShelfWindow *shelf, ShelfWindow *candidate)
     SetTimer(shelf->handle, SHELF_TIMER_MERGE, MERGE_DWELL, NULL);
 }
 
-/// 光标在哪个可以接收合并的置物架上（不算自己）。
+// 光标在哪个可以接收合并的置物架上（不算自己）。
 static ShelfWindow *shelf_under_cursor(ShelfWindow *shelf)
 {
     POINT cursor;
@@ -646,7 +646,7 @@ void shelf_merge_on_dwell(ShelfWindow *shelf)
     shelf_window_release(candidate);
 }
 
-/// 合并：全部项目交给 target，从这个置物架所在的位置飞进它的堆叠或列表；这边带着原来的样子淡出关闭，不留下一个空置物架，也不记进最近关闭。
+// 合并：全部项目交给 target，从这个置物架所在的位置飞进它的堆叠或列表；这边带着原来的样子淡出关闭，不留下一个空置物架，也不记进最近关闭。
 static void merge_into(ShelfWindow *shelf, ShelfWindow *target)
 {
     int count = shelf->model->count;

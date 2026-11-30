@@ -5,5 +5,5 @@
 
 #include <cairo.h>
 
-/// 把窗口这一帧的 cairo_t 交给 surface；之后 gfx_begin 直接画在上面。
+// 把窗口这一帧的 cairo_t 交给 surface；之后 gfx_begin 直接画在上面。
 void gfx_surface_set_cairo(GfxSurface *surface, cairo_t *cairo);

@@ -10,7 +10,7 @@
 
 #define COUNT_OF(array) ((int)(sizeof(array) / sizeof((array)[0])))
 
-// ───────────── 取值的名称 ─────────────
+/* 取值的名称 */
 
 typedef struct EnumName
 {
@@ -79,9 +79,9 @@ static const wchar_t *enum_name(const EnumTable *table, int value)
     return NULL;
 }
 
-// ───────────── 快速操作 ─────────────
+/* 快速操作 */
 
-/// 内置操作，按设置页中的排列顺序。
+// 内置操作，按设置页中的排列顺序。
 static const QuickActionType builtin_actions[] = {
     QUICK_ACTION_COMPRESS_ZIP, QUICK_ACTION_COPY_FULL_PATH, QUICK_ACTION_MOVE_TO, QUICK_ACTION_PROPERTIES, QUICK_ACTION_REVEAL
 };
@@ -150,7 +150,7 @@ void quick_action_normalize_slots(StrList *slots, const CustomAction *customs, i
     *slots = result;
 }
 
-// ───────────── 自定义操作 ─────────────
+/* 自定义操作 */
 
 void custom_action_init(CustomAction *action)
 {
@@ -200,7 +200,7 @@ bool custom_action_is_complete(const CustomAction *action)
     }
 }
 
-/// 去掉首尾空白，原来是 NULL 的仍是 NULL。
+// 去掉首尾空白，原来是 NULL 的仍是 NULL。
 static void trim_in_place(wchar_t **text)
 {
     if (!*text) return;
@@ -287,7 +287,7 @@ static void normalize_custom_actions(AppSettings *settings)
     settings->custom_action_count = kept;
 }
 
-// ───────────── 默认值、复制和释放 ─────────────
+/* 默认值、复制和释放 */
 
 void settings_init(AppSettings *settings)
 {
@@ -350,7 +350,7 @@ void settings_clone(AppSettings *target, const AppSettings *source)
     }
 }
 
-// ───────────── 整理 ─────────────
+/* 整理 */
 
 bool accent_color_parse(const wchar_t *text, COLORREF *color)
 {
@@ -401,8 +401,8 @@ int edge_dwell_milliseconds(int dwell)
     }
 }
 
-/// 旧版本的快速操作迁移为四个位置：1.0 只有一个操作，关闭时保持关闭，其余情况使用默认组合；
-/// 2.0 选择的操作按固定顺序放在前面，选了一两个时改为显示两个大按钮。
+// 旧版本的快速操作迁移为四个位置：1.0 只有一个操作，关闭时保持关闭，其余情况使用默认组合；
+// 2.0 选择的操作按固定顺序放在前面，选了一两个时改为显示两个大按钮。
 static void migrate_quick_actions(AppSettings *settings)
 {
     StrList legacy = {0};
@@ -449,7 +449,7 @@ void settings_normalize(AppSettings *settings)
     if (!enum_is_defined(&dwell_table, settings->edge_dwell)) settings->edge_dwell = DWELL_MEDIUM;
     if (!enum_is_defined(&theme_table, settings->theme)) settings->theme = THEME_SYSTEM;
     if (!enum_is_defined(&look_table, settings->look)) settings->look = LOOK_SIMPLE;
-    // 跟随 Windows 存为 "system"，和 C# 版的 ThemeService.SystemAccent 相同。
+    // 跟随系统强调色时存为 "system"。
     if (!wcs_equal(settings->accent_color, THEME_SYSTEM_ACCENT_VALUE) && !accent_color_parse(settings->accent_color, NULL))
     {
         free(settings->accent_color);
@@ -516,8 +516,8 @@ HotkeyGesture settings_hotkey(const AppSettings *settings)
     return hotkey_parse(settings->hotkey, &gesture) ? gesture : HOTKEY_NONE;
 }
 
-// ───────────── 读取 ─────────────
-// 与 C# 版的 System.Text.Json 一致：属性名区分大小写，不认识的属性忽略，同名属性取最后一个，
+/* 读取 */
+// 解析规则：属性名区分大小写，未知字段忽略，同名字段取后者，
 // 类型不对时整个文件作废（由调用方改用默认值）。
 
 static bool read_int(const JsonValue *value, int *out)
@@ -557,7 +557,7 @@ static bool read_string(const JsonValue *value, wchar_t **out)
     return true;
 }
 
-/// 取值可以写名称（不区分大小写），也可以写数字；数字不在范围内时由 settings_normalize 改回默认值。
+// 取值可以写名称（不区分大小写），也可以写数字；数字不在范围内时由 settings_normalize 改回默认值。
 static bool read_enum(const JsonValue *value, const EnumTable *table, int *out)
 {
     if (value->type == JSON_NUMBER) return read_int(value, out);
@@ -571,7 +571,7 @@ static bool read_enum(const JsonValue *value, const EnumTable *table, int *out)
     return false;
 }
 
-/// 字符串数组；null 当作没有写。数组里的 null 当作空字符串，之后整理时会被去掉。
+// 字符串数组；null 当作没有写。数组里的 null 当作空字符串，之后整理时会被去掉。
 static bool read_string_list(const JsonValue *value, StrList *out, bool *present)
 {
     strlist_clear(out);
@@ -706,7 +706,7 @@ bool settings_parse(const wchar_t *json, AppSettings *settings)
     return ok;
 }
 
-// ───────────── 写出 ─────────────
+/* 写出 */
 
 static void write_enum(JsonWriter *writer, const wchar_t *key, const EnumTable *table, int value)
 {
@@ -724,7 +724,6 @@ static void write_string_list(JsonWriter *writer, const wchar_t *key, const StrL
 
 wchar_t *settings_serialize(const AppSettings *settings)
 {
-    // 属性的顺序与 C# 版写出的相同。只用于迁移的旧属性不再写出。
     JsonWriter writer = {0};
     json_write_begin_object(&writer, NULL);
     json_write_int(&writer, L"Version", settings->version);
@@ -781,9 +780,9 @@ wchar_t *settings_serialize(const AppSettings *settings)
     return json_write_finish(&writer);
 }
 
-// ───────────── 文件 ─────────────
+/* 文件 */
 
-/// 整个程序共用一条保存队列：重新读取设置前可以先等还没写完的保存。
+// 整个程序共用一条保存队列：重新读取设置前可以先等还没写完的保存。
 static SaveQueue settings_queue = SAVE_QUEUE_INIT(L"保存设置失败");
 
 wchar_t *settings_path(void)

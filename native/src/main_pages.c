@@ -1,4 +1,4 @@
-// 主窗口的概览页和四个设置页（常规、手势与置物架、快速操作、外观）。和 C# 版 MainWindow.xaml 里的各页、SettingsViewModel 对应。
+// 主窗口的四个设置页（常规、手势与置物架、快速操作、外观）。
 #include "look_variant.h"
 #include "main_window_internal.h"
 #include "ui_internal.h"
@@ -40,9 +40,9 @@ static struct
     int pending_sensitivity;    // 拖动中还没保存的灵敏度，-1 表示没有
     unsigned sensitivity_generation;
     bool sensitivity_dragging;
-} P = { .pending_sensitivity = -1 };
+} pages = { .pending_sensitivity = -1 };
 
-// ───────────── 修改设置 ─────────────
+/* 修改设置 */
 
 typedef struct IntChange
 {
@@ -163,27 +163,27 @@ static void on_clear_history(void *context)
     shelf_history_clear();
 }
 
-// ───────────── 灵敏度 ─────────────
+/* 灵敏度 */
 
 static int current_sensitivity(void)
 {
-    return P.pending_sensitivity >= 0 ? P.pending_sensitivity : app_settings()->shake_sensitivity;
+    return pages.pending_sensitivity >= 0 ? pages.pending_sensitivity : app_settings()->shake_sensitivity;
 }
 
 static void change_sensitivity(AppSettings *settings, void *context) { settings->shake_sensitivity = *(int *)context; }
 
 static void save_sensitivity(void)
 {
-    if (P.pending_sensitivity < 0) return;
-    int level = P.pending_sensitivity;
-    P.pending_sensitivity = -1;
+    if (pages.pending_sensitivity < 0) return;
+    int level = pages.pending_sensitivity;
+    pages.pending_sensitivity = -1;
     app_update_settings(change_sensitivity, &level);
 }
 
 static void on_sensitivity_timer(void *data)
 {
     // 拖动停下 0.25 秒后才保存，不会每移动一格就写一次设置文件。
-    if ((unsigned)(uintptr_t)data == P.sensitivity_generation) save_sensitivity();
+    if ((unsigned)(uintptr_t)data == pages.sensitivity_generation) save_sensitivity();
 }
 
 static void update_sensitivity_description(void)
@@ -191,7 +191,7 @@ static void update_sensitivity_description(void)
     int reversals = 0, distance = 0;
     shake_describe(current_sensitivity(), &reversals, &distance);
     wchar_t *text = str_sensitivity_detail(reversals, distance);
-    ui_label_set_text(P.sensitivity_description, UI_LIT(text));
+    ui_label_set_text(pages.sensitivity_description, UI_LIT(text));
     free(text);
 }
 
@@ -199,21 +199,21 @@ static void on_sensitivity(int value, bool dragging, void *context)
 {
     (void)context;
     // 三个字拖动时紧跟滑钮，点轨道或按方向键时用一小段动画跟上。
-    if (dragging || P.sensitivity_dragging) anim_set(&P.label_value, value);
-    else anim_start(&P.label_value, value, 0.22, EASE_OF(EASE_CUBIC_OUT));
-    P.sensitivity_dragging = dragging;
+    if (dragging || pages.sensitivity_dragging) anim_set(&pages.label_value, value);
+    else anim_start(&pages.label_value, value, 0.22, EASE_OF(EASE_CUBIC_OUT));
+    pages.sensitivity_dragging = dragging;
     main_request_frame();
     if (value == current_sensitivity()) return;
-    P.pending_sensitivity = value;
+    pages.pending_sensitivity = value;
     update_sensitivity_description();
-    P.sensitivity_generation++;
-    task_delay(SENSITIVITY_SAVE_DELAY, on_sensitivity_timer, (void *)(uintptr_t)P.sensitivity_generation);
+    pages.sensitivity_generation++;
+    task_delay(SENSITIVITY_SAVE_DELAY, on_sensitivity_timer, (void *)(uintptr_t)pages.sensitivity_generation);
 }
 
 void pages_apply_calibration(int level)
 {
-    P.sensitivity_generation++;
-    P.pending_sensitivity = -1;
+    pages.sensitivity_generation++;
+    pages.pending_sensitivity = -1;
     if (level < SHAKE_STEADY) level = SHAKE_STEADY;
     if (level > SHAKE_RESPONSIVE) level = SHAKE_RESPONSIVE;
     app_update_settings(change_sensitivity, &level);
@@ -225,18 +225,18 @@ static void on_calibrate(void *context)
     dialogs_open_calibration();
 }
 
-/// 滑块下的三个字对准 0、50、100：像 macOS 程序坞，离滑钮 50 以内的字按余弦曲线放大、变清楚，两端的字从外侧放大，不会超出滑块。
+// 滑块下的三个字对准 0、50、100：像 macOS 程序坞，离滑钮 50 以内的字按余弦曲线放大、变清楚，两端的字从外侧放大，不会超出滑块。
 static GfxSize sensitivity_labels_measure(UiElement *element, float available)
 {
     (void)element;
     return (GfxSize){ available, 20 };
 }
 
-/// 第 index 个字离滑钮多近：0 是 50 以外，1 是正对着。
+// 第 index 个字离滑钮多近：0 是 50 以外，1 是正对着。
 static double sensitivity_label_weight(int index)
 {
     const int stops[3] = { SHAKE_STEADY, SHAKE_BALANCED, SHAKE_RESPONSIVE };
-    double distance = P.label_value.value - stops[index];
+    double distance = pages.label_value.value - stops[index];
     return fabs(distance) >= 50 ? 0 : 0.5 + 0.5 * cos(3.14159265358979 * distance / 50);
 }
 
@@ -277,13 +277,13 @@ static UiElement *build_sensitivity_control(void)
     UiElement *column = ui_stack(false, 0);
     column->width = 200;
     column->cross = UI_CROSS_CENTER;
-    P.sensitivity_slider = ui_slider(0, 100, current_sensitivity(), 5, on_sensitivity, NULL);
-    ui_set_tooltip(P.sensitivity_slider, UI_STR(STR_ShakeSensitivity));
-    ui_add(column, P.sensitivity_slider);
+    pages.sensitivity_slider = ui_slider(0, 100, current_sensitivity(), 5, on_sensitivity, NULL);
+    ui_set_tooltip(pages.sensitivity_slider, UI_STR(STR_ShakeSensitivity));
+    ui_add(column, pages.sensitivity_slider);
     UiElement *labels = ui_element_new(&sensitivity_labels_type, sizeof(UiElement));
     ui_set_margin(labels, 0, -3, 0, 0);
     ui_add(column, labels);
-    anim_set(&P.label_value, current_sensitivity());
+    anim_set(&pages.label_value, current_sensitivity());
     UiElement *calibrate = ui_button(UI_BUTTON_SUBTLE, UI_STR(STR_CalibrateShake), on_calibrate, NULL);
     calibrate->height = 26;
     ui_button_set_padding(calibrate, 8, 0, 8, 1);
@@ -296,7 +296,7 @@ static UiElement *build_sensitivity_control(void)
     return column;
 }
 
-// ───────────── 屏蔽的应用 ─────────────
+/* 屏蔽的应用 */
 
 static void change_blocked_add(AppSettings *settings, void *context)
 {
@@ -321,7 +321,7 @@ static void on_blocked_menu(int id, void *context)
     (void)context;
     if (id == MENU_BROWSE_APP)
     {
-        wchar_t *path = file_dialog_open(ui_window_handle(M->window), S(STR_ChooseProgram), S(STR_AppFilter), NULL);
+        wchar_t *path = file_dialog_open(ui_window_handle(main_shell.window), S(STR_ChooseProgram), S(STR_AppFilter), NULL);
         if (path) app_update_settings(change_blocked_add, (void *)path_file_name(path));
         free(path);
     }
@@ -332,7 +332,7 @@ static void on_blocked_menu(int id, void *context)
     strlist_clear(&menu_apps);
 }
 
-/// 从有窗口的程序中选择，或浏览选择程序文件。
+// 从有窗口的程序中选择，或浏览选择程序文件。
 static void on_add_app(void *context)
 {
     (void)context;
@@ -350,16 +350,16 @@ static void on_add_app(void *context)
     if (count > 0) items[used++] = (UiMenuItem){ .separator = true };
     items[used++] = (UiMenuItem){ .id = MENU_BROWSE_APP, .text = S(STR_BrowseApp) };
     // 菜单出现在按钮下方。
-    UiElement *button = P.add_app_button;
+    UiElement *button = pages.add_app_button;
     float x = button->bounds.left, y = button->bounds.bottom;
     ui_element_to_window(button, &x, &y);
-    POINT point = ui_window_to_screen(M->window, x, y);
+    POINT point = ui_window_to_screen(main_shell.window, x, y);
     ui_menu_show(items, used, point.x, point.y, on_blocked_menu, NULL);
     free(items);
 }
 
-/// 上面那项列表里的一行（屏蔽的应用、观察的文件夹）：往右缩进一截、矮一点、底色深一点点，一眼看出属于上面那项。
-/// 行尾是删除按钮，它自己带着留白，右边留白给小一点。
+// 上面那项列表里的一行（屏蔽的应用、观察的文件夹）：往右缩进一截、矮一点、底色深一点点，一眼看出属于上面那项。
+// 行尾是删除按钮，它自己带着留白，右边留白给小一点。
 static void make_sub_item(UiElement *card, float minimum_height)
 {
     ui_stack_set_background(card, THEME_SUB_ROW, theme_is_cards() ? THEME_SETTING_ROW_BORDER : THEME_CARD_BORDER, 6);
@@ -368,7 +368,7 @@ static void make_sub_item(UiElement *card, float minimum_height)
     card->minimum_height = minimum_height;
 }
 
-/// 列表上显示的程序名；删除按钮记着自己在第几个。
+// 列表上显示的程序名；删除按钮记着自己在第几个。
 static StrList blocked_names;
 
 static void on_remove_app(void *context)
@@ -384,8 +384,8 @@ static void rebuild_blocked_list(void)
 {
     const AppSettings *settings = app_settings();
     // 列表没变时不重建（悬停状态不会闪）。
-    if (P.blocked_list->child_count == blocked_names.count && strlist_equal(&blocked_names, &settings->blocked_apps, false)) return;
-    ui_clear_children(P.blocked_list);
+    if (pages.blocked_list->child_count == blocked_names.count && strlist_equal(&blocked_names, &settings->blocked_apps, false)) return;
+    ui_clear_children(pages.blocked_list);
     strlist_clear(&blocked_names);
     strlist_clone(&blocked_names, &settings->blocked_apps);
     for (int index = 0; index < blocked_names.count; index++)
@@ -395,19 +395,19 @@ static void rebuild_blocked_list(void)
         ui_set_tooltip(remove, UI_STR(STR_RemoveBlockedApp));
         UiElement *card = ui_settings_card(NULL, UI_LIT(blocked_names.items[index]), UI_NO_TEXT, remove, NULL);
         make_sub_item(card, 44);
-        ui_add(P.blocked_list, card);
+        ui_add(pages.blocked_list, card);
     }
 }
 
-// ───────────── 观察文件夹 ─────────────
+/* 观察文件夹 */
 
 static void on_add_watch_folder(void *context)
 {
     (void)context;
-    app_choose_watch_folder(ui_window_handle(M->window));
+    app_choose_watch_folder(ui_window_handle(main_shell.window));
 }
 
-/// 列表上显示的文件夹；删除按钮记着自己在第几个。
+// 列表上显示的文件夹；删除按钮记着自己在第几个。
 static StrList watch_names;
 
 static void on_remove_watch_folder(void *context)
@@ -422,8 +422,8 @@ static void on_remove_watch_folder(void *context)
 static void rebuild_watch_list(void)
 {
     const AppSettings *settings = app_settings();
-    if (P.watch_list->child_count == watch_names.count && strlist_equal(&watch_names, &settings->watched_folders, false)) return;
-    ui_clear_children(P.watch_list);
+    if (pages.watch_list->child_count == watch_names.count && strlist_equal(&watch_names, &settings->watched_folders, false)) return;
+    ui_clear_children(pages.watch_list);
     strlist_clear(&watch_names);
     strlist_clone(&watch_names, &settings->watched_folders);
     for (int index = 0; index < watch_names.count; index++)
@@ -436,11 +436,11 @@ static void rebuild_watch_list(void)
         UiElement *card = ui_settings_card(NULL, UI_LIT(name), UI_LIT(watch_names.items[index]), remove, NULL);
         free(name);
         make_sub_item(card, 52);
-        ui_add(P.watch_list, card);
+        ui_add(pages.watch_list, card);
     }
 }
 
-/// 输入框里是 1–99 的整数时才保存；正在输入的空白或别的字不改设置，下次刷新时换回保存的值。
+// 输入框里是 1–99 的整数时才保存；正在输入的空白或别的字不改设置，下次刷新时换回保存的值。
 static bool parse_peek_seconds(const wchar_t *text, int *seconds)
 {
     wchar_t *trimmed = wcs_trim_dup(text);
@@ -470,9 +470,9 @@ static UiElement *build_peek_seconds_control(void)
     UiElement *row = ui_stack(true, 8);
     wchar_t text[8];
     swprintf(text, ARRAYSIZE(text), L"%d", app_settings()->watch_peek_seconds);
-    P.peek_seconds = ui_textbox(text, UI_NO_TEXT, 2, on_peek_seconds, NULL, NULL);
-    P.peek_seconds->width = 56;
-    ui_add(row, P.peek_seconds);
+    pages.peek_seconds = ui_textbox(text, UI_NO_TEXT, 2, on_peek_seconds, NULL, NULL);
+    pages.peek_seconds->width = 56;
+    ui_add(row, pages.peek_seconds);
     UiElement *unit = ui_label(UI_STR(STR_SecondsUnit), UI_TEXT_BODY);
     unit->cross = UI_CROSS_CENTER;
     ui_add(row, unit);
@@ -482,16 +482,16 @@ static UiElement *build_peek_seconds_control(void)
 static void refresh_peek_seconds(const AppSettings *settings)
 {
     int shown_value = 0;
-    bool valid = parse_peek_seconds(ui_textbox_text(P.peek_seconds), &shown_value);
+    bool valid = parse_peek_seconds(ui_textbox_text(pages.peek_seconds), &shown_value);
     // 正在输入时不打断（删空了准备重填也算）；其余时候显示保存的值。
-    if (P.peek_seconds->focused && (valid || wcs_is_blank(ui_textbox_text(P.peek_seconds)))) return;
+    if (pages.peek_seconds->focused && (valid || wcs_is_blank(ui_textbox_text(pages.peek_seconds)))) return;
     if (valid && shown_value == settings->watch_peek_seconds) return;
     wchar_t text[8];
     swprintf(text, ARRAYSIZE(text), L"%d", settings->watch_peek_seconds);
-    ui_textbox_set_text(P.peek_seconds, text);
+    ui_textbox_set_text(pages.peek_seconds, text);
 }
 
-// ───────────── 页面的框架 ─────────────
+/* 页面的框架 */
 
 void pages_section_header(UiElement *parent, StringId text, float top, float bottom)
 {
@@ -500,7 +500,7 @@ void pages_section_header(UiElement *parent, StringId text, float top, float bot
     ui_add(parent, header);
 }
 
-/// 概览页的内容：页边距和最大宽度，状态栏出现时左边距加宽。内容不够高时撑满可见范围，牌堆贴着窗口底边。
+// 概览页的内容：页边距和最大宽度，状态栏出现时左边距加宽。内容不够高时撑满可见范围，牌堆贴着窗口底边。
 static GfxSize column_measure(UiElement *element, float available)
 {
     float left, right;
@@ -526,7 +526,7 @@ UiElement *pages_column_create(void)
     return ui_element_new(&column_type, sizeof(UiElement));
 }
 
-/// 设置页的外层：翻牌时整页的变换和裁剪放在这里，里面的牌按页面那张牌的位置摆。
+// 设置页的外层：翻牌时整页的变换和裁剪放在这里，里面的牌按页面那张牌的位置摆。
 static GfxSize host_measure(UiElement *element, float available)
 {
     GfxRect area = main_sheet_area();
@@ -541,7 +541,7 @@ static void host_arrange(UiElement *element)
 
 static const UiElementType host_type = { host_measure, host_arrange, NULL, NULL, NULL, false };
 
-/// 设置页那张牌：整张铺一层很淡的强调色，左上角稍浓；圆角 12，上下留一点空，滚动条不会伸进圆角。
+// 设置页那张牌：整张铺一层很淡的强调色，左上角稍浓；圆角 12，上下留一点空，滚动条不会伸进圆角。
 static void sheet_paint(UiElement *element, double time)
 {
     (void)time;
@@ -599,7 +599,7 @@ static UiElement *pages_build_header_row(int page, float bottom)
 
 static void build_page_frame(int page, float header_bottom)
 {
-    PageView *view = &M->pages[page];
+    PageView *view = &main_shell.pages[page];
     view->title = main_page_title(page);
     view->glyph = main_page_glyph(page);
     view->content = ui_stack(false, 0);
@@ -641,7 +641,7 @@ static UiElement *wide_button(StringId text, UiClickHandler clicked)
     return button;
 }
 
-// ───────────── 常规 ─────────────
+/* 常规 */
 
 static UiElement *build_language_pack_selector(void)
 {
@@ -651,103 +651,103 @@ static UiElement *build_language_pack_selector(void)
     for (int index = 0; index < count; index++) texts[index + 1] = UI_LIT(language_pack_name(language_packs_at(index)));
     UiElement *selector = ui_segmented(texts, count + 1, 0, on_language_pack, NULL);
     free(texts);
-    P.language_pack_count = count;
+    pages.language_pack_count = count;
     return selector;
 }
 
 static void build_general_page(void)
 {
     build_page_frame(PAGE_GENERAL, 20);
-    UiElement *content = M->pages[PAGE_GENERAL].content;
+    UiElement *content = main_shell.pages[PAGE_GENERAL].content;
     const AppSettings *settings = app_settings();
     // 语言名称始终用该语言本身书写，切换错了也能认出来。
     UiText languages[3] = { UI_STR(STR_FollowSystem), UI_LIT(L"中文"), UI_LIT(L"English") };
-    P.language = ui_segmented(languages, 3, settings->language, on_language, NULL);
-    add_card(content, GLYPH_LANGUAGE, UI_STR(STR_Language), UI_STR(STR_LanguageDescription), P.language, NULL);
+    pages.language = ui_segmented(languages, 3, settings->language, on_language, NULL);
+    add_card(content, GLYPH_LANGUAGE, UI_STR(STR_Language), UI_STR(STR_LanguageDescription), pages.language, NULL);
     // 找到语言包时才显示：用别的语言显示界面。
-    P.language_pack = build_language_pack_selector();
-    P.language_pack_card = add_card(content, GLYPH_LANGUAGE, UI_STR(STR_LanguagePackHeader), UI_STR(STR_LanguagePackDescription), P.language_pack, NULL);
-    P.startup = ui_toggle(settings->start_with_windows, on_startup, NULL);
-    add_card(content, GLYPH_POWER, UI_STR(STR_StartWithWindows), UI_STR(STR_StartupDescription), P.startup, &P.startup_description);
-    P.hotkey = ui_hotkey_box(settings->hotkey, on_hotkey, NULL);
-    add_card(content, GLYPH_KEYBOARD, UI_STR(STR_GlobalHotkey), UI_STR(STR_HotkeyRegistered), P.hotkey, &P.hotkey_description);
+    pages.language_pack = build_language_pack_selector();
+    pages.language_pack_card = add_card(content, GLYPH_LANGUAGE, UI_STR(STR_LanguagePackHeader), UI_STR(STR_LanguagePackDescription), pages.language_pack, NULL);
+    pages.startup = ui_toggle(settings->start_with_windows, on_startup, NULL);
+    add_card(content, GLYPH_POWER, UI_STR(STR_StartWithWindows), UI_STR(STR_StartupDescription), pages.startup, &pages.startup_description);
+    pages.hotkey = ui_hotkey_box(settings->hotkey, on_hotkey, NULL);
+    add_card(content, GLYPH_KEYBOARD, UI_STR(STR_GlobalHotkey), UI_STR(STR_HotkeyRegistered), pages.hotkey, &pages.hotkey_description);
     const StringId modes[3] = { STR_PerformanceAuto, STR_PerformanceOff, STR_PerformanceOn };
-    P.performance = segmented(modes, 3, settings->performance_mode, on_performance);
-    add_card(content, GLYPH_LIGHTNING, UI_STR(STR_LowPerformanceMode), UI_STR(STR_PerformanceDescriptionAuto), P.performance, &P.performance_description);
+    pages.performance = segmented(modes, 3, settings->performance_mode, on_performance);
+    add_card(content, GLYPH_LIGHTNING, UI_STR(STR_LowPerformanceMode), UI_STR(STR_PerformanceDescriptionAuto), pages.performance, &pages.performance_description);
     add_card(content, GLYPH_HELP, UI_STR(STR_Tutorial), UI_STR(STR_TutorialDescription), wide_button(STR_ViewTutorial, on_view_tutorial), NULL);
 }
 
-// ───────────── 手势与置物架 ─────────────
+/* 手势与置物架 */
 
 static void build_shelf_page(void)
 {
     build_page_frame(PAGE_SHELF, 20);
-    UiElement *content = M->pages[PAGE_SHELF].content;
+    UiElement *content = main_shell.pages[PAGE_SHELF].content;
     const AppSettings *settings = app_settings();
     pages_section_header(content, STR_AutoOpen, 0, 8);
     const StringId triggers[3] = { STR_TriggerShake, STR_TriggerEdge, STR_TriggerBoth };
-    P.trigger = segmented(triggers, 3, settings->auto_open_trigger, on_trigger);
-    add_card(content, GLYPH_EXPAND, UI_STR(STR_TriggerHeader), UI_STR(STR_TriggerDescription), P.trigger, NULL);
-    P.sensitivity_card = add_card(content, GLYPH_LIGHTNING, UI_STR(STR_ShakeSensitivity), UI_LIT(L" "), build_sensitivity_control(),
-        &P.sensitivity_description);
+    pages.trigger = segmented(triggers, 3, settings->auto_open_trigger, on_trigger);
+    add_card(content, GLYPH_EXPAND, UI_STR(STR_TriggerHeader), UI_STR(STR_TriggerDescription), pages.trigger, NULL);
+    pages.sensitivity_card = add_card(content, GLYPH_LIGHTNING, UI_STR(STR_ShakeSensitivity), UI_LIT(L" "), build_sensitivity_control(),
+        &pages.sensitivity_description);
     const StringId dwells[3] = { STR_DwellShort, STR_DwellMedium, STR_DwellLong };
-    P.edge_dwell = segmented(dwells, 3, settings->edge_dwell, on_edge_dwell);
-    P.edge_dwell_card = add_card(content, GLYPH_TIMER, UI_STR(STR_EdgeDwellHeader), UI_STR(STR_EdgeDwellDescription), P.edge_dwell, NULL);
-    P.pause_fullscreen = ui_toggle(settings->pause_in_fullscreen, on_pause_fullscreen, NULL);
-    add_card(content, GLYPH_EXPAND, UI_STR(STR_PauseInFullscreen), UI_STR(STR_PauseInFullscreenDescription), P.pause_fullscreen, NULL);
-    P.add_app_button = wide_button(STR_AddApp, on_add_app);
-    add_card(content, GLYPH_SHIELD, UI_STR(STR_BlockedAppsHeader), UI_STR(STR_BlockedAppsDescription), P.add_app_button, NULL);
-    P.blocked_list = ui_stack(false, 0);
-    ui_add(content, P.blocked_list);
+    pages.edge_dwell = segmented(dwells, 3, settings->edge_dwell, on_edge_dwell);
+    pages.edge_dwell_card = add_card(content, GLYPH_TIMER, UI_STR(STR_EdgeDwellHeader), UI_STR(STR_EdgeDwellDescription), pages.edge_dwell, NULL);
+    pages.pause_fullscreen = ui_toggle(settings->pause_in_fullscreen, on_pause_fullscreen, NULL);
+    add_card(content, GLYPH_EXPAND, UI_STR(STR_PauseInFullscreen), UI_STR(STR_PauseInFullscreenDescription), pages.pause_fullscreen, NULL);
+    pages.add_app_button = wide_button(STR_AddApp, on_add_app);
+    add_card(content, GLYPH_SHIELD, UI_STR(STR_BlockedAppsHeader), UI_STR(STR_BlockedAppsDescription), pages.add_app_button, NULL);
+    pages.blocked_list = ui_stack(false, 0);
+    ui_add(content, pages.blocked_list);
 
     pages_section_header(content, STR_Shelf, 24, 8);
     const StringId sizes[3] = { STR_SizeSmall, STR_SizeMedium, STR_SizeLarge };
-    P.shelf_size = segmented(sizes, 3, settings->quick_shelf_size, on_shelf_size);
-    add_card(content, GLYPH_VIEW_ALL, UI_STR(STR_Size), UI_STR(STR_SizeDescription), P.shelf_size, NULL);
+    pages.shelf_size = segmented(sizes, 3, settings->quick_shelf_size, on_shelf_size);
+    add_card(content, GLYPH_VIEW_ALL, UI_STR(STR_Size), UI_STR(STR_SizeDescription), pages.shelf_size, NULL);
     const StringId transfers[2] = { STR_TransferMove, STR_TransferCopy };
-    P.drag_out_mode = segmented(transfers, 2, settings->drag_out_mode, on_drag_out);
-    add_card(content, GLYPH_MOVE, UI_STR(STR_DragOutModeHeader), UI_STR(STR_DragOutModeDescription), P.drag_out_mode, NULL);
+    pages.drag_out_mode = segmented(transfers, 2, settings->drag_out_mode, on_drag_out);
+    add_card(content, GLYPH_MOVE, UI_STR(STR_DragOutModeHeader), UI_STR(STR_DragOutModeDescription), pages.drag_out_mode, NULL);
 #ifdef __linux__
     // 一次拖放里 WPS 这类 X11 程序只肯插入一种内容，怎么把文件和文字都送过去只有 Linux 版管得上。
     const StringId mixed[4] = { STR_MixedDragSmart, STR_MixedDragBatch, STR_MixedDragFiles, STR_MixedDragText };
-    P.mixed_drag = segmented(mixed, 4, settings->mixed_drag, on_mixed_drag);
-    add_card(content, GLYPH_DOCUMENT, UI_STR(STR_MixedDragHeader), UI_STR(STR_MixedDragDescription), P.mixed_drag, NULL);
+    pages.mixed_drag = segmented(mixed, 4, settings->mixed_drag, on_mixed_drag);
+    add_card(content, GLYPH_DOCUMENT, UI_STR(STR_MixedDragHeader), UI_STR(STR_MixedDragDescription), pages.mixed_drag, NULL);
 #endif
-    P.close_when_empty = ui_toggle(settings->close_when_empty, on_close_when_empty, NULL);
-    add_card(content, GLYPH_CLEAR, UI_STR(STR_CloseWhenEmpty), UI_STR(STR_CloseWhenEmptyDescription), P.close_when_empty, NULL);
-    P.clear_history = wide_button(STR_Clear, on_clear_history);
-    add_card(content, GLYPH_HISTORY, UI_STR(STR_ClearShelfHistory), UI_STR(STR_HistoryEmpty), P.clear_history, &P.history_description);
+    pages.close_when_empty = ui_toggle(settings->close_when_empty, on_close_when_empty, NULL);
+    add_card(content, GLYPH_CLEAR, UI_STR(STR_CloseWhenEmpty), UI_STR(STR_CloseWhenEmptyDescription), pages.close_when_empty, NULL);
+    pages.clear_history = wide_button(STR_Clear, on_clear_history);
+    add_card(content, GLYPH_HISTORY, UI_STR(STR_ClearShelfHistory), UI_STR(STR_HistoryEmpty), pages.clear_history, &pages.history_description);
 
     pages_section_header(content, STR_WatchFolders, 24, 8);
-    P.add_folder_button = wide_button(STR_AddFolder, on_add_watch_folder);
-    add_card(content, GLYPH_VIEW, UI_STR(STR_WatchedFoldersHeader), UI_STR(STR_WatchFoldersDescription), P.add_folder_button, NULL);
-    P.watch_list = ui_stack(false, 0);
-    ui_add(content, P.watch_list);
-    P.separate_shelves = ui_toggle(settings->watch_separate_shelves, on_separate_shelves, NULL);
-    P.separate_shelves_card = add_card(content, GLYPH_VIEW_ALL, UI_STR(STR_WatchSeparateShelves), UI_STR(STR_WatchSeparateShelvesDescription),
-        P.separate_shelves, NULL);
-    P.peek_seconds_card = add_card(content, GLYPH_TIMER, UI_STR(STR_WatchPeekSecondsHeader), UI_STR(STR_WatchPeekSecondsDescription),
+    pages.add_folder_button = wide_button(STR_AddFolder, on_add_watch_folder);
+    add_card(content, GLYPH_VIEW, UI_STR(STR_WatchedFoldersHeader), UI_STR(STR_WatchFoldersDescription), pages.add_folder_button, NULL);
+    pages.watch_list = ui_stack(false, 0);
+    ui_add(content, pages.watch_list);
+    pages.separate_shelves = ui_toggle(settings->watch_separate_shelves, on_separate_shelves, NULL);
+    pages.separate_shelves_card = add_card(content, GLYPH_VIEW_ALL, UI_STR(STR_WatchSeparateShelves), UI_STR(STR_WatchSeparateShelvesDescription),
+        pages.separate_shelves, NULL);
+    pages.peek_seconds_card = add_card(content, GLYPH_TIMER, UI_STR(STR_WatchPeekSecondsHeader), UI_STR(STR_WatchPeekSecondsDescription),
         build_peek_seconds_control(), NULL);
 }
 
-// ───────────── 快速操作 ─────────────
+/* 快速操作 */
 
 static void build_actions_page(void)
 {
     build_page_frame(PAGE_ACTIONS, 8);
-    UiElement *content = M->pages[PAGE_ACTIONS].content;
+    UiElement *content = main_shell.pages[PAGE_ACTIONS].content;
     UiElement *description = ui_label(UI_STR(STR_ActionsPageDescription), UI_TEXT_CAPTION);
     ui_label_set_size(description, 13);
     ui_set_margin(description, 0, 0, 0, 20);
     ui_add(content, description);
     const StringId layouts[3] = { STR_LayoutOff, STR_LayoutTwo, STR_LayoutFour };
     int layout = app_settings()->quick_action_layout;
-    P.layout = segmented(layouts, 3, layout == LAYOUT_FOUR ? 2 : layout == LAYOUT_TWO ? 1 : 0, on_layout);
-    add_card(content, GLYPH_VIEW_ALL, UI_STR(STR_ActionLayoutHeader), UI_STR(STR_ActionLayoutDescription), P.layout, &P.layout_description);
+    pages.layout = segmented(layouts, 3, layout == LAYOUT_FOUR ? 2 : layout == LAYOUT_TWO ? 1 : 0, on_layout);
+    add_card(content, GLYPH_VIEW_ALL, UI_STR(STR_ActionLayoutHeader), UI_STR(STR_ActionLayoutDescription), pages.layout, &pages.layout_description);
     actions_build(content);
 }
 
-// ───────────── 外观 ─────────────
+/* 外观 */
 
 typedef struct ThemeTile
 {
@@ -863,12 +863,12 @@ static void theme_tile_mouse(UiElement *element, const UiMouseEvent *event)
 static const UiElementType theme_tile_type = { theme_tile_measure, NULL, theme_tile_paint, theme_tile_mouse, NULL, true };
 
 #ifdef LOOK_VARIANT_CARDS
-/// 强调色色块的编号：先是默认的钴蓝、跟随 Windows，后面是 theme_accent_preset 的各个颜色。
+// 强调色色块的编号：先是默认的钴蓝、跟随 Windows，后面是 theme_accent_preset 的各个颜色。
 #define SWATCH_COBALT (-2)
 #define SWATCH_SYSTEM (-1)
 
 #else
-/// 强调色色块：选中时外圈和对勾。index 为 -1 是跟随 Windows。
+// 强调色色块：选中时外圈和对勾。index 为 -1 是跟随 Windows。
 #endif
 typedef struct Swatch
 {
@@ -884,7 +884,7 @@ static GfxSize swatch_measure(UiElement *element, float available)
     return (GfxSize){ 30, 38 };
 }
 
-/// 色块代表的设置值：钴蓝是 NULL，跟随 Windows 是 "system"。
+// 色块代表的设置值：钴蓝是 NULL，跟随 Windows 是 "system"。
 static const wchar_t *swatch_value(const Swatch *swatch)
 {
     if (swatch->index == SWATCH_COBALT) return NULL;
@@ -969,10 +969,10 @@ static const UiElementType swatch_type = { swatch_measure, NULL, swatch_paint, s
 static void build_appearance_page(void)
 {
     build_page_frame(PAGE_APPEARANCE, 20);
-    UiElement *content = M->pages[PAGE_APPEARANCE].content;
+    UiElement *content = main_shell.pages[PAGE_APPEARANCE].content;
     UiText looks[2] = { UI_STR(STR_LookSimple), UI_STR(STR_LookCards) };
-    P.look = ui_segmented(looks, 2, app_settings()->look, on_look, NULL);
-    UiElement *look_card = add_card(content, GLYPH_STYLE, UI_STR(STR_Look), UI_STR(STR_LookDescription), P.look, NULL);
+    pages.look = ui_segmented(looks, 2, app_settings()->look, on_look, NULL);
+    UiElement *look_card = add_card(content, GLYPH_STYLE, UI_STR(STR_Look), UI_STR(STR_LookDescription), pages.look, NULL);
     ui_set_margin(look_card, 0, 0, 0, 20);
     pages_section_header(content, STR_Theme, 0, 10);
     UiElement *themes = ui_stack(true, 12);
@@ -980,7 +980,7 @@ static void build_appearance_page(void)
     {
         ThemeTile *tile = (ThemeTile *)ui_element_new(&theme_tile_type, sizeof(ThemeTile));
         tile->theme = index;
-        P.theme_tiles[index] = &tile->base;
+        pages.theme_tiles[index] = &tile->base;
         ui_add(themes, &tile->base);
     }
     ui_add(content, themes);
@@ -1005,8 +1005,8 @@ static void build_appearance_page(void)
     UiElement *description = ui_label(UI_STR(STR_AccentDescription), UI_TEXT_CAPTION);
     ui_set_margin(description, 0, 2, 0, 0);
     ui_add(texts, description);
-    P.swatches = ui_stack(true, 4);
-    ui_set_margin(P.swatches, -5, 10, 0, 0);
+    pages.swatches = ui_stack(true, 4);
+    ui_set_margin(pages.swatches, -5, 10, 0, 0);
 #ifdef LOOK_VARIANT_CARDS
     for (int index = SWATCH_COBALT; index < theme_accent_preset_count(); index++)
 #else
@@ -1028,9 +1028,9 @@ static void build_appearance_page(void)
             ui_set_margin(&swatch->base, 0, 0, 12, 0);
             ui_set_tooltip(&swatch->base, UI_STR(STR_AccentFollowSystem));
         }
-        ui_add(P.swatches, &swatch->base);
+        ui_add(pages.swatches, &swatch->base);
     }
-    ui_add(texts, P.swatches);
+    ui_add(texts, pages.swatches);
     ui_add(row, texts);
     ui_add(card, row);
     ui_add(content, card);
@@ -1045,7 +1045,7 @@ void pages_build(void)
     language_set_pack(language_packs_find(app_settings()->language_pack));
     free(packs);
     free(data);
-    P.pending_sensitivity = -1;
+    pages.pending_sensitivity = -1;
     startup_failed = false;
     pages_overview_build();
     build_general_page();
@@ -1054,144 +1054,144 @@ void pages_build(void)
     build_appearance_page();
 }
 
-// ───────────── 刷新 ─────────────
+/* 刷新 */
 
 void pages_refresh(void)
 {
-    if (!M->overview_page) return;
+    if (!main_shell.overview_page) return;
     const AppSettings *settings = app_settings();
     bool has_hotkey = settings->hotkey && *settings->hotkey;
 
     // 常规。
-    ui_segmented_set_selected(P.language, settings->language);
-    if (language_packs_count() != P.language_pack_count)
+    ui_segmented_set_selected(pages.language, settings->language);
+    if (language_packs_count() != pages.language_pack_count)
     {
-        UiElement *card = P.language_pack_card;
-        UiElement *old = P.language_pack;
-        P.language_pack = build_language_pack_selector();
+        UiElement *card = pages.language_pack_card;
+        UiElement *old = pages.language_pack;
+        pages.language_pack = build_language_pack_selector();
         // 换掉卡片最后的控件。
         for (int index = 0; index < card->child_count; index++)
         {
             if (card->children[index] != old) continue;
-            card->children[index] = P.language_pack;
-            P.language_pack->parent = card;
-            ui_element_attach(P.language_pack, card->window);
+            card->children[index] = pages.language_pack;
+            pages.language_pack->parent = card;
+            ui_element_attach(pages.language_pack, card->window);
             old->parent = NULL;
             ui_element_destroy(old);
             break;
         }
     }
-    P.language_pack_card->hidden = language_packs_count() == 0;
+    pages.language_pack_card->hidden = language_packs_count() == 0;
     int pack_index = 0;
     for (int index = 0; index < language_packs_count(); index++)
         if (settings->language_pack && wcs_equal_ignore_case(language_pack_id(language_packs_at(index)), settings->language_pack)) pack_index = index + 1;
-    ui_segmented_set_selected(P.language_pack, pack_index);
-    ui_toggle_set_checked(P.startup, settings->start_with_windows);
-    ui_label_set_text(P.startup_description, UI_STR(startup_failed ? STR_StartupFailed : STR_StartupDescription));
-    ui_hotkey_box_set(P.hotkey, settings->hotkey);
-    ui_label_set_text(P.hotkey_description, UI_STR(!has_hotkey ? STR_HotkeyNotSetDescription
+    ui_segmented_set_selected(pages.language_pack, pack_index);
+    ui_toggle_set_checked(pages.startup, settings->start_with_windows);
+    ui_label_set_text(pages.startup_description, UI_STR(startup_failed ? STR_StartupFailed : STR_StartupDescription));
+    ui_hotkey_box_set(pages.hotkey, settings->hotkey);
+    ui_label_set_text(pages.hotkey_description, UI_STR(!has_hotkey ? STR_HotkeyNotSetDescription
                                                     : app_is_hotkey_registered() ? STR_HotkeyRegistered : STR_HotkeyTaken));
-    ui_label_set_color(P.hotkey_description, has_hotkey && !app_is_hotkey_registered() ? THEME_CRITICAL : THEME_TEXT_SECONDARY);
-    ui_segmented_set_selected(P.performance, settings->performance_mode);
-    ui_segmented_set_selected(P.look, settings->look);
-    ui_label_set_text(P.performance_description, UI_STR(settings->performance_mode == PERFORMANCE_NORMAL ? STR_PerformanceDescriptionNormal
+    ui_label_set_color(pages.hotkey_description, has_hotkey && !app_is_hotkey_registered() ? THEME_CRITICAL : THEME_TEXT_SECONDARY);
+    ui_segmented_set_selected(pages.performance, settings->performance_mode);
+    ui_segmented_set_selected(pages.look, settings->look);
+    ui_label_set_text(pages.performance_description, UI_STR(settings->performance_mode == PERFORMANCE_NORMAL ? STR_PerformanceDescriptionNormal
                                                         : settings->performance_mode == PERFORMANCE_LOW ? STR_PerformanceDescriptionLow
                                                                                                          : STR_PerformanceDescriptionAuto));
 
     // 手势与置物架。
-    ui_segmented_set_selected(P.trigger, settings->auto_open_trigger);
-    P.sensitivity_card->hidden = !auto_open_uses_shake(settings->auto_open_trigger);
-    P.edge_dwell_card->hidden = !auto_open_uses_edge(settings->auto_open_trigger);
-    if (P.pending_sensitivity < 0 && ui_slider_value(P.sensitivity_slider) != settings->shake_sensitivity)
+    ui_segmented_set_selected(pages.trigger, settings->auto_open_trigger);
+    pages.sensitivity_card->hidden = !auto_open_uses_shake(settings->auto_open_trigger);
+    pages.edge_dwell_card->hidden = !auto_open_uses_edge(settings->auto_open_trigger);
+    if (pages.pending_sensitivity < 0 && ui_slider_value(pages.sensitivity_slider) != settings->shake_sensitivity)
     {
-        ui_slider_set_value(P.sensitivity_slider, settings->shake_sensitivity);
-        anim_start(&P.label_value, settings->shake_sensitivity, 0.22, EASE_OF(EASE_CUBIC_OUT));
+        ui_slider_set_value(pages.sensitivity_slider, settings->shake_sensitivity);
+        anim_start(&pages.label_value, settings->shake_sensitivity, 0.22, EASE_OF(EASE_CUBIC_OUT));
         main_request_frame();
     }
     update_sensitivity_description();
-    ui_segmented_set_selected(P.edge_dwell, settings->edge_dwell);
-    ui_toggle_set_checked(P.pause_fullscreen, settings->pause_in_fullscreen);
+    ui_segmented_set_selected(pages.edge_dwell, settings->edge_dwell);
+    ui_toggle_set_checked(pages.pause_fullscreen, settings->pause_in_fullscreen);
     rebuild_blocked_list();
-    ui_segmented_set_selected(P.shelf_size, settings->quick_shelf_size);
-    ui_segmented_set_selected(P.drag_out_mode, settings->drag_out_mode);
+    ui_segmented_set_selected(pages.shelf_size, settings->quick_shelf_size);
+    ui_segmented_set_selected(pages.drag_out_mode, settings->drag_out_mode);
 #ifdef __linux__
-    ui_segmented_set_selected(P.mixed_drag, settings->mixed_drag);
+    ui_segmented_set_selected(pages.mixed_drag, settings->mixed_drag);
 #endif
-    ui_toggle_set_checked(P.close_when_empty, settings->close_when_empty);
+    ui_toggle_set_checked(pages.close_when_empty, settings->close_when_empty);
     int history_count = 0;
     shelf_history_entries(&history_count);
     pages_overview_refresh(settings, has_hotkey, history_count);
     if (history_count > 0)
     {
         wchar_t *text = str_history_count(history_count);
-        ui_label_set_text(P.history_description, UI_LIT(text));
+        ui_label_set_text(pages.history_description, UI_LIT(text));
         free(text);
     }
-    else ui_label_set_text(P.history_description, UI_STR(STR_HistoryEmpty));
-    ui_set_disabled(P.clear_history, history_count == 0);
+    else ui_label_set_text(pages.history_description, UI_STR(STR_HistoryEmpty));
+    ui_set_disabled(pages.clear_history, history_count == 0);
     rebuild_watch_list();
     // 没有观察的文件夹时这两项用不上。
-    P.separate_shelves_card->hidden = P.peek_seconds_card->hidden = settings->watched_folders.count == 0;
-    ui_toggle_set_checked(P.separate_shelves, settings->watch_separate_shelves);
+    pages.separate_shelves_card->hidden = pages.peek_seconds_card->hidden = settings->watched_folders.count == 0;
+    ui_toggle_set_checked(pages.separate_shelves, settings->watch_separate_shelves);
     refresh_peek_seconds(settings);
 
     // 快速操作。
     int layout = settings->quick_action_layout;
-    ui_segmented_set_selected(P.layout, layout == LAYOUT_FOUR ? 2 : layout == LAYOUT_TWO ? 1 : 0);
-    ui_label_set_text(P.layout_description, UI_STR(layout != LAYOUT_OFF ? STR_ActionLayoutDescription : STR_ActionLayoutOffDescription));
+    ui_segmented_set_selected(pages.layout, layout == LAYOUT_FOUR ? 2 : layout == LAYOUT_TWO ? 1 : 0);
+    ui_label_set_text(pages.layout_description, UI_STR(layout != LAYOUT_OFF ? STR_ActionLayoutDescription : STR_ActionLayoutOffDescription));
     main_repaint();
 }
 
 void pages_animate(double time)
 {
-    if (!M->overview_page) return;
-    if (anim_update(&P.label_value, time)) main_request_frame();
+    if (!main_shell.overview_page) return;
+    if (anim_update(&pages.label_value, time)) main_request_frame();
     pages_overview_animate(time);
 }
 
 void pages_close(void)
 {
     save_sensitivity();
-    unsigned generation = P.sensitivity_generation + 1;
+    unsigned generation = pages.sensitivity_generation + 1;
     strlist_clear(&menu_apps);
     strlist_clear(&blocked_names);
     strlist_clear(&watch_names);
-    memset(&P, 0, sizeof(P));
+    memset(&pages, 0, sizeof(pages));
     pages_overview_close();
     // 关掉之后还在等的保存计时不再起作用。
-    P.sensitivity_generation = generation;
-    P.pending_sensitivity = -1;
+    pages.sensitivity_generation = generation;
+    pages.pending_sensitivity = -1;
 }
 
-// ───────────── 测试用 ─────────────
+/* 测试用 */
 
 UiElement *pages_control(PagesControl control)
 {
     switch (control)
     {
         case PAGES_GETTING_STARTED: return pages_overview_getting_started();
-        case PAGES_LANGUAGE: return P.language;
-        case PAGES_PERFORMANCE: return P.performance;
-        case PAGES_PERFORMANCE_DESCRIPTION: return P.performance_description;
-        case PAGES_TRIGGER: return P.trigger;
-        case PAGES_SENSITIVITY_CARD: return P.sensitivity_card;
-        case PAGES_SENSITIVITY_SLIDER: return P.sensitivity_slider;
-        case PAGES_SENSITIVITY_DESCRIPTION: return P.sensitivity_description;
-        case PAGES_EDGE_DWELL_CARD: return P.edge_dwell_card;
-        case PAGES_EDGE_DWELL: return P.edge_dwell;
-        case PAGES_SHELF_SIZE: return P.shelf_size;
-        case PAGES_DRAG_OUT_MODE: return P.drag_out_mode;
-        case PAGES_MIXED_DRAG: return P.mixed_drag;
-        case PAGES_CLOSE_WHEN_EMPTY: return P.close_when_empty;
-        case PAGES_WATCH_LIST: return P.watch_list;
-        case PAGES_PEEK_SECONDS: return P.peek_seconds;
-        case PAGES_PEEK_SECONDS_CARD: return P.peek_seconds_card;
-        case PAGES_LAYOUT: return P.layout;
-        case PAGES_LOOK: return P.look;
-        case PAGES_THEME_SYSTEM: return P.theme_tiles[THEME_SYSTEM];
-        case PAGES_THEME_LIGHT: return P.theme_tiles[THEME_LIGHT];
-        case PAGES_THEME_DARK: return P.theme_tiles[THEME_DARK];
-        case PAGES_SWATCHES: return P.swatches;
+        case PAGES_LANGUAGE: return pages.language;
+        case PAGES_PERFORMANCE: return pages.performance;
+        case PAGES_PERFORMANCE_DESCRIPTION: return pages.performance_description;
+        case PAGES_TRIGGER: return pages.trigger;
+        case PAGES_SENSITIVITY_CARD: return pages.sensitivity_card;
+        case PAGES_SENSITIVITY_SLIDER: return pages.sensitivity_slider;
+        case PAGES_SENSITIVITY_DESCRIPTION: return pages.sensitivity_description;
+        case PAGES_EDGE_DWELL_CARD: return pages.edge_dwell_card;
+        case PAGES_EDGE_DWELL: return pages.edge_dwell;
+        case PAGES_SHELF_SIZE: return pages.shelf_size;
+        case PAGES_DRAG_OUT_MODE: return pages.drag_out_mode;
+        case PAGES_MIXED_DRAG: return pages.mixed_drag;
+        case PAGES_CLOSE_WHEN_EMPTY: return pages.close_when_empty;
+        case PAGES_WATCH_LIST: return pages.watch_list;
+        case PAGES_PEEK_SECONDS: return pages.peek_seconds;
+        case PAGES_PEEK_SECONDS_CARD: return pages.peek_seconds_card;
+        case PAGES_LAYOUT: return pages.layout;
+        case PAGES_LOOK: return pages.look;
+        case PAGES_THEME_SYSTEM: return pages.theme_tiles[THEME_SYSTEM];
+        case PAGES_THEME_LIGHT: return pages.theme_tiles[THEME_LIGHT];
+        case PAGES_THEME_DARK: return pages.theme_tiles[THEME_DARK];
+        case PAGES_SWATCHES: return pages.swatches;
     }
     return NULL;
 }

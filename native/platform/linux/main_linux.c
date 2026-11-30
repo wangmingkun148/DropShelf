@@ -29,9 +29,9 @@
 static GtkApplication *application;
 static bool command_line_seen;      // 第一次是启动（开机自启、点图标），之后再启动就是用户又点了一次
 
-// ───────────── 命令行 ─────────────
+/* 命令行 */
 
-/// 调试用：打印共享代码看到的全局光标位置和工作区，不开窗口。
+// 调试用：打印共享代码看到的全局光标位置和工作区，不开窗口。
 static void print_cursor(GApplicationCommandLine *command_line)
 {
     POINT cursor;
@@ -62,7 +62,7 @@ static void print_monitors(GApplicationCommandLine *command_line)
     }
 }
 
-/// 调试用：打印前台窗口的应用标识和有窗口的程序，不开窗口。
+// 调试用：打印前台窗口的应用标识和有窗口的程序，不开窗口。
 static void print_foreground(GApplicationCommandLine *command_line)
 {
     char *reply = hyprland_request("j/activewindow");
@@ -86,7 +86,7 @@ static void print_foreground(GApplicationCommandLine *command_line)
     strlist_clear(&apps);
 }
 
-/// 一次性的命令（--version、--cursor…）：第一次启动时打印完就退出；已经有实例在跑时只打印，不打扰它。
+// 一次性的命令（--version、--cursor…）：第一次启动时打印完就退出；已经有实例在跑时只打印，不打扰它。
 static void finish_one_shot(void)
 {
     if (!command_line_seen) g_application_quit(G_APPLICATION(application));
@@ -229,7 +229,7 @@ static void on_shutdown(GApplication *app, gpointer data)
     ui_close_all_windows();
 }
 
-/// 收到 SIGTERM / SIGINT（例如注销、systemctl stop）时正常退出，收掉 Hyprland 的绑定和托盘图标。
+// 收到 SIGTERM / SIGINT（例如注销、systemctl stop）时正常退出，收掉 Hyprland 的绑定和托盘图标。
 static gboolean on_terminate(gpointer data)
 {
     (void)data;

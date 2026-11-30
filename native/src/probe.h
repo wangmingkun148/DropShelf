@@ -4,13 +4,13 @@
 
 #include "base.h"
 
-/// 创建（先不显示）。确认正在拖放可接收的内容时调用 detected。需要先 OleInitialize。
+// 创建（先不显示）。确认正在拖放可接收的内容时调用 detected。需要先 OleInitialize。
 bool probe_create(HINSTANCE instance, void (*detected)(void));
 
-/// 以屏幕像素坐标为中心显示，0.9 秒内没有收到拖放就自己隐藏。
+// 以屏幕像素坐标为中心显示，0.9 秒内没有收到拖放就自己隐藏。
 void probe_show_at(POINT center);
 void probe_hide(void);
 void probe_destroy(void);
 
-/// 以 center 为中心放 width × height 的窗口，并保证完整落在 work 里（与 C# 版的 QuickShelfPositioner 相同）。
+// 以 center 为中心定位 width × height 窗口，并钳制在 work 区域内。
 POINT probe_place(POINT center, RECT work, int width, int height);

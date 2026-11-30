@@ -25,20 +25,20 @@
 #include <unistd.h>
 #include <xcb/xcb.h>
 
-/// 接放窗口建好时的初始大小；挂上去之前会改成整个 X 屏幕那么大（见 poll_tick）。
+// 接放窗口建好时的初始大小；挂上去之前会改成整个 X 屏幕那么大（见 poll_tick）。
 #define PROBE_SIZE 320
-/// 看不到全局按键时，探针只活这么久（和 Wayland 探针一样）。
+// 看不到全局按键时，探针只活这么久（和 Wayland 探针一样）。
 #define PROBE_BLIND_TIMEOUT_MICROSECONDS 900000
-/// 能看到全局左键时，按住就一直等着。
+// 能看到全局左键时，按住就一直等着。
 #define PROBE_TIMEOUT_MICROSECONDS 6000000
-/// 拖动最多接这么久：来源程序崩了、或者松手事件丢了，也不会一直挂着。
+// 拖动最多接这么久：来源程序崩了、或者松手事件丢了，也不会一直挂着。
 #define DRAG_TIMEOUT_MICROSECONDS 30000000
-/// 看到左键松开后再等一会儿：XdndDrop 通常和松开同时到，给合成器一点时间。
+// 看到左键松开后再等一会儿：XdndDrop 通常和松开同时到，给合成器一点时间。
 #define RELEASE_GRACE_MICROSECONDS 800000
-/// 等来源程序送数据的上限。
+// 等来源程序送数据的上限。
 #define READ_TIMEOUT_MILLISECONDS 10000
 #define MAXIMUM_DATA ((gsize)64 * 1024 * 1024)
-/// 我们要的 XdndSelection 数据先放在自己窗口的这个属性上。
+// 我们要的 XdndSelection 数据先放在自己窗口的这个属性上。
 #define DATA_PROPERTY "DROPSHELF_DND_DATA"
 
 struct XdndSink
@@ -88,7 +88,7 @@ static xcb_atom_t read_type;
 static void hide_window(void);
 static void update_hover(void);
 
-// ───────────── X 连接和窗口 ─────────────
+/* X 连接和窗口 */
 
 static xcb_atom_t intern(const char *name)
 {
@@ -209,10 +209,10 @@ static void hide_window(void)
     xdnd_bridge.mapped = false;
 }
 
-// ───────────── X 那边的拖动 ─────────────
+/* X 那边的拖动 */
 
-/// X 的拖动源在拖动期间拥有 XdndSelection。有没有主人，就知道桌面上是不是正有个 X11 应用在拖东西，
-/// 不用等它把拖动送到我们窗口上。
+// X 的拖动源在拖动期间拥有 XdndSelection。有没有主人，就知道桌面上是不是正有个 X11 应用在拖东西，
+// 不用等它把拖动送到我们窗口上。
 static bool x_drag_owner_exists(void)
 {
     if (!xdnd_bridge.connection || !xdnd_bridge.atoms.selection) return false;
@@ -224,7 +224,7 @@ static bool x_drag_owner_exists(void)
     return owned;
 }
 
-// ───────────── 置物架 ─────────────
+/* 置物架 */
 
 static bool sink_frame(XdndSink *sink, int *x, int *y, int *width, int *height)
 {
@@ -273,7 +273,7 @@ static void set_target(XdndSink *sink)
     target = sink;
 }
 
-/// 光标（或拖动最后报的位置）在置物架上时给它 enter，离开时 leave；motion 由 XdndPosition 送。
+// 光标（或拖动最后报的位置）在置物架上时给它 enter，离开时 leave；motion 由 XdndPosition 送。
 static void update_hover(void)
 {
     if (!drag_active || !target || drag_kind == XDND_KIND_NONE) return;
@@ -309,7 +309,7 @@ static void update_hover(void)
     }
 }
 
-// ───────────── 拖动状态 ─────────────
+/* 拖动状态 */
 
 static void reset_drag(void)
 {
@@ -394,7 +394,7 @@ static GArray *read_type_list(xcb_client_message_event_t *event)
     return types;
 }
 
-/// 把 XdndTypeList 里的原子写成一行名字：图片拖不进来这类问题，靠它就知道来源程序到底给了什么。
+// 把 XdndTypeList 里的原子写成一行名字：图片拖不进来这类问题，靠它就知道来源程序到底给了什么。
 static char *types_text(GArray *types)
 {
     GString *text = g_string_new(NULL);
@@ -443,7 +443,7 @@ static void choose_type(GArray *types)
     }
 }
 
-// ───────────── 读数据 ─────────────
+/* 读数据 */
 
 static const char *kind_name(XdndKind kind)
 {
@@ -549,8 +549,7 @@ static void read_property_chunk(bool first)
     if (complete) deliver_data();
 }
 
-
-// ───────────── X 事件 ─────────────
+/* X 事件 */
 
 static void handle_enter(xcb_client_message_event_t *event)
 {
@@ -685,9 +684,9 @@ static void handle_property_notify(xcb_property_notify_event_t *event)
     read_property_chunk(false);
 }
 
-/// 处理 xcb 手里所有的事件。等回复的同步请求（问 selection 归谁、找窗口……）会顺手把
-/// 后面的事件读进 xcb 自己的队列，套接字上就没东西可读了，光靠可读通知它们会一直搁着
-/// （对方来要数据没人理，等 XdndFinished 等到超时），所以定时那一拍也要来清一遍。
+// 处理 xcb 手里所有的事件。等回复的同步请求（问 selection 归谁、找窗口……）会顺手把
+// 后面的事件读进 xcb 自己的队列，套接字上就没东西可读了，光靠可读通知它们会一直搁着
+// （对方来要数据没人理，等 XdndFinished 等到超时），所以定时那一拍也要来清一遍。
 static void dispatch_x_events(void)
 {
     while (true)
@@ -748,7 +747,7 @@ static gboolean on_x_event(GIOChannel *channel, GIOCondition condition, gpointer
     return G_SOURCE_CONTINUE;
 }
 
-// ───────────── 定时跟踪 ─────────────
+/* 定时跟踪 */
 
 static gboolean poll_tick(gpointer data)
 {
@@ -840,7 +839,7 @@ static gboolean poll_tick(gpointer data)
     return G_SOURCE_CONTINUE;
 }
 
-// ───────────── 对外接口 ─────────────
+/* 对外接口 */
 
 bool xdnd_start(void (*detected)(void))
 {

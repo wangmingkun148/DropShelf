@@ -49,7 +49,7 @@ static bool hotkey_registered;
 static bool has_shown_tray_hint;
 static bool exiting;
 static bool ole_initialized;
-/// 诊断日志用：识别到手势的时刻，记下探针多久后确认正在拖放。
+// 诊断日志用：识别到手势的时刻，记下探针多久后确认正在拖放。
 static LARGE_INTEGER gesture_at;
 static ScreenEdge pending_edge;
 
@@ -75,7 +75,7 @@ void app_main_window_closed(void)
     tray_show_still_running_hint();
 }
 
-// ───────────── 设置 ─────────────
+/* 设置 */
 
 static wchar_t *language_pack_directory(void)
 {
@@ -85,7 +85,7 @@ static wchar_t *language_pack_directory(void)
     return directory;
 }
 
-/// 快速操作的布局、四个位置和自定义操作都没变。
+// 快速操作的布局、四个位置和自定义操作都没变。
 static bool quick_actions_settings_equal(const AppSettings *first, const AppSettings *second)
 {
     if (first->quick_action_layout != second->quick_action_layout || !strlist_equal(&first->quick_action_slots, &second->quick_action_slots, false) ||
@@ -96,13 +96,13 @@ static bool quick_actions_settings_equal(const AppSettings *first, const AppSett
     return true;
 }
 
-/// 观察的文件夹里有新文件写完了：在屏幕边缘探出置物架的一角。
+// 观察的文件夹里有新文件写完了：在屏幕边缘探出置物架的一角。
 static void on_watched_files(const StrList *paths)
 {
     if (!exiting) shelf_peek_add(paths);
 }
 
-/// 设置变化后让各部分立即生效。
+// 设置变化后让各部分立即生效。
 static void apply_settings(const AppSettings *previous, const AppSettings *current)
 {
     if (previous->theme != current->theme || !wcs_equal(previous->accent_color, current->accent_color))
@@ -228,7 +228,7 @@ bool app_set_start_with_windows(bool enabled)
     return true;
 }
 
-/// 设置里开着开机启动时，每次启动都重新登记一次：程序换了位置（比如便携版挪了文件夹）后仍然有效。
+// 设置里开着开机启动时，每次启动都重新登记一次：程序换了位置（比如便携版挪了文件夹）后仍然有效。
 static void restore_startup_registration(void)
 {
     if (!settings.start_with_windows || startup_set_enabled(true)) return;
@@ -236,7 +236,7 @@ static void restore_startup_registration(void)
     settings_save(&settings);
 }
 
-// ───────────── 托盘和快捷键要做的事 ─────────────
+/* 托盘和快捷键要做的事 */
 
 void app_show_main_window(void)
 {
@@ -305,10 +305,10 @@ void app_prepare_for_shutdown(void)
     settings_flush();
 }
 
-// ───────────── 手势 ─────────────
+/* 手势 */
 
-/// 发送一次零距离的鼠标移动。光标静止时，正在拖放的程序要等到下一次移动才会发现光标下出现了新窗口；
-/// 从屏幕边缘呼出置物架时光标往往停着不动，用它让拖放立即交给新窗口。
+// 发送一次零距离的鼠标移动。光标静止时，正在拖放的程序要等到下一次移动才会发现光标下出现了新窗口；
+// 从屏幕边缘呼出置物架时光标往往停着不动，用它让拖放立即交给新窗口。
 static void nudge_mouse(void)
 {
     INPUT input = { .type = INPUT_MOUSE };
@@ -316,7 +316,7 @@ static void nudge_mouse(void)
     SendInput(1, &input, sizeof(input));
 }
 
-/// 放到消息队列里稍后再做：探针窗口先显示出来。
+// 放到消息队列里稍后再做：探针窗口先显示出来。
 static void nudge_mouse_later(void)
 {
     if (message_window) PostMessageW(message_window, MESSAGE_NUDGE_MOUSE, 0, 0);
@@ -389,7 +389,7 @@ static void on_blocked_changed(bool blocked)
     hotkey_service_set_paused(blocked);
 }
 
-// ───────────── 消息窗口 ─────────────
+/* 消息窗口 */
 // 隐藏的顶层窗口：接收托盘图标回调、全局快捷键、资源管理器重启通知和另一个进程转交的命令行。
 
 static LRESULT CALLBACK message_window_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)

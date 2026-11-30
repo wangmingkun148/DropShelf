@@ -12,10 +12,10 @@
 
 #define MIN_CARD_HEIGHT 70.0f
 #define MAX_CARD_HEIGHT 230.0f
-/// 牌抽出后会超出牌堆标题约这么高；窗口够高时在卡片和牌堆之间留出这段空间。
+// 牌抽出后会超出牌堆标题约这么高；窗口够高时在卡片和牌堆之间留出这段空间。
 #define FAN_HEADROOM 72.0f
 #define TILE_GAP 6.0f
-/// 卡片够高时换成大卡片的样式；回差让高度停在分界附近时不会来回切换。
+// 卡片够高时换成大卡片的样式；回差让高度停在分界附近时不会来回切换。
 #define TALL_HEIGHT 138.0f
 #define TALL_HYSTERESIS 6.0f
 
@@ -24,9 +24,9 @@ static struct
     UiElement *getting_started;
     Anim card_height;
     float card_target;
-} O;
+} overview;
 
-// ───────────── 概览页的卡片 ─────────────
+/* 概览页的卡片 */
 
 typedef struct PageTile
 {
@@ -75,9 +75,9 @@ static void tile_split_summary(PageTile *tile)
 }
 
 #ifdef LOOK_VARIANT_CARDS
-// ───────────── 卡片右侧的当前设置 ─────────────
+/* 卡片右侧的当前设置 */
 
-/// 键帽：一键一格，下沿加粗，数字用 Bahnschrift。返回画完后的右边。
+// 键帽：一键一格，下沿加粗，数字用 Bahnschrift。返回画完后的右边。
 static float keycaps_width(const StrList *keys)
 {
     GfxTextStyle style = { GFX_FONT_NUMBER, 11, 400 };
@@ -102,7 +102,7 @@ static void paint_keycaps(const StrList *keys, float left, float middle, Color c
     }
 }
 
-/// 把快捷键拆成一个个按键；没有快捷键或没注册上时为空，和 C# 版的 HotkeyKeys 相同。
+// 将快捷键拆分为按键列表；未设置或未注册时为空。
 static void hotkey_keys(StrList *keys)
 {
     strlist_clear(keys);
@@ -118,7 +118,7 @@ static void hotkey_keys(StrList *keys)
     }
 }
 
-/// 一段折线，线条用墨色、圆角连接（入门提示和卡片上的小图共用）。
+// 一段折线，线条用墨色、圆角连接（入门提示和卡片上的小图共用）。
 static void line_art(const float *points, int count, float x, float y, float opacity)
 {
     float moved[16];
@@ -143,7 +143,7 @@ static float glance_width(const PageTile *tile)
     }
 }
 
-/// 卡片右侧直接画出当前设置：快捷键、呼出方式、底部按钮、主题。left 是左边，middle 是竖直的中线。
+// 卡片右侧直接画出当前设置：快捷键、呼出方式、底部按钮、主题。left 是左边，middle 是竖直的中线。
 static void paint_glance(const PageTile *tile, float left, float middle)
 {
     const AppSettings *settings = app_settings();
@@ -200,7 +200,7 @@ static void paint_glance(const PageTile *tile, float left, float middle)
     }
 }
 
-/// 卡片左边的图标框：一张描边的小牌，悬停时铺满强调色。
+// 卡片左边的图标框：一张描边的小牌，悬停时铺满强调色。
 static void paint_emblem(GfxRect box, const wchar_t *glyph, float glyph_size, bool hovered)
 {
     if (hovered) gfx_fill_rounded(box, 6, theme_color(THEME_ACCENT));
@@ -209,7 +209,7 @@ static void paint_emblem(GfxRect box, const wchar_t *glyph, float glyph_size, bo
     gfx_text_draw(glyph, box, &icon, theme_color(hovered ? THEME_TEXT_ON_ACCENT : THEME_TEXT_PRIMARY));
 }
 
-/// 卡片就是点开后会翻过来的那张牌：bounds 是卡片的位置（悬停抬起之后的），翻牌时也按这个画。
+// 卡片就是点开后会翻过来的那张牌：bounds 是卡片的位置（悬停抬起之后的），翻牌时也按这个画。
 #endif
 static void paint_tile_compact(PageTile *tile, GfxRect bounds, const wchar_t *glyph, bool hovered,
     Color primary, Color secondary)
@@ -450,34 +450,33 @@ static void tile_set_summary(UiElement *element, wchar_t *summary)
 
 bool pages_update_card_height(float viewport, bool resized)
 {
-    UiElement *page = M->overview_page;
+    UiElement *page = main_shell.overview_page;
     if (!page || page->desired.height <= 0 || viewport <= 0) return false;
     // 用量出来的高度减去卡片区域本身，结果与卡片当前的高度无关。
-    float grid = M->tile_grid->desired.height + M->tile_grid->margin_top + M->tile_grid->margin_bottom;
+    float grid = main_shell.tile_grid->desired.height + main_shell.tile_grid->margin_top + main_shell.tile_grid->margin_bottom;
     float rest = page->desired.height - grid;
     float spare = viewport - PAGE_TOP - PAGE_MARGIN - rest;
-    float headroom = M->history_section->hidden ? 0 : FAN_HEADROOM;
+    float headroom = main_shell.history_section->hidden ? 0 : FAN_HEADROOM;
     float cards = (spare - headroom) / 2 - TILE_GAP;
     cards = floorf(cards < MIN_CARD_HEIGHT ? MIN_CARD_HEIGHT : cards > MAX_CARD_HEIGHT ? MAX_CARD_HEIGHT : cards);
-    if (fabsf(cards - O.card_target) < 1) return false;
-    O.card_target = cards;
+    if (fabsf(cards - overview.card_target) < 1) return false;
+    overview.card_target = cards;
     // 拖动窗口边缘时直接跟随；只有页面内容变了（如收起入门提示）才平滑过渡，否则动画落后于窗口边缘，整页都在抖。
-    if (!resized && M->tiles[0]->height > 0 && anim_enabled())
+    if (!resized && main_shell.tiles[0]->height > 0 && anim_enabled())
     {
-        anim_start(&O.card_height, cards, MOTION_SECONDS, MOTION_EASE);
+        anim_start(&overview.card_height, cards, MOTION_SECONDS, MOTION_EASE);
         main_request_frame();
         return false;
     }
-    anim_set(&O.card_height, cards);
-    for (int index = 0; index < PAGE_COUNT; index++) M->tiles[index]->height = cards;
+    anim_set(&overview.card_height, cards);
+    for (int index = 0; index < PAGE_COUNT; index++) main_shell.tiles[index]->height = cards;
     return true;
 }
 
-
-// ───────────── 概览页 ─────────────
+/* 概览页 */
 
 #ifdef LOOK_VARIANT_CARDS
-/// 入门提示顶上的一行：左边是第几步，右上角的小图画出这一步怎么做（线条用墨色，重点用强调色）。tag 是第几步（1 到 3）。
+// 入门提示顶上的一行：左边是第几步，右上角的小图画出这一步怎么做（线条用墨色，重点用强调色）。tag 是第几步（1 到 3）。
 static GfxSize tip_header_measure(UiElement *element, float available)
 {
     (void)element;
@@ -582,7 +581,7 @@ static UiElement *tip_card(const wchar_t *glyph, StringId title, StringId body)
 #endif
 
 #ifdef LOOK_VARIANT_CARDS
-/// 概览页右上角的“打开置物架”：强调色按钮，文字后面跟着快捷键的键帽（淡一些）。
+// 概览页右上角的“打开置物架”：强调色按钮，文字后面跟着快捷键的键帽（淡一些）。
 typedef struct OpenButton
 {
     UiElement base;
@@ -630,12 +629,12 @@ static void open_button_destroy(UiElement *element)
 static const UiElementType open_button_type = { open_button_measure, NULL, open_button_paint, open_button_mouse, open_button_destroy, true };
 static UiElement *open_button;
 
-/// 最近关闭的置物架下面的牌桌：铺满窗口宽度，从标题上方一点一直铺到窗口底边（被窗口底边裁掉）。
+// 最近关闭的置物架下面的牌桌：铺满窗口宽度，从标题上方一点一直铺到窗口底边（被窗口底边裁掉）。
 static void table_paint(UiElement *element, double time)
 {
     (void)time;
     ThemePattern table = theme_pattern(THEME_PATTERN_TABLE);
-    gfx_fill_rounded_pattern((GfxRect){ M->stage.left, element->bounds.top + 12, M->stage.right, element->bounds.top + 12 + 4000 }, 0, &table);
+    gfx_fill_rounded_pattern((GfxRect){ main_shell.stage.left, element->bounds.top + 12, main_shell.stage.right, element->bounds.top + 12 + 4000 }, 0, &table);
 }
 
 static GfxSize table_measure(UiElement *element, float available)
@@ -651,11 +650,11 @@ static UiElement *history_tally;
 void pages_overview_build(void)
 {
     UiElement *page = ui_stack(false, 0);
-    M->overview_page = page;
+    main_shell.overview_page = page;
 
     // 标题行：窗口宽到显示左侧状态栏时，标题移到状态栏图标右侧，这一行收起。
     UiElement *header = ui_stack(true, 0);
-    M->overview_header = header;
+    main_shell.overview_header = header;
     UiElement *title = ui_label(UI_STR(STR_Overview), UI_TEXT_TITLE);
     title->cross = UI_CROSS_CENTER;
     title->grow = 1;
@@ -675,8 +674,8 @@ void pages_overview_build(void)
     ui_add(page, header);
 
     UiElement *body = ui_stack(false, 0);
-    M->overview_body = body;
-    O.getting_started = ui_stack(false, 0);
+    main_shell.overview_body = body;
+    overview.getting_started = ui_stack(false, 0);
     UiElement *getting_header = ui_stack(true, 0);
     UiElement *getting_title = ui_label(UI_STR(STR_GettingStarted), UI_TEXT_BODY_STRONG);
     ui_set_margin(getting_title, 2, 24, 0, 8);
@@ -689,7 +688,7 @@ void pages_overview_build(void)
     ui_set_margin(dismiss, 0, 0, 0, 4);
     ui_set_tooltip(dismiss, UI_STR(STR_DismissTooltip));
     ui_add(getting_header, dismiss);
-    ui_add(O.getting_started, getting_header);
+    ui_add(overview.getting_started, getting_header);
     UiElement *tips = ui_grid(3, 9, 0);
 #ifdef LOOK_VARIANT_CARDS
     ui_add(tips, tip_card(1, STR_TipShakeTitle, STR_TipShakeBody));
@@ -700,30 +699,30 @@ void pages_overview_build(void)
     ui_add(tips, tip_card(GLYPH_LIBRARY, STR_TipStackTitle, STR_TipStackBody));
     ui_add(tips, tip_card(GLYPH_LIGHTNING, STR_QuickActionsTitle, STR_TipActionsBody));
 #endif
-    ui_add(O.getting_started, tips);
-    ui_add(body, O.getting_started);
+    ui_add(overview.getting_started, tips);
+    ui_add(body, overview.getting_started);
 
     pages_section_header(body, STR_SettingsSection, 24, 8);
-    M->tile_grid = ui_grid(2, TILE_GAP, TILE_GAP);
-    ui_set_margin(M->tile_grid, 0, 0, 0, TILE_GAP);
+    main_shell.tile_grid = ui_grid(2, TILE_GAP, TILE_GAP);
+    ui_set_margin(main_shell.tile_grid, 0, 0, 0, TILE_GAP);
     for (int index = 0; index < PAGE_COUNT; index++)
     {
         PageTile *tile = (PageTile *)ui_element_new(&tile_type, sizeof(PageTile));
         tile->page = index;
         tile->base.height = MIN_CARD_HEIGHT;
-        M->tiles[index] = &tile->base;
-        ui_add(M->tile_grid, &tile->base);
+        main_shell.tiles[index] = &tile->base;
+        ui_add(main_shell.tile_grid, &tile->base);
     }
-    ui_add(body, M->tile_grid);
+    ui_add(body, main_shell.tile_grid);
     ui_add(page, body);
-    anim_set(&O.card_height, MIN_CARD_HEIGHT);
-    O.card_target = MIN_CARD_HEIGHT;
+    anim_set(&overview.card_height, MIN_CARD_HEIGHT);
+    overview.card_target = MIN_CARD_HEIGHT;
 
     // 中间留空，最近关闭的置物架总是贴着窗口底边；下半截伸出页面，被窗口底边裁掉。
     ui_add(page, ui_spacer());
-    M->history_section = ui_stack(false, 0);
+    main_shell.history_section = ui_stack(false, 0);
 #ifdef LOOK_VARIANT_CARDS
-    ui_add(M->history_section, ui_element_new(&table_type, sizeof(UiElement)));
+    ui_add(main_shell.history_section, ui_element_new(&table_type, sizeof(UiElement)));
     // 标题和右侧“已保留几个 / 最多几个”都用牌桌上的文字颜色。
     UiElement *history_header = ui_stack(true, 0);
     ui_set_margin(history_header, 2, 24, 0, 8);
@@ -738,32 +737,32 @@ void pages_overview_build(void)
     history_tally->cross = UI_CROSS_END;
     ui_set_margin(history_tally, 0, 0, 0, 1);
     ui_add(history_header, history_tally);
-    ui_add(M->history_section, history_header);
+    ui_add(main_shell.history_section, history_header);
 #else
-    pages_section_header(M->history_section, STR_RecentShelves, 24, 8);
+    pages_section_header(main_shell.history_section, STR_RecentShelves, 24, 8);
 #endif
-    M->fan = fan_create();
-    M->fan->height = 165;
-    ui_set_margin(M->fan, 0, 4, 0, -36);
-    ui_add(M->history_section, M->fan);
-    ui_add(page, M->history_section);
+    main_shell.fan = fan_create();
+    main_shell.fan->height = 165;
+    ui_set_margin(main_shell.fan, 0, 4, 0, -36);
+    ui_add(main_shell.history_section, main_shell.fan);
+    ui_add(page, main_shell.history_section);
 
     UiElement *column = pages_column_create();
     ui_add(column, page);
-    M->overview_scroll = ui_scroll(column);
+    main_shell.overview_scroll = ui_scroll(column);
 }
 
 void pages_overview_refresh(const AppSettings *settings, bool has_hotkey, int history_count)
 {
-    O.getting_started->hidden = !settings->show_getting_started;
+    overview.getting_started->hidden = !settings->show_getting_started;
 
     // 概览页四张卡片上的当前设置。
-    tile_set_summary(M->tiles[PAGE_GENERAL], str_general_summary(settings->language, settings->start_with_windows, has_hotkey ? settings->hotkey : NULL));
-    tile_set_summary(M->tiles[PAGE_SHELF], str_shelf_summary(settings->auto_open_trigger, settings->drag_out_mode, settings->watched_folders.count));
+    tile_set_summary(main_shell.tiles[PAGE_GENERAL], str_general_summary(settings->language, settings->start_with_windows, has_hotkey ? settings->hotkey : NULL));
+    tile_set_summary(main_shell.tiles[PAGE_SHELF], str_shelf_summary(settings->auto_open_trigger, settings->drag_out_mode, settings->watched_folders.count));
     QuickActionList visible = quick_actions_visible(settings);
     StrList labels = {0};
 #ifdef LOOK_VARIANT_CARDS
-    PageTile *general = (PageTile *)M->tiles[PAGE_GENERAL], *actions = (PageTile *)M->tiles[PAGE_ACTIONS];
+    PageTile *general = (PageTile *)main_shell.tiles[PAGE_GENERAL], *actions = (PageTile *)main_shell.tiles[PAGE_ACTIONS];
     hotkey_keys(&general->glance);
     strlist_clear(&actions->glance);
     for (int index = 0; index < visible.count; index++)
@@ -775,9 +774,9 @@ void pages_overview_refresh(const AppSettings *settings, bool has_hotkey, int hi
     for (int index = 0; index < visible.count; index++) strlist_add_owned(&labels, quick_action_label(&visible.items[index]));
 #endif
     quick_action_list_free(&visible);
-    tile_set_summary(M->tiles[PAGE_ACTIONS], str_actions_summary(&labels));
+    tile_set_summary(main_shell.tiles[PAGE_ACTIONS], str_actions_summary(&labels));
     strlist_clear(&labels);
-    tile_set_summary(M->tiles[PAGE_APPEARANCE], str_appearance_summary(settings->look, settings->theme, settings->accent_color));
+    tile_set_summary(main_shell.tiles[PAGE_APPEARANCE], str_appearance_summary(settings->look, settings->theme, settings->accent_color));
 
 #ifdef LOOK_VARIANT_CARDS
     wchar_t tally[32];
@@ -792,7 +791,7 @@ void pages_overview_refresh(const AppSettings *settings, bool has_hotkey, int hi
         {
             strlist_clear(&button->keys);
             button->keys = keys;
-            ui_window_invalidate(M->window);
+            ui_window_invalidate(main_shell.window);
         }
         else strlist_clear(&keys);
     }
@@ -803,22 +802,22 @@ void pages_overview_refresh(const AppSettings *settings, bool has_hotkey, int hi
 
 void pages_overview_animate(double time)
 {
-    if (anim_update(&O.card_height, time))
+    if (anim_update(&overview.card_height, time))
     {
         main_request_frame();
-        for (int index = 0; index < PAGE_COUNT; index++) M->tiles[index]->height = floorf((float)O.card_height.value);
+        for (int index = 0; index < PAGE_COUNT; index++) main_shell.tiles[index]->height = floorf((float)overview.card_height.value);
         main_relayout();
     }
-    else if (M->tiles[0] && M->tiles[0]->height != (float)O.card_height.value)
+    else if (main_shell.tiles[0] && main_shell.tiles[0]->height != (float)overview.card_height.value)
     {
-        for (int index = 0; index < PAGE_COUNT; index++) M->tiles[index]->height = (float)O.card_height.value;
+        for (int index = 0; index < PAGE_COUNT; index++) main_shell.tiles[index]->height = (float)overview.card_height.value;
         main_relayout();
     }
 }
 
 void pages_overview_close(void)
 {
-    memset(&O, 0, sizeof(O));
+    memset(&overview, 0, sizeof(overview));
 #ifdef LOOK_VARIANT_CARDS
     open_button = history_tally = NULL;
 #endif
@@ -826,20 +825,20 @@ void pages_overview_close(void)
 
 UiElement *pages_overview_getting_started(void)
 {
-    return O.getting_started;
+    return overview.getting_started;
 }
 
 const wchar_t *pages_tile_summary(int page)
 {
-    return page >= 0 && page < PAGE_COUNT && M->tiles[page] ? ((PageTile *)M->tiles[page])->summary : NULL;
+    return page >= 0 && page < PAGE_COUNT && main_shell.tiles[page] ? ((PageTile *)main_shell.tiles[page])->summary : NULL;
 }
 
 bool pages_tile_is_tall(int page)
 {
-    return page >= 0 && page < PAGE_COUNT && M->tiles[page] && ((PageTile *)M->tiles[page])->tall;
+    return page >= 0 && page < PAGE_COUNT && main_shell.tiles[page] && ((PageTile *)main_shell.tiles[page])->tall;
 }
 
 float pages_card_height(void)
 {
-    return (float)O.card_height.value;
+    return (float)overview.card_height.value;
 }

@@ -28,7 +28,7 @@ static void on_response(GtkNativeDialog *dialog, int response, gpointer data)
     g_main_loop_quit(wait->loop);
 }
 
-/// 跑一次对话框，拿到选中的文件；取消时返回 NULL。
+// 跑一次对话框，拿到选中的文件；取消时返回 NULL。
 static wchar_t *run_dialog(GtkFileChooserNative *dialog)
 {
     DialogWait wait = { .loop = g_main_loop_new(NULL, FALSE) };
@@ -70,7 +70,7 @@ static void apply_directory(GtkFileChooserNative *dialog, const wchar_t *directo
     free(narrow);
 }
 
-/// 加一组筛选条件；`*.*` 在 GTK 里写成 `*`。
+// 加一组筛选条件；`*.*` 在 GTK 里写成 `*`。
 static void apply_filter(GtkFileChooserNative *dialog, const wchar_t *filter)
 {
     if (!filter || !*filter) return;
@@ -96,7 +96,7 @@ static void apply_filter(GtkFileChooserNative *dialog, const wchar_t *filter)
     free(narrow);
 }
 
-/// 选中的路径没有扩展名时补上默认扩展名（Windows 对话框会自动补）。
+// 选中的路径没有扩展名时补上默认扩展名（Windows 对话框会自动补）。
 static wchar_t *with_extension(wchar_t *path, const wchar_t *extension)
 {
     if (!path || wcs_is_blank(extension)) return path;

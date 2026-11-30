@@ -11,15 +11,15 @@ typedef struct KeyName
     unsigned key;
 } KeyName;
 
-/// 设置文件里写的符号键。
+// 设置文件里写的符号键。
 static const KeyName symbol_keys[] = {
     { L"`", VK_OEM_3 }, { L"-", VK_OEM_MINUS }, { L"=", VK_OEM_PLUS }, { L",", VK_OEM_COMMA }, { L".", VK_OEM_PERIOD },
     { L"/", VK_OEM_2 }, { L";", VK_OEM_1 }, { L"'", VK_OEM_7 }, { L"[", VK_OEM_4 }, { L"]", VK_OEM_6 }, { L"\\", VK_OEM_5 },
     { L"Enter", VK_RETURN }, { L"Esc", VK_ESCAPE }, { L"Space", VK_SPACE },
 };
 
-/// 其余按键的名称，与 C# 版用的 WPF 按键名称相同，旧设置文件里写的名称都能认出来。
-/// 同一个键有几个名称时，显示用排在前面的那个。字母、数字、小键盘数字和 F1–F24 另外处理。
+// 兼容历史配置文件中的按键名。
+// 同一个键有几个名称时，显示用排在前面的那个。字母、数字、小键盘数字和 F1–F24 另外处理。
 static const KeyName named_keys[] = {
     { L"Cancel", VK_CANCEL }, { L"Back", VK_BACK }, { L"Tab", VK_TAB }, { L"Clear", VK_CLEAR },
     { L"Return", VK_RETURN }, { L"Enter", VK_RETURN }, { L"Pause", VK_PAUSE },
@@ -121,7 +121,6 @@ wchar_t *hotkey_to_text(HotkeyGesture gesture)
 static bool parse_key(const wchar_t *text, unsigned *key)
 {
     size_t length = wcslen(text);
-    // 符号和 Enter、Esc 的写法区分大小写，和 C# 版一样。
     for (int index = 0; index < COUNT_OF(symbol_keys) - 1; index++)
     {
         if (wcscmp(symbol_keys[index].name, text) != 0) continue;
@@ -206,7 +205,7 @@ bool hotkey_parse(const wchar_t *text, HotkeyGesture *gesture)
     return true;
 }
 
-// ───────────── 注册 ─────────────
+/* 注册 */
 // Windows 用 RegisterHotKey；Linux 走 xdg-desktop-portal GlobalShortcuts 或 Hyprland bind，
 // 实现放在 native/platform/linux/hotkey_linux.c。
 

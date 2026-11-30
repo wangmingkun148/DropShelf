@@ -8,14 +8,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ───────────── 缓动 ─────────────
+/* 缓动 */
 
 static double cubic(double p1, double p2, double s)
 {
     return 3 * p1 * s * (1 - s) * (1 - s) + 3 * p2 * s * s * (1 - s) + s * s * s;
 }
 
-/// 两个控制点的这一坐标在 0 到 1 之间时，坐标随参数单调增加：二分求出坐标等于 value 的参数。
+// 两个控制点的这一坐标在 0 到 1 之间时，坐标随参数单调增加：二分求出坐标等于 value 的参数。
 static double solve(double p1, double p2, double value)
 {
     // 两端直接给出，二分只会逼近，动画的起点和终点要正好落在关键帧上。
@@ -37,10 +37,8 @@ double ease_apply(Ease ease, double t)
     if (t >= 1) return 1;
     switch (ease.kind)
     {
-        // 与 WPF 的 SineEase 相同。
         case EASE_SINE_OUT: return sin(t * 1.5707963267948966);
         case EASE_SINE_IN_OUT: return (1 - cos(t * 3.141592653589793)) / 2;
-        // 与 WPF 的 CubicEase（EaseInOut）相同。
         case EASE_CUBIC_IN_OUT: return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2;
         case EASE_CUBIC_IN: return t * t * t;
         case EASE_CUBIC_OUT:
@@ -55,7 +53,6 @@ double ease_apply(Ease ease, double t)
         }
         case EASE_BACK_OUT:
         {
-            // 与 WPF 的 BackEase（EaseOut）相同。
             double s = 1 - t;
             return 1 - (s * s * s - s * ease.amplitude * sin(3.14159265358979323846 * s));
         }
@@ -69,7 +66,7 @@ double ease_bezier_inverse(Ease ease, double y)
     return cubic(ease.x1, ease.x2, solve(ease.y1, ease.y2, y));
 }
 
-// ───────────── 动画时钟 ─────────────
+/* 动画时钟 */
 
 double frame_clock_step(double passed, double *lag)
 {
@@ -87,7 +84,6 @@ bool anim_enabled(void)
     if (!SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0)) return true;
     return enabled != FALSE;
 #else
-    // M3 接上 GTK 的 gtk-enable-animations 和系统的“减少动态效果”；在此之前照常播放动画。
     return true;
 #endif
 }
@@ -144,7 +140,7 @@ bool anim_update(Anim *anim, double time)
     return true;
 }
 
-// ───────────── 逐帧回调 ─────────────
+/* 逐帧回调 */
 // Windows：一个后台线程用 DwmFlush 等屏幕的下一次刷新，然后给界面线程发一条消息；界面线程在这条消息里调用各个订阅者。
 // Linux：实现在 native/platform/linux/anim_linux.c，用 GLib 的定时器。
 
@@ -157,7 +153,7 @@ bool anim_update(Anim *anim, double time)
 
 #define FRAME_WINDOW_CLASS L"DropShelfFrameWindow"
 #define MESSAGE_FRAME (WM_APP + 20)
-/// 一条帧消息超过这么久还没处理完（回调里进了模态循环，如弹出菜单），照常再发，模态循环里的动画不停。
+// 一条帧消息超过这么久还没处理完（回调里进了模态循环，如弹出菜单），照常再发，模态循环里的动画不停。
 #define FRAME_STUCK_MILLISECONDS 100
 
 typedef struct Subscriber
@@ -186,7 +182,7 @@ static void clock_start(void)
     QueryPerformanceCounter(&clock_origin);
 }
 
-/// 性能计数器的读数换成 frames_time 的秒数。
+// 性能计数器的读数换成 frames_time 的秒数。
 static double clock_seconds(LONG64 counter)
 {
     clock_start();
@@ -208,7 +204,7 @@ double frames_refresh_period(void)
     return (double)period / (double)clock_frequency.QuadPart;
 }
 
-/// 这一帧用的时刻：DWM 给的显示时刻，在合理的范围内（不早于现在、不晚于现在加两个周期）才用，否则用现在。
+// 这一帧用的时刻：DWM 给的显示时刻，在合理的范围内（不早于现在、不晚于现在加两个周期）才用，否则用现在。
 static double frame_time_now(void)
 {
     double now = frames_time();
@@ -337,9 +333,9 @@ void frames_shutdown(void)
 
 #endif // _WIN32
 
-// ───────────── 低性能模式 ─────────────
+/* 低性能模式 */
 
-/// 刷新率不低于这个值时动画隔一帧更新，例如 165Hz 降到 82 帧；更低的刷新率照常每帧更新。
+// 刷新率不低于这个值时动画隔一帧更新，例如 165Hz 降到 82 帧；更低的刷新率照常每帧更新。
 #define PACED_REFRESH 100
 #define POWER_CHECK_INTERVAL 2000
 
@@ -355,7 +351,7 @@ int low_performance_mode(void)
     return performance_mode;
 }
 
-/// 使用电池或系统开启了节能模式。逐帧回调里也会问到，电源状态几秒内不会来回变，两秒内不重复查。
+// 使用电池或系统开启了节能模式。逐帧回调里也会问到，电源状态几秒内不会来回变，两秒内不重复查。
 static bool saving_power(void)
 {
 #ifdef _WIN32

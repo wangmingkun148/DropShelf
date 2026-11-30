@@ -27,7 +27,7 @@ typedef struct Listener
 static Listener listeners[8];
 static int listener_count;
 
-// ───────────── 记录 ─────────────
+/* 记录 */
 
 static ShelfHistoryEntry *entry_new(ULONGLONG closed_at, int capacity)
 {
@@ -83,7 +83,7 @@ static int compare_text(const void *a, const void *b)
     return wcscmp(*(const wchar_t *const *)a, *(const wchar_t *const *)b);
 }
 
-/// 内容的标识：全部路径转成大写、排好序再连起来，顺序不同但内容相同的两条算同一条。
+// 内容的标识：全部路径转成大写、排好序再连起来，顺序不同但内容相同的两条算同一条。
 static wchar_t *key_of(const ShelfHistoryEntry *entry)
 {
     wchar_t **paths = xalloc((size_t)(entry->count ? entry->count : 1) * sizeof(wchar_t *));
@@ -105,7 +105,7 @@ static wchar_t *key_of(const ShelfHistoryEntry *entry)
     return wstr_take(&key);
 }
 
-// ───────────── 时间 ─────────────
+/* 时间 */
 
 static ULONGLONG now_utc(void)
 {
@@ -124,7 +124,7 @@ static ULONGLONG from_filetime(FILETIME value)
     return ((ULONGLONG)value.dwHighDateTime << 32) | value.dwLowDateTime;
 }
 
-/// UTC 换成本地时间（按那一刻的时区规则，含夏令时）。
+// UTC 换成本地时间（按那一刻的时区规则，含夏令时）。
 static bool to_local(ULONGLONG utc, SYSTEMTIME *local, ULONGLONG *local_ticks)
 {
     FILETIME file = to_filetime(utc);
@@ -137,7 +137,7 @@ static bool to_local(ULONGLONG utc, SYSTEMTIME *local, ULONGLONG *local_ticks)
     return true;
 }
 
-/// 写成和 C# 的 DateTime.Now 一样的 ISO 8601：2026-11-15T14:05:09.1234567+08:00（小数末尾的 0 去掉）。
+// 格式化为带时区偏移的 ISO 8601 时间字符串（去除末尾多余的 0）。
 static wchar_t *format_closed_at(ULONGLONG utc)
 {
     SYSTEMTIME local;
@@ -172,7 +172,7 @@ static bool read_digits(const wchar_t **cursor, int count, int *value)
     return true;
 }
 
-/// 读 ISO 8601 的时刻：带时差（+08:00、Z）的按时差换算，不带的当作本地时间。读不了时返回 false。
+// 读 ISO 8601 的时刻：带时差（+08:00、Z）的按时差换算，不带的当作本地时间。读不了时返回 false。
 static bool parse_closed_at(const wchar_t *text, ULONGLONG *utc)
 {
     if (!text) return false;
@@ -231,7 +231,7 @@ static bool parse_closed_at(const wchar_t *text, ULONGLONG *utc)
     return true;
 }
 
-// ───────────── 保存和读取 ─────────────
+/* 保存和读取 */
 
 static wchar_t *serialize(void)
 {
@@ -267,7 +267,7 @@ static void ensure_path(void)
     free(directory);
 }
 
-/// 在后台按顺序保存，界面不用等文件写完；保存的是此刻列表的内容。
+// 在后台按顺序保存，界面不用等文件写完；保存的是此刻列表的内容。
 static void save_and_notify(void)
 {
     ensure_path();
@@ -337,7 +337,7 @@ void shelf_history_load(const wchar_t *path)
     json_free(root);
 }
 
-// ───────────── 改动 ─────────────
+/* 改动 */
 
 bool shelf_history_record_at(ShelfItem *const *items, int count, ULONGLONG closed_at)
 {
@@ -420,7 +420,7 @@ void shelf_history_clear(void)
     save_and_notify();
 }
 
-// ───────────── 显示 ─────────────
+/* 显示 */
 
 wchar_t *shelf_history_entry_title(const ShelfHistoryEntry *entry)
 {
