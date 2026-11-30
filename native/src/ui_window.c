@@ -680,29 +680,98 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
     return result;
 }
 
+static void on_get_min_max_info(UiWindow *window, HWND handle, LPARAM lparam)
+{
+    RECT outer, client;
+    GetWindowRect(handle, &outer);
+    GetClientRect(handle, &client);
+    float scale = ui_window_scale(window);
+    MINMAXINFO *info = (MINMAXINFO *)lparam;
+    info->ptMinTrackSize.x = (LONG)(window->options.minimum_width * scale) + (outer.right - outer.left) - client.right;
+    info->ptMinTrackSize.y = (LONG)(window->options.minimum_height * scale) + (outer.bottom - outer.top) - client.bottom;
+}
+
+static void on_mouse_wheel(UiWindow *window, HWND handle, WPARAM wparam, LPARAM lparam)
+{
+    POINT point = { GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam) };
+    ScreenToClient(handle, &point);
+    float scale = ui_window_scale(window);
+    UiMouseEvent event = { .kind = UI_MOUSE_WHEEL, .x = point.x / scale, .y = point.y / scale };
+    event.wheel = GET_WHEEL_DELTA_WPARAM(wparam) / (float)WHEEL_DELTA;
+    if (window->options.mouse && window->options.mouse(window, window->options.context, &event)) return;
+    // 先找可接收鼠标的元素，跳过不接收鼠标的覆盖层。
+    UiElement *under = window->root ? ui_hit_test(window->root, event.x, event.y) : NULL;
+    if (!under && window->root) under = ui_hit_test_any(window->root, event.x, event.y);
+    for (UiElement *element = under; element; element = element->parent)
+    {
+        if (!element->type->mouse || !element->type->wheel) continue;
+        send_mouse(element, UI_MOUSE_WHEEL, &event);
+        break;
+    }
+}
+
+static bool on_set_cursor(UiWindow *window, HWND handle, LPARAM lparam)
+{
+    if (LOWORD(lparam) != HTCLIENT && LOWORD(lparam) != HTMAXBUTTON) return false;
+    if (window->options.cursor)
+    {
+        POINT point;
+        GetCursorPos(&point);
+        ScreenToClient(handle, &point);
+        float scale = ui_window_scale(window);
+        LPCWSTR cursor = window->options.cursor(window, window->options.context, point.x / scale, point.y / scale);
+        if (cursor)
+        {
+            SetCursor(LoadCursorW(NULL, cursor));
+            return true;
+        }
+    }
+    UiElement *hovered = window->hovered;
+    bool clickable = hovered && !hovered->disabled;
+    LPCWSTR cursor = IDC_ARROW;
+    if (clickable) cursor = hovered->type->cursor ? hovered->type->cursor : IDC_HAND;
+    SetCursor(LoadCursorW(NULL, cursor));
+    return true;
+}
+
+static bool on_key_down(UiWindow *window, UINT message, WPARAM wparam)
+{
+    unsigned key = (unsigned)wparam | (message == WM_SYSKEYDOWN ? UI_KEY_ALT : 0);
+    UiElement *focused = window->focused;
+    if (focused && !focused->hidden && focused->type->key && focused->type->key(focused, key))
+    {
+        window->swallow_char = message == WM_SYSKEYDOWN;
+        return true;
+    }
+    if (window->options.key && window->options.key(window, window->options.context, key))
+    {
+        window->swallow_char = message == WM_SYSKEYDOWN;
+        return true;
+    }
+    window->swallow_char = false;
+    return false;
+}
+
 static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARAM wparam, LPARAM lparam)
 {
     LRESULT hooked = 0;
     if (window->options.message && message != WM_NCDESTROY &&
         window->options.message(window, window->options.context, message, wparam, lparam, &hooked))
         return hooked;
+
     switch (message)
     {
         case WM_NCACTIVATE:
-            // 没有边框的窗口不让系统重画非客户区，否则激活时会闪一下标题栏。
             if (window->options.frameless) return DefWindowProcW(handle, message, wparam, -1);
             break;
         case WM_NCCALCSIZE:
-            // 没有边框：整个窗口都是客户区。
             if (window->options.frameless && wparam) return 0;
             if (!window->options.popup && wparam)
             {
-                // 去掉系统的标题栏：左、右、下的边框照旧（调整大小用），顶上不留。
                 NCCALCSIZE_PARAMS *parameters = (NCCALCSIZE_PARAMS *)lparam;
                 LONG top = parameters->rgrc[0].top;
                 DefWindowProcW(handle, message, wparam, lparam);
                 parameters->rgrc[0].top = top;
-                // 最大化时窗口比屏幕大出一圈边框，顶上也要让出来，否则内容被切掉一条。
                 if (IsZoomed(handle)) parameters->rgrc[0].top += frame_thickness(handle);
                 return 0;
             }
@@ -716,13 +785,7 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
         case WM_GETMINMAXINFO:
             if (window->options.minimum_width > 0 || window->options.minimum_height > 0)
             {
-                RECT outer, client;
-                GetWindowRect(handle, &outer);
-                GetClientRect(handle, &client);
-                float scale = ui_window_scale(window);
-                MINMAXINFO *info = (MINMAXINFO *)lparam;
-                info->ptMinTrackSize.x = (LONG)(window->options.minimum_width * scale) + (outer.right - outer.left) - client.right;
-                info->ptMinTrackSize.y = (LONG)(window->options.minimum_height * scale) + (outer.bottom - outer.top) - client.bottom;
+                on_get_min_max_info(window, handle, lparam);
                 return 0;
             }
             break;
@@ -730,7 +793,6 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
             return 1;
         case WM_PAINT:
             ValidateRect(handle, NULL);
-            // 有动画在进行时下一次刷新就会画，这里不再多画一次；刚显示、屏幕上还是旧画面时马上画。
             if (!window->subscribed || window->stale) render(window, frames_time());
             return 0;
         case WM_WINDOWPOSCHANGED:
@@ -741,13 +803,16 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
             }
             break;
         case WM_SIZE:
-            if (wparam == SIZE_MINIMIZED) note_activity(false);
-            if (wparam != SIZE_MINIMIZED)
+            if (wparam == SIZE_MINIMIZED)
             {
-                // 拖动边框调整大小时系统在自己的循环里，直接画，内容才跟得上窗口。
+                note_activity(false);
+            }
+            else
+            {
                 window->layout_dirty = true;
                 render(window, frames_time());
-                if (window->options.moved && (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED)) window->options.moved(window, window->options.context);
+                if (window->options.moved && (wparam == SIZE_MAXIMIZED || wparam == SIZE_RESTORED))
+                    window->options.moved(window, window->options.context);
             }
             return 0;
         case WM_EXITSIZEMOVE:
@@ -755,9 +820,9 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
             return 0;
         case WM_DPICHANGED:
         {
-            // 挪到了缩放比例不同的显示器：按系统建议的位置和大小调整。
             const RECT *suggested = (const RECT *)lparam;
-            SetWindowPos(handle, NULL, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top,
+            SetWindowPos(handle, NULL, suggested->left, suggested->top,
+                suggested->right - suggested->left, suggested->bottom - suggested->top,
                 SWP_NOZORDER | SWP_NOACTIVATE);
             ui_window_invalidate(window);
             if (window->options.moved) window->options.moved(window, window->options.context);
@@ -765,7 +830,6 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
         }
         case WM_ACTIVATE:
             window->active = LOWORD(wparam) != WA_INACTIVE;
-            // 低性能模式的自动档随电源状态变化，窗口激活时再查一次要不要用材质。
             if (window->active) apply_appearance(window, false);
             ui_window_repaint(window);
             if (window->options.activated) window->options.activated(window, window->options.context, window->active);
@@ -776,11 +840,10 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
         case WM_MOUSELEAVE:
             on_mouse_leave(window);
             return 0;
-        // 光标在最大化按钮上时（见 hit_test）收到的是非客户区消息，悬停、按下和点击照客户区处理。
         case WM_NCMOUSEMOVE:
             if (wparam == HTMAXBUTTON) on_mouse_move(window, client_lparam(handle, lparam), true);
             else leave_maximize_button(window);
-            // 照常交给系统，Windows 11 据此弹出贴靠布局。
+            // 交给系统继续处理，以支持 Windows 11 贴靠布局。
             break;
         case WM_NCMOUSELEAVE:
             window->tracking_nonclient = false;
@@ -811,7 +874,6 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
         case WM_CAPTURECHANGED:
             if (window->captured && (HWND)lparam != handle)
             {
-                // 鼠标被别的窗口拿走：当作没有点成。
                 UiElement *captured = window->captured;
                 UiMouseEvent event = { .kind = UI_MOUSE_UP, .x = -1, .y = -1 };
                 window->captured = NULL;
@@ -821,68 +883,15 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
             }
             return 0;
         case WM_MOUSEWHEEL:
-        {
-            POINT point = { GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam) };
-            ScreenToClient(handle, &point);
-            float scale = ui_window_scale(window);
-            UiMouseEvent event = { .kind = UI_MOUSE_WHEEL, .x = point.x / scale, .y = point.y / scale };
-            event.wheel = GET_WHEEL_DELTA_WPARAM(wparam) / (float)WHEEL_DELTA;
-            if (window->options.mouse && window->options.mouse(window, window->options.context, &event)) return 0;
-            // 滚轮交给光标下的元素，它不接收就一级级往上找。先找能接收鼠标的：盖在页面上的透明的一层
-            // （设置页下面露出的牌边所在的那层铺满整个窗口）不接收鼠标，滚轮要穿过它交给下面的页面。
-            UiElement *under = window->root ? ui_hit_test(window->root, event.x, event.y) : NULL;
-            if (!under && window->root) under = ui_hit_test_any(window->root, event.x, event.y);
-            for (UiElement *element = under; element; element = element->parent)
-            {
-                if (!element->type->mouse || !element->type->wheel) continue;
-                send_mouse(element, UI_MOUSE_WHEEL, &event);
-                break;
-            }
+            on_mouse_wheel(window, handle, wparam, lparam);
             return 0;
-        }
         case WM_SETCURSOR:
-            if (LOWORD(lparam) == HTCLIENT || LOWORD(lparam) == HTMAXBUTTON)
-            {
-                if (window->options.cursor)
-                {
-                    POINT point;
-                    GetCursorPos(&point);
-                    ScreenToClient(handle, &point);
-                    float scale = ui_window_scale(window);
-                    LPCWSTR cursor = window->options.cursor(window, window->options.context, point.x / scale, point.y / scale);
-                    if (cursor)
-                    {
-                        SetCursor(LoadCursorW(NULL, cursor));
-                        return TRUE;
-                    }
-                }
-                // 能点的控件上显示手形光标，输入框上是文字光标。
-                UiElement *hovered = window->hovered;
-                bool clickable = hovered && !hovered->disabled;
-                LPCWSTR cursor = clickable ? hovered->type->cursor ? hovered->type->cursor : IDC_HAND : IDC_ARROW;
-                SetCursor(LoadCursorW(NULL, cursor));
-                return TRUE;
-            }
+            if (on_set_cursor(window, handle, lparam)) return TRUE;
             break;
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN:
-        {
-            unsigned key = (unsigned)wparam | (message == WM_SYSKEYDOWN ? UI_KEY_ALT : 0);
-            // 先交给有焦点的元素（输入框、快捷键框），它不要再交给窗口。
-            UiElement *focused = window->focused;
-            if (focused && !focused->hidden && focused->type->key && focused->type->key(focused, key))
-            {
-                window->swallow_char = message == WM_SYSKEYDOWN;
-                return 0;
-            }
-            if (window->options.key && window->options.key(window, window->options.context, key))
-            {
-                window->swallow_char = message == WM_SYSKEYDOWN;
-                return 0;
-            }
-            window->swallow_char = false;
+            if (on_key_down(window, message, wparam)) return 0;
             break;
-        }
         case WM_CHAR:
             if (window->focused && window->focused->type->character)
             {

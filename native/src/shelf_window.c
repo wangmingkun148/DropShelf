@@ -263,39 +263,18 @@ void shelf_to_canvas(ShelfWindow *shelf, float x, float y, float *cx, float *cy)
 
 #ifdef LOOK_VARIANT_CARDS
 int shelf_grid_columns_now(ShelfWindow *shelf)
-#else
-int shelf_visible_rows(ShelfWindow *shelf)
-#endif
 {
-#ifdef LOOK_VARIANT_CARDS
     return shelf->layout.columns > 0 ? shelf->layout.columns : 1;
-#else
-    float height = shelf->layout.list.bottom - shelf->layout.list.top - 2;
-    int rows = (int)floorf(height / SHELF_ROW_PITCH);
-    return rows < 1 ? 1 : rows;
-#endif
 }
 
-#ifdef LOOK_VARIANT_CARDS
 void shelf_set_scroll_offset(ShelfWindow *shelf, float offset)
-#else
-void shelf_set_scroll(ShelfWindow *shelf, int first)
-#endif
 {
-#ifdef LOOK_VARIANT_CARDS
     float viewport = shelf->layout.list.bottom - shelf->layout.list.top - 2;
     float maximum = shelf->layout.extent - viewport;
     if (offset > maximum) offset = maximum;
     if (offset < 0) offset = 0;
     if (offset == shelf->scroll_offset) return;
     shelf->scroll_offset = offset;
-#else
-    int maximum = shelf->model->count - shelf_visible_rows(shelf);
-    if (first > maximum) first = maximum;
-    if (first < 0) first = 0;
-    if (first == shelf->scroll_first) return;
-    shelf->scroll_first = first;
-#endif
     shelf_layout(shelf);
     shelf_repaint(shelf);
 }
@@ -304,57 +283,73 @@ void shelf_scroll_into_view(ShelfWindow *shelf, int index)
 {
     if (index < 0 || index >= shelf->model->count) return;
     shelf_layout(shelf);
-#ifdef LOOK_VARIANT_CARDS
     float top = (float)(index / shelf_grid_columns_now(shelf)) * SHELF_ROW_PITCH;
     float bottom = top + SHELF_SLOT_HEIGHT + 2 * SHELF_GRID_INSET;
     float viewport = shelf->layout.list.bottom - shelf->layout.list.top - 2;
     if (top < shelf->scroll_offset) shelf_set_scroll_offset(shelf, top);
     else if (bottom > shelf->scroll_offset + viewport) shelf_set_scroll_offset(shelf, bottom - viewport);
-#else
-    int rows = shelf_visible_rows(shelf);
-    if (index < shelf->scroll_first) shelf_set_scroll(shelf, index);
-    else if (index >= shelf->scroll_first + rows) shelf_set_scroll(shelf, index - rows + 1);
-#endif
 }
 
-#ifdef LOOK_VARIANT_CARDS
 GfxRect shelf_tile_rect(ShelfWindow *shelf, int index)
-#else
-GfxRect shelf_row_rect(ShelfWindow *shelf, int index)
-#endif
 {
-#ifdef LOOK_VARIANT_CARDS
     const ShelfLayout *layout = &shelf->layout;
     int columns = shelf_grid_columns_now(shelf);
     float width = layout->list.right - layout->list.left - 2;
-    // 多出的宽度平均分给列间距。
     float step = columns > 1 ? (width - SHELF_SLOT_WIDTH) / (columns - 1) : 0;
-    int row = index / columns, column = index % columns;
+    int row = index / columns;
+    int column = index % columns;
     float left = layout->list.left + 1 + column * step;
     float top = layout->list.top + 1 + SHELF_GRID_INSET + row * SHELF_ROW_PITCH - shelf->scroll_offset;
     return shelf_rect_of(left, top, SHELF_SLOT_WIDTH, SHELF_SLOT_HEIGHT);
-#else
-    const GfxRect list = shelf->layout.list;
-    float top = list.top + 1 + (float)(index - shelf->scroll_first) * SHELF_ROW_PITCH + 1;
-    return (GfxRect){ list.left + 1, top, list.right - 1, top + SHELF_ROW_PITCH - 2 };
-#endif
 }
 
-#ifdef LOOK_VARIANT_CARDS
 GfxRect shelf_tile_card_rect(ShelfWindow *shelf, int index)
-#else
-GfxRect shelf_row_thumb_rect(ShelfWindow *shelf, int index)
-#endif
 {
-#ifdef LOOK_VARIANT_CARDS
     GfxRect slot = shelf_tile_rect(shelf, index);
     float left = slot.left + (SHELF_SLOT_WIDTH - SHELF_CARD_WIDTH) / 2;
     return shelf_rect_of(left, slot.top, SHELF_CARD_WIDTH, SHELF_CARD_HEIGHT);
+}
 #else
+int shelf_visible_rows(ShelfWindow *shelf)
+{
+    float height = shelf->layout.list.bottom - shelf->layout.list.top - 2;
+    int rows = (int)floorf(height / SHELF_ROW_PITCH);
+    return rows < 1 ? 1 : rows;
+}
+
+void shelf_set_scroll(ShelfWindow *shelf, int first)
+{
+    int maximum = shelf->model->count - shelf_visible_rows(shelf);
+    if (first > maximum) first = maximum;
+    if (first < 0) first = 0;
+    if (first == shelf->scroll_first) return;
+    shelf->scroll_first = first;
+    shelf_layout(shelf);
+    shelf_repaint(shelf);
+}
+
+void shelf_scroll_into_view(ShelfWindow *shelf, int index)
+{
+    if (index < 0 || index >= shelf->model->count) return;
+    shelf_layout(shelf);
+    int rows = shelf_visible_rows(shelf);
+    if (index < shelf->scroll_first) shelf_set_scroll(shelf, index);
+    else if (index >= shelf->scroll_first + rows) shelf_set_scroll(shelf, index - rows + 1);
+}
+
+GfxRect shelf_row_rect(ShelfWindow *shelf, int index)
+{
+    const GfxRect list = shelf->layout.list;
+    float top = list.top + 1 + (float)(index - shelf->scroll_first) * SHELF_ROW_PITCH + 1;
+    return (GfxRect){ list.left + 1, top, list.right - 1, top + SHELF_ROW_PITCH - 2 };
+}
+
+GfxRect shelf_row_thumb_rect(ShelfWindow *shelf, int index)
+{
     GfxRect row = shelf_row_rect(shelf, index);
     return shelf_rect_of(row.left + 6, row.top + 5, 32, 32);
-#endif
 }
+#endif
 
 #ifdef LOOK_VARIANT_CARDS
 void shelf_visible_tiles(ShelfWindow *shelf, int *first, int *last)
@@ -401,27 +396,14 @@ static float mode_width(ShelfWindow *shelf)
     return width;
 }
 
-void shelf_layout(ShelfWindow *shelf)
+static void layout_header(ShelfWindow *shelf)
 {
-    unsigned generation = language_generation();
-    if (shelf->label_generation != generation)
-    {
-        shelf->label_generation = generation;
-        clear_stack_summary(shelf);
-        shelf->mode_widths[0] = shelf->mode_widths[1] = 0;
-    }
     ShelfLayout *layout = &shelf->layout;
-    GfxSize size = ui_window_size(shelf->ui);
-    float width = size.width, height = size.height;
-    layout->width = width;
-    layout->height = height;
-
-    // 标题栏：外边距 4，左边是置顶和移动/复制，右边是切换视图、更多和关闭，标题在中间。
+    float width = layout->width;
 #ifdef _WIN32
     layout->pin = shelf_rect_of(4, 7, 28, 30);
     layout->mode = shelf_rect_of(4 + 28 + 2, 10, mode_width(shelf), 24);
 #else
-    // Wayland 上没有“取消置顶”：层壳窗口本来就在所有普通窗口之上，置顶开关没得可关，索性不画。
     layout->pin = (GfxRect){ 0, 0, 0, 0 };
     layout->mode = shelf_rect_of(4, 10, mode_width(shelf), 24);
 #endif
@@ -431,20 +413,17 @@ void shelf_layout(ShelfWindow *shelf)
     layout->view = has_items ? shelf_rect_of(layout->more.left - 28, 7, 28, 30) : (GfxRect){ 0, 0, 0, 0 };
     float right = has_items ? layout->view.left : layout->more.left;
     layout->title = (GfxRect){ layout->mode.right + 4, 4, right - 4, 40 };
+}
 
-    // 有快速操作时内容区下面是按钮栏（外边距 8,6,8,8，按钮高 36，上面还有 2）。
-    int action_count = shelf->actions.count;
-    layout->body = (GfxRect){ 10, SHELF_HEADER_HEIGHT + 2, width - 10, action_count > 0 ? height - 52 : height - 10 };
-    layout->stack = layout->body;
-    if (shelf->stack_pinned) layout->stack = shelf_rect_of(layout->body.left, layout->body.top, shelf->stack_pin.width, shelf->stack_pin.height);
-    layout->list = layout->body;
-    if (shelf->list_pinned) layout->list = shelf_rect_of(layout->body.left, layout->body.top, shelf->list_pin.width, shelf->list_pin.height);
-
-    // 堆叠：下面两行文字（外边距 2,2,2,4），上面是按比例缩放的 160×116 画布。
-    float caption_height = shelf_line_height(13, 600), detail_height = shelf_line_height(11, 400);
+static void layout_stack(ShelfWindow *shelf)
+{
+    ShelfLayout *layout = &shelf->layout;
+    float caption_height = shelf_line_height(13, 600);
+    float detail_height = shelf_line_height(11, 400);
     float panel = 2 + caption_height + 1 + detail_height + 4;
     GfxRect stack = layout->stack;
-    float canvas_width = stack.right - stack.left, canvas_height = stack.bottom - stack.top - panel;
+    float canvas_width = stack.right - stack.left;
+    float canvas_height = stack.bottom - stack.top - panel;
     float scale = fminf(canvas_width / SHELF_CANVAS_WIDTH, canvas_height / SHELF_CANVAS_HEIGHT);
     if (scale < 0.01f) scale = 0.01f;
     layout->canvas_scale = scale;
@@ -453,87 +432,92 @@ void shelf_layout(ShelfWindow *shelf)
     float caption_top = stack.bottom - panel + 2;
     layout->caption = (GfxRect){ stack.left + 2, caption_top, stack.right - 2, caption_top + caption_height };
     layout->detail = (GfxRect){ stack.left + 2, layout->caption.bottom + 1, stack.right - 2, layout->caption.bottom + 1 + detail_height };
+}
 
-    // 列表：超出时右边有一条细滚动条（盖在内容上）。
+static void layout_scrollbar(ShelfWindow *shelf, float visible_ratio, float scroll_ratio)
+{
+    ShelfLayout *layout = &shelf->layout;
+    GfxRect list = layout->list;
+    layout->scroll_track = (GfxRect){ list.right - 14, list.top + 3, list.right - 2, list.bottom - 3 };
+    float track = layout->scroll_track.bottom - layout->scroll_track.top;
+    float length = fmaxf(track * visible_ratio, 16);
+    float top = layout->scroll_track.top + (track - length) * scroll_ratio;
+    float thumb = (shelf->scroll_hovered || shelf->scroll_dragging) ? 6.0f : 3.0f;
+    float center = (layout->scroll_track.left + layout->scroll_track.right) / 2;
+    layout->scroll_thumb = (GfxRect){ center - thumb / 2, top, center + thumb / 2, top + length };
+}
+
+static void layout_expanded(ShelfWindow *shelf)
+{
+    ShelfLayout *layout = &shelf->layout;
     GfxRect list = layout->list;
     int count = shelf->model->count;
+    bool list_shown = shelf->model->expanded || shelf->switching;
+    int from = -1;
+    int to = -1;
+
 #ifdef LOOK_VARIANT_CARDS
-    float grid_width = list.right - list.left - 2, viewport = list.bottom - list.top - 2;
+    float grid_width = list.right - list.left - 2;
+    float viewport = list.bottom - list.top - 2;
     layout->columns = shelf_grid_columns_for(grid_width);
     int grid_rows = (count + layout->columns - 1) / layout->columns;
     layout->extent = shelf_grid_height(grid_rows);
-    float maximum = layout->extent - viewport > 0 ? layout->extent - viewport : 0;
+    float maximum = layout->extent > viewport ? layout->extent - viewport : 0;
     if (shelf->scroll_offset > maximum) shelf->scroll_offset = maximum;
     if (shelf->scroll_offset < 0) shelf->scroll_offset = 0;
-    // 只给平铺里生成出来的牌（看得见的几行，上下各多一行）取缩略图。
+    if (list_shown) shelf_visible_tiles(shelf, &from, &to);
+    layout->scrollable = layout->extent > viewport + 0.5f;
+    if (layout->scrollable)
+        layout_scrollbar(shelf, viewport / layout->extent, maximum > 0 ? shelf->scroll_offset / maximum : 0);
 #else
     int rows = (int)floorf((list.bottom - list.top - 2) / SHELF_ROW_PITCH);
     if (rows < 1) rows = 1;
-    int maximum_first = count - rows > 0 ? count - rows : 0;
+    int maximum_first = count > rows ? count - rows : 0;
     if (shelf->scroll_first > maximum_first) shelf->scroll_first = maximum_first;
     if (shelf->scroll_first < 0) shelf->scroll_first = 0;
-    // 只给列表里显示出来的行取缩略图（多备一行，滚动时不用等）。
-#endif
-    bool list_shown = shelf->model->expanded || shelf->switching;
-#ifdef LOOK_VARIANT_CARDS
-    int from = -1, to = -1;
     if (list_shown)
     {
-        // 看得见的几行，上下各多备一行（含两端）。
-        shelf_visible_tiles(shelf, &from, &to);
+        from = shelf->scroll_first;
+        to = shelf->scroll_first + rows;
     }
-#else
-    int from = list_shown ? shelf->scroll_first : -1;
-    int to = list_shown ? shelf->scroll_first + rows : -1;
+    layout->scrollable = count * SHELF_ROW_PITCH > list.bottom - list.top - 2;
+    if (layout->scrollable)
+        layout_scrollbar(shelf, (float)rows / count, maximum_first > 0 ? (float)shelf->scroll_first / maximum_first : 0);
 #endif
+
     if (from != shelf->model->visible_from || to != shelf->model->visible_to)
     {
         shelf->model->visible_from = from;
         shelf->model->visible_to = to;
         shelf_model_update_thumbnails(shelf->model);
     }
-#ifdef LOOK_VARIANT_CARDS
-    layout->scrollable = layout->extent > viewport + 0.5f;
-#else
-    layout->scrollable = count * SHELF_ROW_PITCH > list.bottom - list.top - 2;
-#endif
-    if (layout->scrollable)
-    {
-        layout->scroll_track = (GfxRect){ list.right - 1 - 1 - 12, list.top + 1 + 2, list.right - 1 - 1, list.bottom - 1 - 2 };
-        float track = layout->scroll_track.bottom - layout->scroll_track.top;
-#ifdef LOOK_VARIANT_CARDS
-        float length = fmaxf(track * viewport / layout->extent, 16);
-        float top = layout->scroll_track.top + (maximum > 0 ? (track - length) * shelf->scroll_offset / maximum : 0);
-#else
-        float length = fmaxf(track * rows / count, 16);
-        float top = layout->scroll_track.top + (maximum_first > 0 ? (track - length) * shelf->scroll_first / maximum_first : 0);
-#endif
-        float thumb = shelf->scroll_hovered || shelf->scroll_dragging ? 6.0f : 3.0f;
-        float center = (layout->scroll_track.left + layout->scroll_track.right) / 2;
-        layout->scroll_thumb = (GfxRect){ center - thumb / 2, top, center + thumb / 2, top + length };
-    }
+}
 
-    // 快速操作按钮均分宽度，各留 2 的外边距；按钮栏上方有一条分隔线。
+static void layout_actions_and_drop(ShelfWindow *shelf)
+{
+    ShelfLayout *layout = &shelf->layout;
+    float width = layout->width;
+    float height = layout->height;
+    int action_count = shelf->actions.count;
     float cell = action_count > 0 ? (width - 16) / (float)action_count : 0;
     layout->action_divider = (GfxRect){ 10, height - 50, width - 10, height - 49 };
     for (int index = 0; index < SHELF_MAX_ACTIONS; index++)
     {
         if (index >= action_count)
         {
-            layout->action_buttons[index] = layout->tiles[index] = (GfxRect){ 0, 0, 0, 0 };
+            layout->action_buttons[index] = (GfxRect){ 0, 0, 0, 0 };
+            layout->tiles[index] = (GfxRect){ 0, 0, 0, 0 };
             continue;
         }
-        float cell_left = 8 + cell * (float)index, cell_right = 8 + cell * (float)(index + 1);
+        float cell_left = 8 + cell * (float)index;
+        float cell_right = 8 + cell * (float)(index + 1);
         layout->action_buttons[index] = (GfxRect){ cell_left + 2, height - 44, cell_right - 2, height - 8 };
-        // 拖入时展开的卡片和按钮一一对齐，底边离窗口底部 7 + 3。
         layout->tiles[index] = (GfxRect){ cell_left + 2, height - 10 - SHELF_ACTION_TILE_HEIGHT, cell_right - 2, height - 10 };
     }
-    // 放置区域在卡片那一行上面；那一行收起时和按钮栏一样高，展开时长高。
     float tiles_height = action_count > 0 ? (float)shelf->tiles_height.value : 0;
     layout->tiles_host = (GfxRect){ 0, height - tiles_height, width, height };
     layout->drop_zone = (GfxRect){ 10, SHELF_HEADER_HEIGHT + 2, width - 10, height - tiles_height - 6 };
 #ifdef LOOK_VARIANT_CARDS
-    // 放置区域里：上面是摊开的牌（176 × 108 的画布按比例缩进去，最高 104），下面一行字。
     GfxRect zone = layout->drop_zone;
     float zone_text = shelf_line_height(12, 600);
     float row = zone.bottom - zone.top - 4 - zone_text;
@@ -546,32 +530,74 @@ void shelf_layout(ShelfWindow *shelf)
     layout->drop_canvas_y = zone.top + (row - box) / 2 + (box - 108 * layout->drop_canvas_scale) / 2;
     layout->drop_text = (GfxRect){ zone.left, zone.top + row + 4, zone.right, zone.top + row + 4 + zone_text };
 #endif
+}
 
-    // 提示：底部，外边距 10，内边距 10,7,12,8；带按钮时右边是按钮。
-    if (shelf->toast_text)
+static void layout_toast(ShelfWindow *shelf)
+{
+    if (!shelf->toast_text) return;
+    ShelfLayout *layout = &shelf->layout;
+    float width = layout->width;
+    float height = layout->height;
+    float inner_width = width - 44;
+    float glyph = shelf_text_width(shelf->toast_success ? GLYPH_COMPLETED : GLYPH_WARNING, 14, 400, GFX_FONT_ICON) + 8;
+    float button = 0;
+    float action = 0;
+    if (shelf->toast_action != TOAST_ACTION_NONE)
     {
-        float inner_width = width - 20 - 2 - 22;
-        float glyph = shelf_text_width(shelf->toast_success ? GLYPH_COMPLETED : GLYPH_WARNING, 14, 400, GFX_FONT_ICON) + 8;
-        // 按钮：内边距 8，左外边距 8，右外边距 -6（伸进提示的内边距里）。
-        float button = 0, action = 0;
-        if (shelf->toast_action != TOAST_ACTION_NONE)
-        {
-            button = shelf_text_width(S(shelf->toast_action == TOAST_ACTION_UNDO ? STR_Undo : STR_MenuConvertToFile), 12, 600, GFX_FONT_TEXT) + 16;
-            action = 8 + button - 6;
-        }
-        GfxTextStyle wrap = { GFX_FONT_TEXT, 12, 400, true, false, GFX_ALIGN_START, GFX_ALIGN_START };
-        float text_area = inner_width - glyph - action;
-        GfxSize text = gfx_text_measure(shelf->toast_text, &wrap, text_area > 10 ? text_area : 10);
-        float content = fmaxf(text.height, shelf_line_height(14, 400));
-        if (action > 0) content = fmaxf(content, 24 - 7);
-        float toast_height = content + 15 + 2;
-        layout->toast = (GfxRect){ 10, height - 10 - toast_height, width - 10, height - 10 };
-        float inner_left = layout->toast.left + 1 + 10, inner_top = layout->toast.top + 1 + 7;
-        layout->toast_glyph = shelf_rect_of(inner_left, inner_top + 1, glyph - 8, shelf_line_height(14, 400));
-        layout->toast_text = shelf_rect_of(inner_left + glyph, inner_top + (content - text.height) / 2, text_area, text.height);
-        float inner_right = layout->toast.right - 1 - 12;
-        layout->toast_action = button > 0 ? shelf_rect_of(inner_right + 6 - button, inner_top + (content - 24) / 2, button, 24) : (GfxRect){ 0, 0, 0, 0 };
+        StringId id = shelf->toast_action == TOAST_ACTION_UNDO ? STR_Undo : STR_MenuConvertToFile;
+        button = shelf_text_width(S(id), 12, 600, GFX_FONT_TEXT) + 16;
+        action = 8 + button - 6;
     }
+    GfxTextStyle wrap = { GFX_FONT_TEXT, 12, 400, true, false, GFX_ALIGN_START, GFX_ALIGN_START };
+    float text_area = inner_width - glyph - action;
+    GfxSize text = gfx_text_measure(shelf->toast_text, &wrap, text_area > 10 ? text_area : 10);
+    float content = fmaxf(text.height, shelf_line_height(14, 400));
+    if (action > 0) content = fmaxf(content, 24 - 7);
+    float toast_height = content + 17;
+    layout->toast = (GfxRect){ 10, height - 10 - toast_height, width - 10, height - 10 };
+    float inner_left = layout->toast.left + 11;
+    float inner_top = layout->toast.top + 8;
+    layout->toast_glyph = shelf_rect_of(inner_left, inner_top + 1, glyph - 8, shelf_line_height(14, 400));
+    layout->toast_text = shelf_rect_of(inner_left + glyph, inner_top + (content - text.height) / 2, text_area, text.height);
+    float inner_right = layout->toast.right - 13;
+    layout->toast_action = button > 0
+        ? shelf_rect_of(inner_right + 6 - button, inner_top + (content - 24) / 2, button, 24)
+        : (GfxRect){ 0, 0, 0, 0 };
+}
+
+void shelf_layout(ShelfWindow *shelf)
+{
+    unsigned generation = language_generation();
+    if (shelf->label_generation != generation)
+    {
+        shelf->label_generation = generation;
+        clear_stack_summary(shelf);
+        shelf->mode_widths[0] = 0;
+        shelf->mode_widths[1] = 0;
+    }
+    ShelfLayout *layout = &shelf->layout;
+    GfxSize size = ui_window_size(shelf->ui);
+    layout->width = size.width;
+    layout->height = size.height;
+
+    layout_header(shelf);
+
+    int action_count = shelf->actions.count;
+    layout->body = (GfxRect){
+        10, SHELF_HEADER_HEIGHT + 2,
+        size.width - 10, action_count > 0 ? size.height - 52 : size.height - 10
+    };
+    layout->stack = shelf->stack_pinned
+        ? shelf_rect_of(layout->body.left, layout->body.top, shelf->stack_pin.width, shelf->stack_pin.height)
+        : layout->body;
+    layout->list = shelf->list_pinned
+        ? shelf_rect_of(layout->body.left, layout->body.top, shelf->list_pin.width, shelf->list_pin.height)
+        : layout->body;
+
+    layout_stack(shelf);
+    layout_expanded(shelf);
+    layout_actions_and_drop(shelf);
+    layout_toast(shelf);
 }
 
 // ───────────── 视图 ─────────────

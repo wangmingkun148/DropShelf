@@ -772,20 +772,20 @@ static void preview_box(GfxRect rect, float radius, uint32_t fill, uint32_t bord
 }
 
 #ifdef LOOK_VARIANT_CARDS
-/// 预览中间那张竖放的牌。
 static GfxRect centered_card(GfxRect outer)
+{
+    float x = (outer.left + outer.right - 44) / 2;
+    float y = (outer.top + outer.bottom - 60) / 2;
+    return (GfxRect){ x, y, x + 44, y + 60 };
+}
 #else
 static GfxRect centered(GfxRect outer, float size)
-#endif
 {
-#ifdef LOOK_VARIANT_CARDS
-    float x = (outer.left + outer.right - 44) / 2, y = (outer.top + outer.bottom - 60) / 2;
-    return (GfxRect){ x, y, x + 44, y + 60 };
-#else
-    float x = (outer.left + outer.right - size) / 2, y = (outer.top + outer.bottom - size) / 2;
+    float x = (outer.left + outer.right - size) / 2;
+    float y = (outer.top + outer.bottom - size) / 2;
     return (GfxRect){ x, y, x + size, y + size };
-#endif
 }
+#endif
 
 static void theme_tile_paint(UiElement *element, double time)
 {

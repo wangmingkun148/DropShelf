@@ -111,9 +111,40 @@ static int hit_test_tiles(ShelfWindow *shelf, float x, float y)
 }
 #endif
 
+static void prepare_drop_overlay(ShelfWindow *shelf)
+{
+    shelf_finish_motion(shelf);
+    if (shelf->ui) ui_window_set_tooltip(shelf->ui, NULL);
+    if (shelf->drag_from_shelf) shelf->drop_zone_text = STR_ReleaseToMoveHere;
+    else if (shelf->model->count > 0) shelf->drop_zone_text = STR_ReleaseToAdd;
+    else shelf->drop_zone_text = STR_ReleaseToHold;
+}
+
+static void show_drop_overlay_common(ShelfWindow *shelf)
+{
+    if (shelf->merge_hint == MERGE_HINT_NONE) shelf_reset_merge_charge(shelf);
+    shelf_reset_tiles(shelf);
+    shelf->overlay_hit = true;
+    if (!shelf->overlay_visible) anim_set(&shelf->overlay_opacity, 0);
+    shelf->overlay_visible = true;
+    // 出场动画期间直接到位，避免与整体淡入叠加。
+    if (shelf->popping)
+    {
+        anim_set(&shelf->overlay_opacity, 1);
+        anim_set(&shelf->body_opacity, 0);
+    }
+    else
+    {
+        shelf_fade(&shelf->overlay_opacity, 1, OVERLAY_FADE_IN);
+        shelf_fade(&shelf->body_opacity, 0, OVERLAY_FADE_OUT);
+    }
+    Color accent = theme_color(THEME_ACCENT);
+    ui_window_set_border_color(shelf->ui, &accent);
+    shelf_request_frame(shelf);
+}
+
 #ifdef LOOK_VARIANT_CARDS
 #ifdef _WIN32
-/// 拖进来的文件数；读不到文件列表（文字、链接、虚拟文件）时为 0，不显示数字。
 static int incoming_count(IDataObject *data)
 {
     FORMATETC request = { CF_HDROP, NULL, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
@@ -132,54 +163,26 @@ static int incoming_count(IDataObject *data)
 #endif
 
 void shelf_show_drop_overlay(ShelfWindow *shelf, IDataObject *data, int incoming)
-#else
-void shelf_show_drop_overlay(ShelfWindow *shelf)
-#endif
 {
-    shelf_finish_motion(shelf);
-    if (shelf->ui) ui_window_set_tooltip(shelf->ui, NULL);
-    shelf->drop_zone_text = shelf->drag_from_shelf ? STR_ReleaseToMoveHere : shelf->model->count > 0 ? STR_ReleaseToAdd : STR_ReleaseToHold;
-#ifdef LOOK_VARIANT_CARDS
+    prepare_drop_overlay(shelf);
 #ifdef _WIN32
     shelf->incoming = data ? incoming_count(data) : incoming;
 #else
-    // Linux 的拖入在进入时还拿不到文件列表（GTK 到松手时才给数据），卡片上就不显示文件数；0 表示不显示。
     (void)data;
     shelf->incoming = incoming;
 #endif
-    // 原来那一摞最上面两张从叠着的样子向左右各转开一点，中间的虚线空位浮起来，等松手。
     shelf_fan_out(shelf);
-#endif
-    // 平常拖入时不带合并的蓄力底色；合并的提示自己接着设置。
-    if (shelf->merge_hint == MERGE_HINT_NONE) shelf_reset_merge_charge(shelf);
-    shelf_reset_tiles(shelf);
-    shelf->overlay_hit = true;
-    if (!shelf->overlay_visible) anim_set(&shelf->overlay_opacity, 0);
-    shelf->overlay_visible = true;
-    // 出场动画期间直接到位：内容整体正在淡入，里面再交叉淡入淡出看不出来。
-    bool entering = shelf->popping;
-    if (entering)
-    {
-        anim_set(&shelf->overlay_opacity, 1);
-        anim_set(&shelf->body_opacity, 0);
-    }
-    else
-    {
-        shelf_fade(&shelf->overlay_opacity, 1, OVERLAY_FADE_IN);
-        shelf_fade(&shelf->body_opacity, 0, OVERLAY_FADE_OUT);
-    }
-    Color accent = theme_color(THEME_ACCENT);
-    ui_window_set_border_color(shelf->ui, &accent);
-    shelf_request_frame(shelf);
+    show_drop_overlay_common(shelf);
 }
-
-#ifdef LOOK_VARIANT_CARDS
-/// 拖动离开或松手：放置区域淡出、内容区淡入。instant 时直接换回：松手后堆叠要从摊开的样子接着落牌（见 shelf_hold_fan），
-/// 两边的牌正好重合，交叉淡化反而会让牌变淡一下。
-static void end_drag(ShelfWindow *shelf, bool instant)
 #else
-void shelf_end_drag(ShelfWindow *shelf)
+void shelf_show_drop_overlay(ShelfWindow *shelf)
+{
+    prepare_drop_overlay(shelf);
+    show_drop_overlay_common(shelf);
+}
 #endif
+
+static void end_drag(ShelfWindow *shelf, bool instant)
 {
     if (shelf->handle) KillTimer(shelf->handle, SHELF_TIMER_LEAVE);
     shelf->drag_inside = false;
@@ -188,7 +191,6 @@ void shelf_end_drag(ShelfWindow *shelf)
     shelf->drag_data = NULL;
     shelf->overlay_hit = false;
     shelf_set_hovered_action(shelf, -1, false);
-#ifdef LOOK_VARIANT_CARDS
     if (instant)
     {
         anim_set(&shelf->body_opacity, 1);
@@ -199,22 +201,15 @@ void shelf_end_drag(ShelfWindow *shelf)
         shelf_fade(&shelf->body_opacity, 1, OVERLAY_FADE_IN);
         shelf_fade(&shelf->overlay_opacity, 0, OVERLAY_FADE_OUT);
     }
-#else
-    shelf_fade(&shelf->body_opacity, 1, OVERLAY_FADE_IN);
-    shelf_fade(&shelf->overlay_opacity, 0, OVERLAY_FADE_OUT);
-#endif
     shelf_reset_tiles(shelf);
     if (shelf->ui) ui_window_set_border_color(shelf->ui, NULL);
     shelf_request_frame(shelf);
 }
 
-#ifdef LOOK_VARIANT_CARDS
-// 纸牌风格里 end_drag 带一个 instant 参数，对外还是用同一个没有参数的名字。
 void shelf_end_drag(ShelfWindow *shelf)
 {
     end_drag(shelf, false);
 }
-#endif
 
 #ifdef _WIN32
 static ShelfWindow *target_shelf(IDropTarget *self)
@@ -747,10 +742,112 @@ struct LinuxDragOut
 typedef struct LinuxDragOut LinuxDragOut;
 static LinuxDragOut *current_drag_out;
 
-/// GTK（Wayland 源）和 X11 接放窗口（X11 源）最后都走到这里：按阶段更新置物架的拖动状态，松手时把数据放进去。
-/// 和 Windows 一样，从别的程序拖进来的东西一律按复制收下，顶部的复制/移动开关只管拖出。
-static bool shelf_drop_phase(ShelfWindow *shelf, UiDropPhase phase, DropContentKind incoming_kind, bool from_self, const GValue *value,
-    double x, double y, GdkDragAction *action)
+static const wchar_t *drop_kind_label(DropContentKind kind, bool from_self)
+{
+    if (from_self) return L"本程序自己的拖动";
+    if (kind == DROP_FILES) return L"文件";
+    if (kind == DROP_IMAGE) return L"图片";
+    if (kind == DROP_TEXT) return L"文字";
+    return L"不支持的内容";
+}
+
+static bool drop_from_self(ShelfWindow *shelf, double x, double y, GdkDragAction *action)
+{
+    LinuxDragOut *out = current_drag_out;
+    if (!out || shelf->model->busy) return false;
+    if (out->shelf == shelf)
+    {
+        int row = -1;
+        ShelfTarget target = shelf_hit_test(shelf, (float)x, (float)y, &row);
+        int index = (target == TARGET_ROW || target == TARGET_ROW_REMOVE) ? row : shelf->model->count;
+        out->transferred = true;
+        shelf_model_move(shelf->model, out->items, out->count, index);
+        log_info(L"拖入：在原来的置物架上重排，放到第 %d 项", index);
+        if (action) *action = GDK_ACTION_MOVE;
+        return true;
+    }
+    if (!out->shelf->closed && !out->shelf->closing)
+    {
+        out->transferred = true;
+        shelf->model->has_interacted = true;
+        shelf_receive(shelf, out->items, out->count, out->shelf->model, (float)x, (float)y);
+        shelf_let_go(out->shelf, out->items, out->count);
+        if (action) *action = GDK_ACTION_MOVE;
+        return true;
+    }
+    return false;
+}
+
+static void drop_single_gfile(ShelfWindow *shelf, GFile *file, float x, float y)
+{
+    StrList paths = {0};
+    StrList uris = {0};
+    char *path = g_file_get_path(file);
+    if (path)
+    {
+        wchar_t *wide = wide_from_utf8(path, strlen(path));
+        if (wide)
+        {
+            strlist_add(&paths, wide);
+            free(wide);
+        }
+        g_free(path);
+    }
+    else
+    {
+        char *uri = g_file_get_uri(file);
+        if (uri && (g_str_has_prefix(uri, "http://") || g_str_has_prefix(uri, "https://")))
+        {
+            wchar_t *wide = wide_from_utf8(uri, strlen(uri));
+            if (wide)
+            {
+                strlist_add(&uris, wide);
+                free(wide);
+            }
+        }
+        g_free(uri);
+    }
+    shelf_receive_paths_at(shelf, &paths, x, y);
+    receive_links_at(shelf, &uris, x, y);
+    strlist_clear(&paths);
+    strlist_clear(&uris);
+}
+
+static void drop_external_value(ShelfWindow *shelf, const GValue *value, float x, float y)
+{
+    GType type = G_VALUE_TYPE(value);
+    if (type == GDK_TYPE_FILE_LIST)
+    {
+        StrList paths = {0};
+        StrList uris = {0};
+        add_file_paths((GdkFileList *)g_value_get_boxed(value), &paths, &uris);
+        shelf_receive_paths_at(shelf, &paths, x, y);
+        receive_links_at(shelf, &uris, x, y);
+        strlist_clear(&paths);
+        strlist_clear(&uris);
+    }
+    else if (type == G_TYPE_FILE)
+    {
+        drop_single_gfile(shelf, g_value_get_object(value), x, y);
+    }
+    else if (type == G_TYPE_STRING)
+    {
+        const char *utf8 = g_value_get_string(value);
+        wchar_t *wide = utf8 ? wide_from_utf8(utf8, strlen(utf8)) : NULL;
+        if (wide)
+        {
+            shelf_receive_text_at(shelf, wide, x, y);
+            free(wide);
+        }
+    }
+    else if (type == GDK_TYPE_TEXTURE)
+    {
+        shelf_receive_texture_at(shelf, g_value_get_object(value), x, y);
+    }
+}
+
+static bool shelf_drop_phase(ShelfWindow *shelf, UiDropPhase phase, DropContentKind incoming_kind,
+    bool from_self, const GValue *value, double x, double y, GdkDragAction *action)
 {
     if (shelf->closing || shelf->closed)
     {
@@ -760,6 +857,7 @@ static bool shelf_drop_phase(ShelfWindow *shelf, UiDropPhase phase, DropContentK
     switch (phase)
     {
         case UI_DROP_ENTER:
+        {
             shelf->drag_inside = true;
             shelf->drag_from_self = from_self;
             shelf->drag_from_shelf = false;
@@ -772,11 +870,8 @@ static bool shelf_drop_phase(ShelfWindow *shelf, UiDropPhase phase, DropContentK
                 shelf_show_drop_overlay(shelf);
 #endif
             }
-        {
-            // 本程序自己的拖动也接：拖回原来的置物架按松手位置重排，拖到另一个置物架就交过去。
             bool accepted = !shelf->model->busy && (from_self || shelf->drag_kind != DROP_NONE);
-            log_info(L"拖入：识别为 %ls，置物架%ls，%ls", from_self ? L"本程序自己的拖动" : shelf->drag_kind == DROP_FILES ? L"文件" :
-                shelf->drag_kind == DROP_IMAGE ? L"图片" : shelf->drag_kind == DROP_TEXT ? L"文字" : L"不支持的内容",
+            log_info(L"拖入：识别为 %ls，置物架%ls，%ls", drop_kind_label(shelf->drag_kind, from_self),
                 shelf->model->busy ? L"正忙" : L"空闲", accepted ? L"接受" : L"不接受");
             return accepted;
         }
@@ -792,95 +887,15 @@ static bool shelf_drop_phase(ShelfWindow *shelf, UiDropPhase phase, DropContentK
             DropContentKind kind = shelf->drag_kind;
             bool self = shelf->drag_from_self;
             GType value_type = value ? G_VALUE_TYPE(value) : G_TYPE_INVALID;
-            log_info(L"拖入：在（%g, %g）放下，识别为 %d，数据是 %hs，%ls", x, y, (int)kind,
-                value_type != G_TYPE_INVALID && g_type_name(value_type) ? g_type_name(value_type) : "无",
-                self ? L"本程序拖出的" : L"外部拖入");
+            const char *type_name = (value_type != G_TYPE_INVALID && g_type_name(value_type))
+                ? g_type_name(value_type) : "无";
+            log_info(L"拖入：在（%g, %g）放下，识别为 %d，数据是 %hs，%ls",
+                x, y, (int)kind, type_name, self ? L"本程序拖出的" : L"外部拖入");
             shelf_end_drag(shelf);
-            if (self)
-            {
-                LinuxDragOut *out = current_drag_out;
-                if (out && out->shelf == shelf && !shelf->model->busy)
-                {
-                    // 拖回原来的置物架：按松手的位置重新排序，堆叠里松手就放到最上面。
-                    int row = -1;
-                    ShelfTarget target = shelf_hit_test(shelf, (float)x, (float)y, &row);
-                    int index = target == TARGET_ROW || target == TARGET_ROW_REMOVE ? row : shelf->model->count;
-                    out->transferred = true;
-                    shelf_model_move(shelf->model, out->items, out->count, index);
-                    log_info(L"拖入：在原来的置物架上重排，放到第 %d 项", index);
-                    if (action) *action = GDK_ACTION_MOVE;
-                    return true;
-                }
-                // 从一个置物架拖到另一个置物架上：项目交过去，来源那边按移走处理。
-                if (out && out->shelf != shelf && !shelf->model->busy && !out->shelf->closed && !out->shelf->closing)
-                {
-                    out->transferred = true;
-                    shelf->model->has_interacted = true;
-                    shelf_receive(shelf, out->items, out->count, out->shelf->model, (float)x, (float)y);
-                    shelf_let_go(out->shelf, out->items, out->count);
-                    if (action) *action = GDK_ACTION_MOVE;
-                    return true;
-                }
-                return false;
-            }
-            // 没有数据（X11 那边的图片解不开、文件列表是空的）就是没收下，不能告诉来源成功了。
+            if (self) return drop_from_self(shelf, x, y, action);
             if (kind == DROP_NONE || shelf->model->busy || !value) return false;
             shelf->model->has_interacted = true;
-            GType type = value ? G_VALUE_TYPE(value) : G_TYPE_INVALID;
-            if (type == GDK_TYPE_FILE_LIST)
-            {
-                StrList paths = {0}, uris = {0};
-                add_file_paths((GdkFileList *)g_value_get_boxed(value), &paths, &uris);
-                shelf_receive_paths_at(shelf, &paths, (float)x, (float)y);
-                receive_links_at(shelf, &uris, (float)x, (float)y);
-                strlist_clear(&paths);
-                strlist_clear(&uris);
-            }
-            else if (type == G_TYPE_FILE)
-            {
-                GFile *file = g_value_get_object(value);
-                StrList paths = {0}, uris = {0};
-                char *path = g_file_get_path(file);
-                if (path)
-                {
-                    wchar_t *wide = wide_from_utf8(path, strlen(path));
-                    if (wide)
-                    {
-                        strlist_add(&paths, wide);
-                        free(wide);
-                    }
-                    g_free(path);
-                }
-                else
-                {
-                    char *uri = g_file_get_uri(file);
-                    if (uri && (g_str_has_prefix(uri, "http://") || g_str_has_prefix(uri, "https://")))
-                    {
-                        wchar_t *wide = wide_from_utf8(uri, strlen(uri));
-                        if (wide)
-                        {
-                            strlist_add(&uris, wide);
-                            free(wide);
-                        }
-                    }
-                    if (uri) g_free(uri);
-                }
-                shelf_receive_paths_at(shelf, &paths, (float)x, (float)y);
-                receive_links_at(shelf, &uris, (float)x, (float)y);
-                strlist_clear(&paths);
-                strlist_clear(&uris);
-            }
-            else if (type == G_TYPE_STRING)
-            {
-                const char *utf8 = g_value_get_string(value);
-                wchar_t *wide = utf8 ? wide_from_utf8(utf8, strlen(utf8)) : NULL;
-                if (wide)
-                {
-                    shelf_receive_text_at(shelf, wide, (float)x, (float)y);
-                    free(wide);
-                }
-            }
-            else if (type == GDK_TYPE_TEXTURE) shelf_receive_texture_at(shelf, g_value_get_object(value), (float)x, (float)y);
+            drop_external_value(shelf, value, (float)x, (float)y);
             return true;
         }
     }
@@ -1161,14 +1176,171 @@ static void drag_out_finished(UiWindow *window, void *context, void *data, GdkDr
     free(out);
 }
 
-static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, double x, double y, GdkDragAction *actions, void **data)
+static char *join_drag_text(ShelfItem **others, int other_count)
+{
+    WStr joined = {0};
+    for (int index = 0; index < other_count; index++)
+    {
+        if (others[index]->kind != ITEM_TEXT && others[index]->kind != ITEM_LINK) continue;
+        if (joined.length > 0) wstr_append(&joined, L"\n");
+        wstr_append(&joined, others[index]->value);
+    }
+    char *utf8_text = joined.length > 0 ? utf8_from_wide(joined.data, NULL) : NULL;
+    wstr_free(&joined);
+    return utf8_text;
+}
+
+static GdkContentProvider *build_file_drag_provider(ShelfItem **files, int file_count, const StrList *extra,
+    char *const *names, int object_count, GBytes *image_bytes, const char *image_mime)
+{
+    StrList provider_paths = {0};
+    for (int index = 0; index < file_count; index++) strlist_add(&provider_paths, files[index]->value);
+    for (int index = 0; index < extra->count; index++) strlist_add(&provider_paths, extra->items[index]);
+
+    GFile **objects = g_new0(GFile *, (gsize)provider_paths.count);
+    int list_count = 0;
+    for (int index = 0; index < provider_paths.count; index++)
+    {
+        char *utf8 = utf8_from_wide(provider_paths.items[index], NULL);
+        if (!utf8) continue;
+        objects[list_count++] = g_file_new_for_path(utf8);
+        free(utf8);
+    }
+    strlist_clear(&provider_paths);
+
+    GdkFileList *list = list_count > 0 ? gdk_file_list_new_from_array(objects, (gsize)list_count) : NULL;
+    for (int index = 0; index < list_count; index++) g_object_unref(objects[index]);
+    g_free(objects);
+    if (!list) return NULL;
+
+    GdkContentProvider *files_provider = gdk_content_provider_new_typed(GDK_TYPE_FILE_LIST, list);
+    GdkContentProvider *provider = files_provider;
+    // GdkFileList 是 boxed 类型，不能用 g_object_unref。
+    g_boxed_free(GDK_TYPE_FILE_LIST, list);
+
+    GdkContentProvider *image = NULL;
+    if (image_bytes && list_count == 1 && extra->count == 0)
+        image = gdk_content_provider_new_for_bytes(image_mime, image_bytes);
+
+    GdkContentProvider *parts[2];
+    int part_count = 1;
+    parts[0] = files_provider;
+    if (image)
+    {
+        parts[part_count++] = image;
+    }
+    else if (object_count > 0)
+    {
+        // 补一份不带 charset 的 text/plain（微信等 X11 程序不认带 charset 的格式）；图片除外以免顶掉 image/png。
+        GString *plain = g_string_new(NULL);
+        for (int index = 0; index < object_count; index++)
+        {
+            if (plain->len > 0) g_string_append_c(plain, '\n');
+            g_string_append(plain, names[index]);
+        }
+        gsize length = plain->len;
+        char *text = g_string_free(plain, FALSE);
+        GBytes *bytes = g_bytes_new_take(text, length);
+        parts[part_count++] = gdk_content_provider_new_for_bytes("text/plain", bytes);
+        g_bytes_unref(bytes);
+    }
+    // new_union 接管 parts 的所有权，调用后不再单独 unref。
+    if (part_count > 1) provider = gdk_content_provider_new_union(parts, (gsize)part_count);
+    return provider;
+}
+
+static void queue_xdnd_mixed_batches(ShelfItem **items, int count, char *const *names, int object_count,
+    bool move, GBytes *image_bytes, const char *image_mime, int *item_parts)
+{
+    bool first = true;
+    int part = 0;
+    for (int index = 0; index < count; index++)
+    {
+        ShelfItem *item = items[index];
+        char *one = NULL;
+        if (shelf_item_is_file_system(item))
+        {
+            if (!shelf_item_refresh_availability(item)) continue;
+            one = utf8_from_wide(item->value, NULL);
+        }
+        else if (item->kind == ITEM_TEXT || item->kind == ITEM_LINK)
+        {
+            if (item->value && *item->value) one = utf8_from_wide(item->value, NULL);
+        }
+        if (!one || !*one)
+        {
+            free(one);
+            continue;
+        }
+        if (first)
+        {
+            if (shelf_item_is_file_system(item))
+            {
+                const char *first_mime = image_mime;
+                bool reuse_image = object_count == 1 && strcmp(one, names[0]) == 0;
+                GBytes *first_image = reuse_image ? image_bytes : xdnd_read_drag_image(one, &first_mime);
+                xdnd_source_set_payload((const char *const *)&one, 1, NULL, NULL, move, first_image, first_mime);
+                if (!reuse_image) g_clear_pointer(&first_image, g_bytes_unref);
+            }
+            else
+            {
+                xdnd_source_set_payload(NULL, 0, one, NULL, false, NULL, NULL);
+            }
+            first = false;
+            item_parts[index] = 0;
+        }
+        else
+        {
+            bool queued = shelf_item_is_file_system(item)
+                ? xdnd_source_add_batch((const char *const *)&one, 1, NULL)
+                : xdnd_source_add_batch(NULL, 0, one);
+            if (queued) item_parts[index] = ++part;
+        }
+        free(one);
+    }
+    if (first)
+    {
+        xdnd_source_set_payload((const char *const *)names, object_count, NULL, NULL, move, image_bytes, image_mime);
+        for (int index = 0; index < count; index++)
+        {
+            if (shelf_item_is_file_system(items[index])) item_parts[index] = 0;
+        }
+    }
+}
+
+static void configure_xdnd_file_drag(ShelfItem **items, int count, char *const *names, int object_count,
+    bool move, bool mixed_batch, bool mixed_smart, bool text_planned, const char *utf8_text,
+    GBytes *image_bytes, const char *image_mime, int *item_parts)
+{
+    if (mixed_batch)
+    {
+        queue_xdnd_mixed_batches(items, count, names, object_count, move, image_bytes, image_mime, item_parts);
+        return;
+    }
+    char *html = mixed_smart ? xdnd_source_html_build(utf8_text, (const char *const *)names, object_count) : NULL;
+    xdnd_source_set_payload((const char *const *)names, object_count, NULL, html, move, image_bytes, image_mime);
+    bool text_queued = text_planned && xdnd_source_add_batch(NULL, 0, utf8_text);
+    if (item_parts)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            if (shelf_item_is_file_system(items[index])) item_parts[index] = 0;
+            else item_parts[index] = text_queued ? 1 : -1;
+        }
+    }
+    free(html);
+}
+
+static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, double x, double y,
+    GdkDragAction *actions, void **data)
 {
     (void)window;
     ShelfWindow *shelf = context;
     ShelfModel *model = shelf->model;
     if (shelf->closing || shelf->closed || model->busy || shelf->dragging_out)
     {
-        log_trace(L"拖出：这次还不能开始（关闭 %ls，忙 %ls，已经在拖出 %ls）", shelf->closing || shelf->closed ? L"是" : L"否",
+        log_trace(L"拖出：这次还不能开始（关闭 %ls，忙 %ls，已经在拖出 %ls）",
+            shelf->closing || shelf->closed ? L"是" : L"否",
             model->busy ? L"是" : L"否", shelf->dragging_out ? L"是" : L"否");
         return NULL;
     }
@@ -1184,12 +1356,12 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
     model->dragging_out = true;
     ui_window_set_tooltip(shelf->ui, NULL);
 
-    GdkContentProvider *provider = NULL;
     ShelfItem **files = xalloc((size_t)count * sizeof(ShelfItem *));
     ShelfItem **others = xalloc((size_t)count * sizeof(ShelfItem *));
     // 文件索引从前往后存，文本索引从后往前存。
     int *dragged_indices = xalloc((size_t)count * sizeof(int));
-    int file_count = 0, other_count = 0;
+    int file_count = 0;
+    int other_count = 0;
     bool has_temporary = false;
     for (int index = 0; index < count; index++)
     {
@@ -1206,197 +1378,76 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
             has_temporary |= item->temporary;
         }
     }
-    // 文件和文字一起选中时按设置决定送哪些。文档程序一次只肯插入一种内容：
-    // 自动分批按置物架里的顺序一项一项地送；智能把文字和图片合成一份 HTML，放下后再补送文字。
+
     int mixed = app_settings()->mixed_drag;
-    bool mixed_selection = file_count > 0 && other_count > 0;
-    if (mixed_selection && mixed == MIXED_DRAG_TEXT) file_count = 0;
+    if (file_count > 0 && other_count > 0 && mixed == MIXED_DRAG_TEXT) file_count = 0;
     bool mixed_text = file_count > 0 && other_count > 0 && mixed != MIXED_DRAG_FILES;
     bool mixed_smart = mixed_text && mixed == MIXED_DRAG_SMART;
     bool mixed_batch = mixed_text && mixed == MIXED_DRAG_BATCH;
-    // 一起送的时候，文字和链接各写成一个文件跟着走：走 GTK 拖动的 Wayland 程序收到的还是文件列表。
+
     StrList extra = {0};
     if (mixed_text) shelf_model_write_for_drag(model, others, other_count, &extra);
-    // 文字和链接连在一起：智能模式用来合成 HTML，也可以直接当作文字拖出。
-    WStr joined = {0};
-    for (int index = 0; index < other_count; index++)
-    {
-        if (others[index]->kind != ITEM_TEXT && others[index]->kind != ITEM_LINK) continue;
-        if (joined.length > 0) wstr_append(&joined, L"\n");
-        wstr_append(&joined, others[index]->value);
-    }
-    char *utf8_text = joined.length > 0 ? utf8_from_wide(joined.data, NULL) : NULL;
-    wstr_free(&joined);
+    char *utf8_text = join_drag_text(others, other_count);
     bool text_planned = mixed_text && utf8_text && *utf8_text;
-    // 分批送的时候每项跟着第几批走（和 items 对齐，-1 是没送），收尾时只移走对方确认收下的那几批。
+
     int *item_parts = NULL;
     if (mixed_text)
     {
         item_parts = xalloc((size_t)count * sizeof(int));
         for (int index = 0; index < count; index++) item_parts[index] = -1;
     }
+
+    GdkContentProvider *provider = NULL;
     ShelfItem **dragged = xalloc((size_t)count * sizeof(ShelfItem *));
     int dragged_count = 0;
     if (file_count > 0)
     {
         memcpy(dragged, files, (size_t)file_count * sizeof(ShelfItem *));
         dragged_count = file_count;
-        // 一起送的模式把文字也交给对方（HTML、补送或分批）；只送文件时文字留在置物架。
         if (text_planned)
         {
             memcpy(dragged + dragged_count, others, (size_t)other_count * sizeof(ShelfItem *));
             dragged_count += other_count;
         }
         for (int index = 0; index < dragged_count; index++) shelf_item_retain(dragged[index]);
-        // 走 GTK 拖动的 Wayland 程序：临时 .txt 跟着文件列表一起给。
-        StrList provider_paths = {0};
-        for (int index = 0; index < file_count; index++) strlist_add(&provider_paths, files[index]->value);
-        for (int index = 0; index < extra.count; index++) strlist_add(&provider_paths, extra.items[index]);
-        GFile **objects = g_new0(GFile *, (gsize)provider_paths.count);
-        int list_count = 0;
-        for (int index = 0; index < provider_paths.count; index++)
-        {
-            char *utf8 = utf8_from_wide(provider_paths.items[index], NULL);
-            if (!utf8) continue;
-            objects[list_count++] = g_file_new_for_path(utf8);
-            free(utf8);
-        }
-        strlist_clear(&provider_paths);
-        GdkFileList *list = list_count > 0 ? gdk_file_list_new_from_array(objects, (gsize)list_count) : NULL;
-        for (int index = 0; index < list_count; index++) g_object_unref(objects[index]);
-        g_free(objects);
-        // 自己的 X11 拖动源只给真正的文件：文字要么在 HTML 里，要么补送，不再混一个 .txt 进去。
-        char **names = xalloc((size_t)(file_count ? file_count : 1) * sizeof(char *));
+
+        char **names = xalloc((size_t)file_count * sizeof(char *));
         int object_count = 0;
         for (int index = 0; index < file_count; index++)
         {
             char *utf8 = utf8_from_wide(files[index]->value, NULL);
-            if (!utf8) continue;
-            names[object_count++] = utf8;
+            if (utf8) names[object_count++] = utf8;
         }
-        if (list)
+        const char *image_mime = NULL;
+        GBytes *image_bytes = object_count == 1 ? xdnd_read_drag_image(names[0], &image_mime) : NULL;
+        provider = build_file_drag_provider(files, file_count, &extra, names, object_count, image_bytes, image_mime);
+        if (provider)
         {
-            GdkContentProvider *files_provider = gdk_content_provider_new_typed(GDK_TYPE_FILE_LIST, list);
-            provider = files_provider;
-            // GdkFileList 只给出 text/plain;charset=utf-8，微信要找的是不带 charset 的 text/plain，
-            // 找不到就退回粘贴剪贴板。补一份纯 text/plain（路径），它就会把路径当文字插进去。
-            // 图片不加这份：微信优先认 image/png，多一份纯文字反而可能把它顶掉。
-            GdkContentProvider *image = NULL;
-            // 只拖一张图片时，再附一份图片格式。文件列表放前面，别的程序拿到的还是文件，行为不变。
-            const char *image_mime = NULL;
-            GBytes *image_bytes = object_count == 1 ? xdnd_read_drag_image(names[0], &image_mime) : NULL;
-            if (image_bytes && list_count == 1 && extra.count == 0)
-                image = gdk_content_provider_new_for_bytes(image_mime, image_bytes);
-            GdkContentProvider *parts[2];
-            int part_count = 1;
-            parts[0] = files_provider;
-            if (image)
-                parts[part_count++] = image;
-            else if (object_count > 0)
-            {
-                GString *plain = g_string_new(NULL);
-                for (int index = 0; index < object_count; index++)
-                {
-                    if (plain->len > 0) g_string_append_c(plain, '\n');
-                    g_string_append(plain, names[index]);
-                }
-                gsize length = plain->len;
-                char *text = g_string_free(plain, FALSE);
-                GBytes *bytes = g_bytes_new_take(text, length);
-                parts[part_count++] = gdk_content_provider_new_for_bytes("text/plain", bytes);
-                g_bytes_unref(bytes);
-            }
-            // union 直接接管传进去的 provider，别再 unref：实测它不额外持有引用，
-            // 掉到零就没了，拖动时再去用就是访问已释放的内存。
-            if (part_count > 1) provider = gdk_content_provider_new_union(parts, (gsize)part_count);
-            // GdkFileList 是 boxed 类型，不是 GObject：用 g_boxed_free 释放，g_object_unref 会报
-            // “g_object_unref: assertion 'G_IS_OBJECT (object)' failed”，而且是漏掉的。
-            g_boxed_free(GDK_TYPE_FILE_LIST, list);
             *actions = gdk_action(drag_allowed_effects(shelf->move_mode, has_temporary || extra.count > 0));
             if (!*actions) *actions = GDK_ACTION_COPY;
             bool move = (*actions & GDK_ACTION_MOVE) != 0;
-            if (mixed_batch)
-            {
-                // 自动分批：按置物架里的顺序一项一项地送。第一批跟着这次拖动走，
-                // 后面的排进 X11 拖动源，真正放下以后一批一批自动送过去。
-                bool first = true;
-                int part = 0;
-                for (int index = 0; index < count; index++)
-                {
-                    ShelfItem *item = items[index];
-                    char *one = NULL;
-                    if (shelf_item_is_file_system(item))
-                    {
-                        if (!shelf_item_refresh_availability(item)) continue;
-                        one = utf8_from_wide(item->value, NULL);
-                    }
-                    else if (item->kind == ITEM_TEXT || item->kind == ITEM_LINK)
-                    {
-                        if (item->value && *item->value) one = utf8_from_wide(item->value, NULL);
-                    }
-                    if (!one || !*one)
-                    {
-                        free(one);
-                        continue;
-                    }
-                    if (first)
-                    {
-                        if (shelf_item_is_file_system(item))
-                        {
-                            const char *first_mime = image_mime;
-                            bool reuse_image = object_count == 1 && strcmp(one, names[0]) == 0;
-                            GBytes *first_image = reuse_image ? image_bytes : xdnd_read_drag_image(one, &first_mime);
-                            xdnd_source_set_payload((const char *const *)&one, 1, NULL, NULL, move, first_image, first_mime);
-                            if (!reuse_image) g_clear_pointer(&first_image, g_bytes_unref);
-                        }
-                        else xdnd_source_set_payload(NULL, 0, one, NULL, false, NULL, NULL);
-                        first = false;
-                        item_parts[index] = 0;
-                    }
-                    else if (shelf_item_is_file_system(item) ? xdnd_source_add_batch((const char *const *)&one, 1, NULL)
-                                                             : xdnd_source_add_batch(NULL, 0, one))
-                        item_parts[index] = ++part;
-                    free(one);
-                }
-                // 一个能送的都没有（文件全找不到了）：还是按整组文件交过去，至少不让这次拖动变成空的。
-                if (first)
-                {
-                    xdnd_source_set_payload((const char *const *)names, object_count, NULL, NULL, move, image_bytes, image_mime);
-                    for (int index = 0; index < count; index++)
-                        if (shelf_item_is_file_system(items[index])) item_parts[index] = 0;
-                }
-            }
-            else
-            {
-                char *html = mixed_smart ? xdnd_source_html_build(utf8_text, (const char *const *)names, object_count) : NULL;
-                xdnd_source_set_payload((const char *const *)names, object_count, NULL, html, move, image_bytes, image_mime);
-                // 智能：HTML 里已经有文字，可文档程序常常只肯从文件列表里插图片；放下后再补一批纯文字。
-                // 文字算在补送的那批里：HTML 对方未必用了，补送那批被拒时文字留在置物架上。
-                bool text_queued = text_planned && xdnd_source_add_batch(NULL, 0, utf8_text);
-                if (item_parts)
-                    for (int index = 0; index < count; index++)
-                        item_parts[index] = shelf_item_is_file_system(items[index]) ? 0 : text_queued ? 1 : -1;
-                free(html);
-            }
-            g_clear_pointer(&image_bytes, g_bytes_unref);
+            configure_xdnd_file_drag(items, count, names, object_count, move,
+                mixed_batch, mixed_smart, text_planned, utf8_text, image_bytes, image_mime, item_parts);
         }
+        g_clear_pointer(&image_bytes, g_bytes_unref);
         for (int index = 0; index < object_count; index++) free(names[index]);
         free(names);
     }
     else
     {
-        // 没有文件：文字和链接连在一起当作文字拖出。
         for (int index = 0; index < other_count; index++)
+        {
             if (others[index]->kind == ITEM_TEXT || others[index]->kind == ITEM_LINK)
                 dragged[dragged_count++] = shelf_item_retain(others[index]);
+        }
         if (utf8_text && *utf8_text)
         {
-            // GTK 要的是 UTF-8：直接给 wchar_t 那边收到的是乱码，拖出去的文字也会坏掉。
             provider = gdk_content_provider_new_typed(G_TYPE_STRING, utf8_text);
             xdnd_source_set_payload(NULL, 0, utf8_text, NULL, false, NULL, NULL);
         }
         *actions = GDK_ACTION_COPY;
     }
+
     free(utf8_text);
     strlist_clear(&extra);
     free(files);
@@ -1414,8 +1465,7 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
         return NULL;
     }
 
-    *data = xcalloc(1, sizeof(LinuxDragOut));
-    LinuxDragOut *out = *data;
+    LinuxDragOut *out = xcalloc(1, sizeof(LinuxDragOut));
     out->shelf = shelf_window_retain(shelf);
     out->items = dragged;
     out->count = dragged_count;
@@ -1424,15 +1474,17 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
         out->parts = xalloc((size_t)dragged_count * sizeof(int));
         for (int index = 0; index < dragged_count; index++)
         {
-            int original = index < file_count ? dragged_indices[index] : dragged_indices[count - 1 - (index - file_count)];
+            int original = index < file_count
+                ? dragged_indices[index]
+                : dragged_indices[count - 1 - (index - file_count)];
             out->parts[index] = item_parts[original];
         }
         free(item_parts);
     }
     free(dragged_indices);
+    *data = out;
     current_drag_out = out;
     shelf_dim_dragged(shelf, items, count);
-    // 从列表里只拖出一部分时，下边伸出“新置物架”，放上去就拆成一个新的置物架。
     if (model->expanded && count < model->count) split_pad_show_for(shelf);
     free(items);
     return provider;

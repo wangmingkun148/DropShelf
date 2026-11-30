@@ -1059,12 +1059,219 @@ static void click(ShelfWindow *shelf, ShelfTarget target, int row)
     update_tooltip(shelf);
 }
 
+static void drag_items_retained(ShelfWindow *shelf, ShelfItem **items, int count)
+{
+    for (int index = 0; index < count; index++) shelf_item_retain(items[index]);
+    shelf_begin_drag_out(shelf, items, count);
+    for (int index = 0; index < count; index++) shelf_item_release(items[index]);
+}
+
+static void mouse_move(ShelfWindow *shelf, const UiMouseEvent *event, ShelfTarget target, int row, bool scroll)
+{
+    ShelfModel *model = shelf->model;
+    set_hovered(shelf, target, row, scroll);
+    if (shelf->scroll_dragging)
+    {
+        scroll_to_thumb(shelf, event->y);
+        return;
+    }
+    if (GetKeyState(VK_LBUTTON) >= 0 || !passed_drag_threshold(shelf, event->x, event->y)) return;
+
+    if (shelf->stack_pressed)
+    {
+        shelf->stack_pressed = false;
+        shelf->pressed = TARGET_NONE;
+        int count = model->count;
+        ShelfItem **items = xalloc((size_t)(count ? count : 1) * sizeof(ShelfItem *));
+        memcpy(items, model->items, (size_t)count * sizeof(ShelfItem *));
+        drag_items_retained(shelf, items, count);
+        free(items);
+    }
+    else if (shelf->list_pressed && shelf->pressed_item)
+    {
+        shelf->list_pressed = false;
+        shelf->defer_selection = false;
+        shelf->pressed = TARGET_NONE;
+        if (!shelf->pressed_item->selected)
+        {
+            shelf_clear_selection(shelf);
+            shelf->pressed_item->selected = true;
+        }
+        int count;
+        ShelfItem **items = shelf_selected_items(shelf, &count);
+        drag_items_retained(shelf, items, count);
+        free(items);
+    }
+}
+
+static void mouse_down(ShelfWindow *shelf, const UiMouseEvent *event, ShelfTarget target, int row, bool scroll)
+{
+    ShelfModel *model = shelf->model;
+    bool double_click = shelf->double_click;
+    shelf->double_click = false;
+    set_hovered(shelf, target, row, scroll);
+    if (event->right_button)
+    {
+        if (target == TARGET_STACK) open_shelf_menu(shelf);
+        else if (target == TARGET_ROW || target == TARGET_ROW_REMOVE)
+        {
+            ShelfItem *item = model->items[row];
+            if (!item->selected)
+            {
+                shelf_clear_selection(shelf);
+                item->selected = true;
+                shelf->selection_anchor = row;
+            }
+            shelf_repaint(shelf);
+            open_item_menu(shelf);
+        }
+        return;
+    }
+
+    shelf->pressed = target;
+    shelf->pressed_row = row;
+    if (target == TARGET_HEADER || target == TARGET_EMPTY)
+    {
+        shelf->pressed = TARGET_NONE;
+        shelf_stop_slide(shelf);
+        model->has_interacted = true;
+        shelf_move_by_hand(shelf);
+        return;
+    }
+
+#ifdef LOOK_VARIANT_CARDS
+    bool in_grid = target == TARGET_ROW || target == TARGET_ROW_REMOVE || target == TARGET_GRID || target == TARGET_SCROLLBAR;
+    if (in_grid && !double_click) shelf->expanded_by_click = false;
+    bool grid_double_click = double_click && !shelf->expanded_by_click;
+#endif
+
+    if (target == TARGET_STACK)
+    {
+#ifndef LOOK_VARIANT_CARDS
+        if (double_click && model->count == 1)
+        {
+            shelf->stack_pressed = false;
+            shelf->pressed = TARGET_NONE;
+            shelf_model_open(model, model->items[0]);
+            return;
+        }
+#endif
+        shelf->stack_pressed = true;
+        shelf->press_x = event->x;
+        shelf->press_y = event->y;
+    }
+    else if (target == TARGET_ROW)
+    {
+#ifdef LOOK_VARIANT_CARDS
+        if (double_click)
+        {
+            shelf->list_pressed = false;
+            shelf->pressed = TARGET_NONE;
+            if (grid_double_click && row >= 0) shelf_model_open(model, model->items[row]);
+            return;
+        }
+#else
+        if (double_click && row >= 0)
+        {
+            shelf->list_pressed = false;
+            shelf->pressed = TARGET_NONE;
+            shelf_model_open(model, model->items[row]);
+            return;
+        }
+#endif
+        press_row(shelf, row, event->x, event->y);
+    }
+#ifdef LOOK_VARIANT_CARDS
+    else if (target == TARGET_GRID)
+    {
+        shelf->pressed = TARGET_NONE;
+        if (grid_double_click)
+        {
+            model->has_interacted = true;
+            shelf_model_set_expanded(model, false);
+            return;
+        }
+    }
+#endif
+    else if (target == TARGET_SCROLLBAR)
+    {
+        const ShelfLayout *layout = &shelf->layout;
+        if (event->y >= layout->scroll_thumb.top && event->y < layout->scroll_thumb.bottom)
+        {
+            shelf->scroll_dragging = true;
+            shelf->scroll_drag_offset = event->y - layout->scroll_thumb.top;
+        }
+        else
+        {
+            bool above = event->y < layout->scroll_thumb.top;
+#ifdef LOOK_VARIANT_CARDS
+            float page = grid_viewport(shelf);
+            shelf_set_scroll_offset(shelf, shelf->scroll_offset + (above ? -page : page));
+#else
+            int page = shelf_visible_rows(shelf);
+            shelf_set_scroll(shelf, shelf->scroll_first + (above ? -page : page));
+#endif
+        }
+    }
+    SetCapture(shelf->handle);
+    shelf_repaint(shelf);
+}
+
+static void mouse_up(ShelfWindow *shelf, const UiMouseEvent *event, ShelfTarget target, int row)
+{
+    if (event->right_button) return;
+    ShelfModel *model = shelf->model;
+    ShelfTarget pressed = shelf->pressed;
+    int pressed_row = shelf->pressed_row;
+    shelf->pressed = TARGET_NONE;
+    shelf->scroll_dragging = false;
+    if (GetCapture() == shelf->handle) ReleaseCapture();
+
+    if (shelf->stack_pressed)
+    {
+        shelf->stack_pressed = false;
+        model->has_interacted = true;
+#ifdef LOOK_VARIANT_CARDS
+        if (target == TARGET_STACK)
+        {
+            shelf->expanded_by_click = true;
+            expand(shelf);
+        }
+#endif
+    }
+    if (shelf->list_pressed && shelf->defer_selection && shelf->pressed_item &&
+        shelf_model_contains(model, shelf->pressed_item))
+    {
+        shelf_clear_selection(shelf);
+        shelf->pressed_item->selected = true;
+        shelf->selection_anchor = shelf_model_index_of(model, shelf->pressed_item);
+    }
+    shelf->list_pressed = false;
+    shelf->defer_selection = false;
+    shelf->pressed_item = NULL;
+    if (pressed != TARGET_NONE && pressed == target && (pressed != TARGET_ROW_REMOVE || pressed_row == row))
+        click(shelf, pressed, pressed_row);
+    shelf_repaint(shelf);
+}
+
+static void mouse_wheel(ShelfWindow *shelf, const UiMouseEvent *event)
+{
+    if (!shelf->shown_expanded || shelf->switching || shelf->model->count <= 0) return;
+#ifdef LOOK_VARIANT_CARDS
+    shelf_set_scroll_offset(shelf, shelf->scroll_offset - event->wheel * SHELF_ROW_PITCH);
+#else
+    UINT lines = 3;
+    SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+    if (lines == WHEEL_PAGESCROLL) lines = (UINT)shelf_visible_rows(shelf);
+    shelf_set_scroll(shelf, shelf->scroll_first - (int)lroundf(event->wheel * (float)lines));
+#endif
+}
+
 bool shelf_on_mouse(UiWindow *window, void *context, const UiMouseEvent *event)
 {
     (void)window;
     ShelfWindow *shelf = context;
     if (shelf->closed) return true;
-    ShelfModel *model = shelf->model;
     int row = -1;
     ShelfTarget target = event->kind == UI_MOUSE_LEAVE ? TARGET_NONE : shelf_hit_test(shelf, event->x, event->y, &row);
     bool scroll = target == TARGET_SCROLLBAR;
@@ -1072,199 +1279,19 @@ bool shelf_on_mouse(UiWindow *window, void *context, const UiMouseEvent *event)
     {
         case UI_MOUSE_ENTER:
         case UI_MOUSE_MOVE:
-            set_hovered(shelf, target, row, scroll);
-            if (shelf->scroll_dragging)
-            {
-                scroll_to_thumb(shelf, event->y);
-                break;
-            }
-            if (shelf->stack_pressed && GetKeyState(VK_LBUTTON) < 0 && passed_drag_threshold(shelf, event->x, event->y))
-            {
-                shelf->stack_pressed = false;
-                shelf->pressed = TARGET_NONE;
-                int count = model->count;
-                ShelfItem **items = xalloc((size_t)(count ? count : 1) * sizeof(ShelfItem *));
-                memcpy(items, model->items, (size_t)count * sizeof(ShelfItem *));
-                for (int index = 0; index < count; index++) shelf_item_retain(items[index]);
-                shelf_begin_drag_out(shelf, items, count);
-                for (int index = 0; index < count; index++) shelf_item_release(items[index]);
-                free(items);
-            }
-            else if (shelf->list_pressed && shelf->pressed_item && GetKeyState(VK_LBUTTON) < 0 && passed_drag_threshold(shelf, event->x, event->y))
-            {
-                shelf->list_pressed = false;
-                shelf->defer_selection = false;
-                shelf->pressed = TARGET_NONE;
-                if (!shelf->pressed_item->selected)
-                {
-                    shelf_clear_selection(shelf);
-                    shelf->pressed_item->selected = true;
-                }
-                int count;
-                ShelfItem **items = shelf_selected_items(shelf, &count);
-                for (int index = 0; index < count; index++) shelf_item_retain(items[index]);
-                shelf_begin_drag_out(shelf, items, count);
-                for (int index = 0; index < count; index++) shelf_item_release(items[index]);
-                free(items);
-            }
+            mouse_move(shelf, event, target, row, scroll);
             break;
         case UI_MOUSE_LEAVE:
             if (!shelf->scroll_dragging) set_hovered(shelf, TARGET_NONE, -1, false);
             break;
         case UI_MOUSE_DOWN:
-        {
-            bool double_click = shelf->double_click;
-            shelf->double_click = false;
-            set_hovered(shelf, target, row, scroll);
-            if (event->right_button)
-            {
-                if (target == TARGET_STACK) open_shelf_menu(shelf);
-                else if (target == TARGET_ROW || target == TARGET_ROW_REMOVE)
-                {
-                    ShelfItem *item = model->items[row];
-                    if (!item->selected)
-                    {
-                        shelf_clear_selection(shelf);
-                        item->selected = true;
-                        shelf->selection_anchor = row;
-                    }
-                    shelf_repaint(shelf);
-                    open_item_menu(shelf);
-                }
-                break;
-            }
-            shelf->pressed = target;
-            shelf->pressed_row = row;
-            if (target == TARGET_HEADER || target == TARGET_EMPTY)
-            {
-                // 拖动标题栏（或空置物架）移动窗口；拖到别的置物架上停一下再松手就合并进去。
-                shelf->pressed = TARGET_NONE;
-                shelf_stop_slide(shelf);
-                model->has_interacted = true;
-                shelf_move_by_hand(shelf);
-                break;
-            }
-#ifdef LOOK_VARIANT_CARDS
-            // 平铺里按下：单击时“刚由单击牌堆摊开”就过去了；双击的第二下落在刚摊开的牌桌上时不算数，不打开牌也不收回去。
-            bool in_grid = target == TARGET_ROW || target == TARGET_ROW_REMOVE || target == TARGET_GRID || target == TARGET_SCROLLBAR;
-            if (in_grid && !double_click) shelf->expanded_by_click = false;
-            bool grid_double_click = double_click && !shelf->expanded_by_click;
-#endif
-            if (target == TARGET_STACK)
-            {
-#ifndef LOOK_VARIANT_CARDS
-                if (double_click && model->count == 1)
-                {
-                    shelf->stack_pressed = false;
-                    shelf->pressed = TARGET_NONE;
-                    shelf_model_open(model, model->items[0]);
-                    break;
-                }
-#endif
-                shelf->stack_pressed = true;
-                shelf->press_x = event->x;
-                shelf->press_y = event->y;
-            }
-            else if (target == TARGET_ROW)
-            {
-#ifdef LOOK_VARIANT_CARDS
-                if (double_click)
-#else
-                if (double_click && row >= 0)
-#endif
-                {
-                    shelf->list_pressed = false;
-                    shelf->pressed = TARGET_NONE;
-#ifdef LOOK_VARIANT_CARDS
-                    if (grid_double_click && row >= 0) shelf_model_open(model, model->items[row]);
-#else
-                    shelf_model_open(model, model->items[row]);
-#endif
-                    break;
-                }
-                press_row(shelf, row, event->x, event->y);
-            }
-#ifdef LOOK_VARIANT_CARDS
-            else if (target == TARGET_GRID)
-            {
-                // 双击牌之间的空白处收回堆叠。
-                shelf->pressed = TARGET_NONE;
-                if (grid_double_click)
-                {
-                    model->has_interacted = true;
-                    shelf_model_set_expanded(model, false);
-                    break;
-                }
-            }
-#endif
-            else if (target == TARGET_SCROLLBAR)
-            {
-                const ShelfLayout *layout = &shelf->layout;
-                if (event->y >= layout->scroll_thumb.top && event->y < layout->scroll_thumb.bottom)
-                {
-                    shelf->scroll_dragging = true;
-                    shelf->scroll_drag_offset = event->y - layout->scroll_thumb.top;
-                }
-                else
-                {
-#ifdef LOOK_VARIANT_CARDS
-                    float page = grid_viewport(shelf);
-                    shelf_set_scroll_offset(shelf, shelf->scroll_offset + (event->y < layout->scroll_thumb.top ? -page : page));
-#else
-                    int page = shelf_visible_rows(shelf);
-                    shelf_set_scroll(shelf, shelf->scroll_first + (event->y < layout->scroll_thumb.top ? -page : page));
-#endif
-                }
-            }
-            SetCapture(shelf->handle);
-            shelf_repaint(shelf);
+            mouse_down(shelf, event, target, row, scroll);
             break;
-        }
         case UI_MOUSE_UP:
-        {
-            if (event->right_button) break;
-            ShelfTarget pressed = shelf->pressed;
-            int pressed_row = shelf->pressed_row;
-            shelf->pressed = TARGET_NONE;
-            shelf->scroll_dragging = false;
-            if (GetCapture() == shelf->handle) ReleaseCapture();
-            if (shelf->stack_pressed)
-            {
-                shelf->stack_pressed = false;
-                model->has_interacted = true;
-#ifdef LOOK_VARIANT_CARDS
-                // 点一下牌堆（没有拖动）就摊开成平铺。这一下若是双击的第一下，第二下会落在刚摊开的牌桌上，不能再把它收回去。
-                if (target == TARGET_STACK)
-                {
-                    shelf->expanded_by_click = true;
-                    expand(shelf);
-                }
-#endif
-            }
-            if (shelf->list_pressed && shelf->defer_selection && shelf->pressed_item && shelf_model_contains(model, shelf->pressed_item))
-            {
-                shelf_clear_selection(shelf);
-                shelf->pressed_item->selected = true;
-                shelf->selection_anchor = shelf_model_index_of(model, shelf->pressed_item);
-            }
-            shelf->list_pressed = shelf->defer_selection = false;
-            shelf->pressed_item = NULL;
-            if (pressed != TARGET_NONE && pressed == target && (pressed != TARGET_ROW_REMOVE || pressed_row == row)) click(shelf, pressed, pressed_row);
-            shelf_repaint(shelf);
+            mouse_up(shelf, event, target, row);
             break;
-        }
         case UI_MOUSE_WHEEL:
-            if (shelf->shown_expanded && !shelf->switching && model->count > 0)
-#ifdef LOOK_VARIANT_CARDS
-                shelf_set_scroll_offset(shelf, shelf->scroll_offset - event->wheel * SHELF_ROW_PITCH);
-#else
-            {
-                UINT lines = 3;
-                SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
-                if (lines == WHEEL_PAGESCROLL) lines = (UINT)shelf_visible_rows(shelf);
-                shelf_set_scroll(shelf, shelf->scroll_first - (int)lroundf(event->wheel * (float)lines));
-            }
-#endif
+            mouse_wheel(shelf, event);
             break;
     }
     return true;

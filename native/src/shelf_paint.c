@@ -220,20 +220,10 @@ static void paint_card(ShelfWindow *shelf, int card, ShelfItem *item)
 }
 
 #ifdef LOOK_VARIANT_CARDS
-/// 最上面一张的牌角：项目数和数量最多的文件类型，右下角倒过来再印一个；裁在牌面以内。
 static void paint_rank(ShelfWindow *shelf, float opacity)
-#else
-static void paint_badge(ShelfWindow *shelf, float opacity)
-#endif
 {
-#ifdef LOOK_VARIANT_CARDS
     if (shelf->rank_hidden || opacity <= 0.001f || shelf->model->count == 0) return;
-#else
-    int count = shelf->mark_override ? shelf->mark_count : shelf->model->count;
-    if (count < 2 || opacity <= 0) return;
-#endif
     const ShelfLayout *layout = &shelf->layout;
-#ifdef LOOK_VARIANT_CARDS
     wchar_t count[16];
     swprintf(count, ARRAYSIZE(count), L"%d", shelf->model->count);
     if (!shelf->rank_suit_known)
@@ -248,16 +238,24 @@ static void paint_badge(ShelfWindow *shelf, float opacity)
     gfx_push_clip(card);
     static const CardCorner corner = { 15, 15, 6, 2 };
     Color ink = theme_color(THEME_TEXT_PRIMARY);
-    // 新牌落进来时数字从下面滚上来；花色和倒过来的那一个不动。
-    card_paint_corner_rolling(count, suit, &corner, card.left + 5, card.top + 4, ink, opacity, shelf->rank_shift, shelf->rank_opacity);
+    card_paint_corner_rolling(count, suit, &corner, card.left + 5, card.top + 4, ink, opacity,
+        shelf->rank_shift, shelf->rank_opacity);
     card_paint_corner_inverted(count, suit, &corner, card, 5, 4, ink, opacity);
     gfx_pop_clip();
+    gfx_pop_transform();
+}
 #else
+static void paint_badge(ShelfWindow *shelf, float opacity)
+{
+    int count = shelf->mark_override ? shelf->mark_count : shelf->model->count;
+    if (count < 2 || opacity <= 0) return;
+    const ShelfLayout *layout = &shelf->layout;
     wchar_t text[16];
     swprintf(text, 16, L"%d", count);
     float width = fmaxf(24, shelf_text_width(text, 11, 600, GFX_FONT_TEXT) + 12 + 4);
     GfxRect rect = shelf_rect_of(106, 6, width, 24);
-    float center_x = 106 + width / 2, center_y = 18;
+    float center_x = 106 + width / 2;
+    float center_y = 18;
     GfxMatrix matrix = gfx_matrix_scale(shelf->badge_scale, shelf->badge_scale, center_x, center_y);
     matrix = gfx_matrix_multiply(matrix, gfx_matrix_scale(layout->canvas_scale, layout->canvas_scale, 0, 0));
     matrix = gfx_matrix_multiply(matrix, gfx_matrix_translate(layout->canvas_x, layout->canvas_y));
@@ -267,9 +265,9 @@ static void paint_badge(ShelfWindow *shelf, float opacity)
     GfxTextStyle style = shelf_text_style(11, 600, GFX_ALIGN_CENTER);
     style.ellipsis = false;
     gfx_text_draw(text, rect, &style, faded(theme_color(THEME_TEXT_ON_ACCENT), opacity));
-#endif
     gfx_pop_transform();
 }
+#endif
 
 static void paint_stack(ShelfWindow *shelf, float opacity)
 {
@@ -311,38 +309,33 @@ static void paint_stack(ShelfWindow *shelf, float opacity)
     if (opacity < 0.999f) gfx_pop_layer();
 }
 
+static void paint_scrollbar(ShelfWindow *shelf)
+{
+    if (!shelf->layout.scrollable) return;
+    float alpha = shelf->scroll_hovered || shelf->scroll_dragging ? 1.0f : 0.55f;
+    gfx_fill_rounded(shelf->layout.scroll_thumb, 3, faded(theme_color(THEME_SCROLL_THUMB), alpha));
+}
+
 #ifdef LOOK_VARIANT_CARDS
-/// 平铺里的一张牌：竖版小牌印着缩略图，牌角印扩展名和花色，名字最多两行写在下面；悬停时抬起，选中时换成强调色描边。
 static void paint_tile(ShelfWindow *shelf, int index, ShelfItem *item)
-#else
-static void paint_row(ShelfWindow *shelf, int index, ShelfItem *item)
-#endif
 {
     const ShelfItemMotion *motion = &item->motion;
-#ifdef LOOK_VARIANT_CARDS
     float opacity = motion->opacity * (float)item->dim.value;
-#else
-    float opacity = motion->row_opacity * (float)item->dim.value * (item->available ? 1.0f : 0.5f);
-#endif
     if (opacity <= 0.001f) return;
-#ifdef LOOK_VARIANT_CARDS
+
     GfxRect slot = shelf_tile_rect(shelf, index);
     GfxRect card = shelf_tile_card_rect(shelf, index);
-    // 以牌面中心为原点缩放、转动，再平移；名字跟着一起动。
-    float cx = (card.left + card.right) / 2, cy = (card.top + card.bottom) / 2;
+    float cx = (card.left + card.right) / 2;
+    float cy = (card.top + card.bottom) / 2;
     GfxMatrix matrix = gfx_matrix_scale(motion->scale, motion->scale, cx, cy);
     matrix = gfx_matrix_multiply(matrix, gfx_matrix_rotate(motion->angle, cx, cy));
     matrix = gfx_matrix_multiply(matrix, gfx_matrix_translate(motion->dx, motion->dy));
     gfx_push_transform(matrix);
-#else
-    GfxRect row = shelf_row_rect(shelf, index);
-    gfx_push_transform(gfx_matrix_translate(motion->row_dx, motion->row_dy));
-#endif
     bool layered = opacity < 0.999f;
     if (layered) gfx_push_opacity(opacity);
-#ifdef LOOK_VARIANT_CARDS
-    bool hovered = shelf->hovered_row == index && (shelf->hovered == TARGET_ROW || shelf->hovered == TARGET_ROW_REMOVE) && !shelf->switching;
-    // 牌抬起时露出的桌面投影。
+
+    bool hovered = shelf->hovered_row == index &&
+        (shelf->hovered == TARGET_ROW || shelf->hovered == TARGET_ROW_REMOVE) && !shelf->switching;
     float lift = (float)item->lift.value;
     if (hovered) gfx_fill_rounded(card, SHELF_CARD_RADIUS, faded(theme_color(THEME_SHELF_UNDER_CARD_BORDER), 0.18f));
     GfxRect face = { card.left, card.top - 4 * lift, card.right, card.bottom - 4 * lift };
@@ -350,6 +343,7 @@ static void paint_row(ShelfWindow *shelf, int index, ShelfItem *item)
     if (item->selected) gfx_stroke_rounded(face, SHELF_CARD_RADIUS, theme_color(THEME_ACCENT), 2);
     else gfx_stroke_rounded(face, SHELF_CARD_RADIUS, theme_color(THEME_SHELF_TILE_BORDER), 1.2f);
     paint_item_picture(item, (GfxRect){ face.left + 7, face.top + 20, face.right - 7, face.bottom - 16 }, 26, 1);
+
     wchar_t *mark = shelf_item_card_mark(item);
     static const CardCorner corner = { 10, 10, 5, 2 };
     Color ink = theme_color(THEME_TEXT_PRIMARY);
@@ -357,18 +351,77 @@ static void paint_row(ShelfWindow *shelf, int index, ShelfItem *item)
     card_paint_corner(mark, suit, &corner, face.left + 4, face.top + 4, ink, 1);
     card_paint_corner_inverted(mark, suit, &corner, face, 4, 4, ink, 1);
     free(mark);
-    // 右上角的移除：墨色小圆里一个叉，悬停时变红。
+
     if (hovered)
+    {
+        GfxRect remove = shelf_tile_remove_rect(face);
+        float x = (remove.left + remove.right) / 2;
+        float y = (remove.top + remove.bottom) / 2;
+        bool over = shelf->hovered == TARGET_ROW_REMOVE;
+        Color paper = theme_color(THEME_SHELF_SOLID);
+        gfx_fill_ellipse(x, y, 9, 9, theme_color(over ? THEME_CRITICAL : THEME_TEXT_PRIMARY));
+        gfx_stroke_ellipse(x, y, 8.25f, 8.25f, paper, 1.5f);
+        gfx_line(x - 3, y - 3, x + 3, y + 3, paper, 1.4f);
+        gfx_line(x + 3, y - 3, x - 3, y + 3, paper, 1.4f);
+    }
+
+    float name_opacity = motion->name_opacity * (item->available ? 1.0f : 0.5f);
+    if (name_opacity > 0.001f)
+    {
+        GfxTextStyle name = { GFX_FONT_TEXT, 11, 400, true, true, GFX_ALIGN_CENTER, GFX_ALIGN_START, 14 };
+        GfxSize size = gfx_text_measure(shelf_item_display_name(item), &name, SHELF_SLOT_WIDTH - 6);
+        float height = fminf(size.height, 28);
+        float width = fminf(size.width, SHELF_SLOT_WIDTH - 6);
+        float top = card.bottom + 5;
+        if (item->selected)
+        {
+            float middle = (slot.left + slot.right) / 2;
+            gfx_fill_rounded((GfxRect){ middle - width / 2 - 3, top, middle + width / 2 + 3, top + height }, 4,
+                faded(theme_color(THEME_ACCENT_SUBTLE), name_opacity));
+        }
+        gfx_text_draw(shelf_item_display_name(item), (GfxRect){ slot.left + 3, top, slot.right - 3, top + height },
+            &name, faded(theme_color(THEME_TEXT_PRIMARY), name_opacity));
+    }
+    if (layered) gfx_pop_layer();
+    gfx_pop_transform();
+}
+
+static void paint_grid(ShelfWindow *shelf, float opacity)
+{
+    GfxRect list = shelf->layout.list;
+    gfx_push_clip((GfxRect){ list.left + 1, list.top + 1, list.right - 1, list.bottom - 1 });
+    if (opacity < 0.999f) gfx_push_opacity(opacity);
+    int first, last;
+    shelf_visible_tiles(shelf, &first, &last);
+    for (int index = first; index <= last; index++) paint_tile(shelf, index, shelf->model->items[index]);
+    paint_scrollbar(shelf);
+    if (opacity < 0.999f) gfx_pop_layer();
+    gfx_pop_clip();
+}
 #else
-    bool hovered = shelf->hovered_row == index && (shelf->hovered == TARGET_ROW || shelf->hovered == TARGET_ROW_REMOVE);
-    ThemeColor fill = item->selected ? THEME_ACCENT_SUBTLE : hovered ? THEME_SUBTLE_HOVER : THEME_TRANSPARENT;
+static void paint_row(ShelfWindow *shelf, int index, ShelfItem *item)
+{
+    const ShelfItemMotion *motion = &item->motion;
+    float opacity = motion->row_opacity * (float)item->dim.value * (item->available ? 1.0f : 0.5f);
+    if (opacity <= 0.001f) return;
+
+    GfxRect row = shelf_row_rect(shelf, index);
+    gfx_push_transform(gfx_matrix_translate(motion->row_dx, motion->row_dy));
+    bool layered = opacity < 0.999f;
+    if (layered) gfx_push_opacity(opacity);
+
+    bool hovered = shelf->hovered_row == index &&
+        (shelf->hovered == TARGET_ROW || shelf->hovered == TARGET_ROW_REMOVE);
+    ThemeColor fill = THEME_TRANSPARENT;
+    if (item->selected) fill = THEME_ACCENT_SUBTLE;
+    else if (hovered) fill = THEME_SUBTLE_HOVER;
     gfx_fill_rounded(row, 6, theme_color(fill));
 
-    // 行首图标：落下的动画里它单独飞进来。
     GfxRect thumb = shelf_rect_of(row.left + 6, row.top + 5, 32, 32);
     if (motion->thumb_opacity > 0.001f)
     {
-        float cx = (thumb.left + thumb.right) / 2, cy = (thumb.top + thumb.bottom) / 2;
+        float cx = (thumb.left + thumb.right) / 2;
+        float cy = (thumb.top + thumb.bottom) / 2;
         GfxMatrix matrix = gfx_matrix_scale(motion->thumb_scale, motion->thumb_scale, cx, cy);
         matrix = gfx_matrix_multiply(matrix, gfx_matrix_rotate(motion->thumb_angle, cx, cy));
         matrix = gfx_matrix_multiply(matrix, gfx_matrix_translate(motion->thumb_dx, motion->thumb_dy));
@@ -379,94 +432,52 @@ static void paint_row(ShelfWindow *shelf, int index, ShelfItem *item)
 
     float text_right = row.right - 6 - 26 - 4;
     if (motion->text_opacity > 0.001f)
-#endif
     {
-#ifdef LOOK_VARIANT_CARDS
-        GfxRect remove = shelf_tile_remove_rect(face);
-        float x = (remove.left + remove.right) / 2, y = (remove.top + remove.bottom) / 2;
-#else
-        float name_height = shelf_line_height(13, 400), detail_height = shelf_line_height(11, 400);
+        float name_height = shelf_line_height(13, 400);
+        float detail_height = shelf_line_height(11, 400);
         float top = thumb.top + (32 - name_height - detail_height) / 2;
         float left = row.left + 6 + 36 + 6 + motion->text_dx;
         GfxTextStyle style = shelf_text_style(13, 400, GFX_ALIGN_START);
-        gfx_text_draw(shelf_item_display_name(item), (GfxRect){ left, top, text_right + motion->text_dx, top + name_height }, &style,
-            faded(theme_color(THEME_TEXT_PRIMARY), motion->text_opacity));
+        gfx_text_draw(shelf_item_display_name(item),
+            (GfxRect){ left, top, text_right + motion->text_dx, top + name_height },
+            &style, faded(theme_color(THEME_TEXT_PRIMARY), motion->text_opacity));
         style = shelf_text_style(11, 400, GFX_ALIGN_START);
-        gfx_text_draw(shelf_item_detail(item), (GfxRect){ left, top + name_height, text_right + motion->text_dx, top + name_height + detail_height },
+        gfx_text_draw(shelf_item_detail(item),
+            (GfxRect){ left, top + name_height, text_right + motion->text_dx, top + name_height + detail_height },
             &style, faded(theme_color(THEME_TEXT_SECONDARY), motion->text_opacity));
     }
 
-    // 行尾的移除按钮，悬停在这一行上时才显示。
     if (hovered && !shelf->switching)
     {
         GfxRect remove = row_remove_rect(row);
-#endif
         bool over = shelf->hovered == TARGET_ROW_REMOVE;
-#ifdef LOOK_VARIANT_CARDS
-        Color paper = theme_color(THEME_SHELF_SOLID);
-        gfx_fill_ellipse(x, y, 9, 9, theme_color(over ? THEME_CRITICAL : THEME_TEXT_PRIMARY));
-        gfx_stroke_ellipse(x, y, 8.25f, 8.25f, paper, 1.5f);
-        gfx_line(x - 3, y - 3, x + 3, y + 3, paper, 1.4f);
-        gfx_line(x + 3, y - 3, x - 3, y + 3, paper, 1.4f);
-    }
-    // 名字：牌下面，最多两行；选中时铺一层淡淡的强调色。
-    float name_opacity = motion->name_opacity * (item->available ? 1.0f : 0.5f);
-    if (name_opacity > 0.001f)
-    {
-        GfxTextStyle name = { GFX_FONT_TEXT, 11, 400, true, true, GFX_ALIGN_CENTER, GFX_ALIGN_START, 14 };
-        GfxSize size = gfx_text_measure(shelf_item_display_name(item), &name, SHELF_SLOT_WIDTH - 6);
-        float height = fminf(size.height, 28), width = fminf(size.width, SHELF_SLOT_WIDTH - 6);
-        float top = card.bottom + 5;
-        if (item->selected)
-        {
-            float middle = (slot.left + slot.right) / 2;
-            gfx_fill_rounded((GfxRect){ middle - width / 2 - 3, top, middle + width / 2 + 3, top + height }, 4,
-                faded(theme_color(THEME_ACCENT_SUBTLE), name_opacity));
-        }
-        gfx_text_draw(shelf_item_display_name(item), (GfxRect){ slot.left + 3, top, slot.right - 3, top + height }, &name,
-            faded(theme_color(THEME_TEXT_PRIMARY), name_opacity));
-#else
         bool down = over && shelf->pressed == TARGET_ROW_REMOVE;
-        gfx_fill_rounded(remove, 4, theme_color(down ? THEME_SUBTLE_PRESSED : over ? THEME_SUBTLE_HOVER : THEME_TRANSPARENT));
+        ThemeColor bg = down ? THEME_SUBTLE_PRESSED : (over ? THEME_SUBTLE_HOVER : THEME_TRANSPARENT);
+        gfx_fill_rounded(remove, 4, theme_color(bg));
         GfxTextStyle style = shelf_glyph_style(10);
         gfx_text_draw(GLYPH_CLOSE, remove, &style, theme_color(down ? THEME_TEXT_SECONDARY : THEME_TEXT_PRIMARY));
-#endif
     }
     if (layered) gfx_pop_layer();
     gfx_pop_transform();
 }
 
-#ifdef LOOK_VARIANT_CARDS
-static void paint_grid(ShelfWindow *shelf, float opacity)
-#else
 static void paint_list(ShelfWindow *shelf, float opacity)
-#endif
 {
-    const ShelfLayout *layout = &shelf->layout;
-    GfxRect list = layout->list;
-    // 列表里的内容只显示在列表范围以内。
+    GfxRect list = shelf->layout.list;
     gfx_push_clip((GfxRect){ list.left + 1, list.top + 1, list.right - 1, list.bottom - 1 });
     if (opacity < 0.999f) gfx_push_opacity(opacity);
-#ifdef LOOK_VARIANT_CARDS
-    int first, last;
-    shelf_visible_tiles(shelf, &first, &last);
-    for (int index = first; index <= last; index++) paint_tile(shelf, index, shelf->model->items[index]);
-#else
-    for (int index = shelf->scroll_first > 0 ? shelf->scroll_first - 1 : 0; index < shelf->model->count; index++)
+    int start = shelf->scroll_first > 0 ? shelf->scroll_first - 1 : 0;
+    for (int index = start; index < shelf->model->count; index++)
     {
         GfxRect row = shelf_row_rect(shelf, index);
         if (row.top > list.bottom + 60) break;
         paint_row(shelf, index, shelf->model->items[index]);
     }
-#endif
-    if (layout->scrollable)
-    {
-        float alpha = shelf->scroll_hovered || shelf->scroll_dragging ? 1.0f : 0.55f;
-        gfx_fill_rounded(layout->scroll_thumb, 3, faded(theme_color(THEME_SCROLL_THUMB), alpha));
-    }
+    paint_scrollbar(shelf);
     if (opacity < 0.999f) gfx_pop_layer();
     gfx_pop_clip();
 }
+#endif
 
 /// 快速操作按钮栏：上面一条分隔线；只有两个操作时按钮上写名称，四个时只有图标。
 static void paint_action_bar(ShelfWindow *shelf, float opacity)

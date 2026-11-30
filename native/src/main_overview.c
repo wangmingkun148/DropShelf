@@ -211,157 +211,158 @@ static void paint_emblem(GfxRect box, const wchar_t *glyph, float glyph_size, bo
 
 /// 卡片就是点开后会翻过来的那张牌：bounds 是卡片的位置（悬停抬起之后的），翻牌时也按这个画。
 #endif
+static void paint_tile_compact(PageTile *tile, GfxRect bounds, const wchar_t *glyph, bool hovered,
+    Color primary, Color secondary)
+{
+#ifdef LOOK_VARIANT_CARDS
+    float middle = (bounds.top + bounds.bottom) / 2;
+    GfxRect box = { bounds.left + 14, middle - 20, bounds.left + 54, middle + 20 };
+    paint_emblem(box, glyph, 19, hovered);
+    float glance = glance_width(tile);
+    float glance_left = bounds.right - 16 - glance;
+    if (glance > 0) paint_glance(tile, glance_left, middle);
+    float left = box.right + 14;
+    float right = glance > 0 ? glance_left - 12 : bounds.right - 16;
+#else
+    (void)hovered;
+    Color accent = theme_color(THEME_ACCENT_TEXT);
+    GfxTextStyle icon = { GFX_FONT_ICON, 22, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER, 0 };
+    float icon_width = gfx_text_measure(glyph, &icon, 0).width;
+    gfx_text_draw(glyph, (GfxRect){ bounds.left + 19, bounds.top, bounds.left + 19 + icon_width + 1, bounds.bottom },
+        &icon, accent);
+    float left = bounds.left + 35 + icon_width;
+    float right = bounds.right - 17;
+#endif
+    GfxTextStyle header = { GFX_FONT_TEXT, 14, 600, false, true, GFX_ALIGN_START, GFX_ALIGN_START, 0 };
+    GfxTextStyle summary = { GFX_FONT_TEXT, 12, 400, false, true, GFX_ALIGN_START, GFX_ALIGN_START, 0 };
+    float header_height = gfx_text_measure(S(main_page_title(tile->page)), &header, 0).height;
+    float summary_height = gfx_text_measure(L"Ag", &summary, 0).height;
+    float top = (bounds.top + bounds.bottom - header_height - 3 - summary_height) / 2;
+    gfx_text_draw(S(main_page_title(tile->page)), (GfxRect){ left, top, right, top + header_height }, &header, primary);
+    top += header_height + 3;
+    gfx_text_draw(tile->summary ? tile->summary : L"", (GfxRect){ left, top, right, top + summary_height },
+        &summary, secondary);
+}
+
+static void paint_tile_tall(PageTile *tile, GfxRect bounds, const wchar_t *glyph, bool hovered,
+    Color primary, Color secondary)
+{
+#ifdef LOOK_VARIANT_CARDS
+    GfxRect box = { bounds.left + 20, bounds.top + 20, bounds.left + 64, bounds.top + 64 };
+    paint_emblem(box, glyph, 21, hovered);
+    float left = bounds.left + 20;
+    float right = bounds.right - 18;
+    float bottom = bounds.bottom - 20;
+    float chip_pad_h = 20;
+    float chip_pad_v = 9;
+    float row_gap = 6;
+#else
+    (void)hovered;
+    Color accent = theme_color(THEME_ACCENT_TEXT);
+    GfxRect box = { bounds.left + 23, bounds.top + 23, bounds.left + 67, bounds.top + 67 };
+    gfx_fill_rounded(box, 10, theme_color(THEME_ACCENT_FAINT));
+    GfxTextStyle icon = { GFX_FONT_ICON, 22, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER, 0 };
+    gfx_text_draw(glyph, box, &icon, accent);
+    float left = bounds.left + 23;
+    float right = bounds.right - 19;
+    float bottom = bounds.bottom - 21;
+    float chip_pad_h = 18;
+    float chip_pad_v = 7;
+    float row_gap = 0;
+#endif
+    GfxTextStyle chip = { GFX_FONT_TEXT, 12, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER, 0 };
+    float chip_height = gfx_text_measure(L"Ag", &chip, 0).height + chip_pad_v;
+    int rows = 1;
+    float x = left;
+    for (int index = 0; index < tile->items.count; index++)
+    {
+        float width = gfx_text_measure(tile->items.items[index], &chip, 0).width + chip_pad_h;
+        if (x > left && x + width > right)
+        {
+            rows++;
+            x = left;
+        }
+        x += width + 6;
+    }
+    float chips_top = bottom - rows * (chip_height + row_gap);
+    GfxTextStyle header = { GFX_FONT_TEXT, 16, 600, false, true, GFX_ALIGN_START, GFX_ALIGN_START, 0 };
+    float header_height = gfx_text_measure(S(main_page_title(tile->page)), &header, 0).height;
+    float header_top = chips_top - 10 - header_height;
+    gfx_text_draw(S(main_page_title(tile->page)), (GfxRect){ left, header_top, right, header_top + header_height },
+        &header, primary);
+
+    x = left;
+    float y = chips_top;
+    for (int index = 0; index < tile->items.count; index++)
+    {
+        float width = gfx_text_measure(tile->items.items[index], &chip, 0).width + chip_pad_h;
+        if (x > left && x + width > right)
+        {
+            y += chip_height + row_gap;
+            x = left;
+        }
+        GfxRect pill = { x, y, x + width, y + chip_height };
+#ifdef LOOK_VARIANT_CARDS
+        gfx_fill_rounded(pill, 4, theme_color(THEME_SETTING_ROW));
+        gfx_stroke_rounded(pill, 4, theme_color(THEME_CARD_BORDER), 1);
+#else
+        gfx_fill_rounded(pill, 11, theme_color(THEME_SUBTLE_SELECTED));
+#endif
+        gfx_text_draw(tile->items.items[index], (GfxRect){ pill.left, pill.top, pill.right, pill.bottom - 1 },
+            &chip, secondary);
+        x += width + 6;
+    }
+}
+
 static void tile_paint_at(PageTile *tile, GfxRect bounds, bool hovered, bool pressed)
 {
-    UiElement *element = &tile->base;
     float height = bounds.bottom - bounds.top;
 #ifdef LOOK_VARIANT_CARDS
     if (pressed) gfx_push_opacity(0.85f);
-#else
-    if (pressed) gfx_push_opacity(0.8f);
-#endif
     gfx_fill_rounded(bounds, TILE_RADIUS, theme_color(hovered ? THEME_CARD_HOVER : THEME_CARD));
-#ifdef LOOK_VARIANT_CARDS
     gfx_stroke_rounded(bounds, TILE_RADIUS, theme_color(hovered ? THEME_ACCENT : THEME_CARD_BORDER), 1);
 #else
+    if (pressed) gfx_push_opacity(0.8f);
+    gfx_fill_rounded(bounds, TILE_RADIUS, theme_color(hovered ? THEME_CARD_HOVER : THEME_CARD));
     gfx_stroke_rounded(bounds, TILE_RADIUS, theme_color(THEME_CARD_BORDER), 1);
 #endif
     gfx_push_layer((GfxRect){ bounds.left + 1, bounds.top + 1, bounds.right - 1, bounds.bottom - 1 }, TILE_RADIUS - 1, 1);
-    const wchar_t *glyph = main_page_glyph(tile->page);
-#ifdef LOOK_VARIANT_CARDS
-    Color primary = theme_color(THEME_TEXT_PRIMARY), secondary = theme_color(THEME_TEXT_SECONDARY);
-#else
-    Color accent = theme_color(THEME_ACCENT_TEXT);
-#endif
 
-    // 背景的大图标随高度渐显。
+    const wchar_t *glyph = main_page_glyph(tile->page);
+    Color primary = theme_color(THEME_TEXT_PRIMARY);
+    Color secondary = theme_color(THEME_TEXT_SECONDARY);
+
     float ramp = (height - 140) / (230 - 140);
-    ramp = ramp < 0 ? 0 : ramp > 1 ? 1 : ramp;
+    if (ramp < 0) ramp = 0;
+    else if (ramp > 1) ramp = 1;
     if (ramp > 0)
     {
-        GfxTextStyle big = { GFX_FONT_ICON, 150, 400, false, false, GFX_ALIGN_END, GFX_ALIGN_END };
+        GfxTextStyle big = { GFX_FONT_ICON, 150, 400, false, false, GFX_ALIGN_END, GFX_ALIGN_END, 0 };
 #ifdef LOOK_VARIANT_CARDS
         Color faint = primary;
         faint.a = (uint8_t)(faint.a * 0.06f * ramp);
 #else
-        Color faint = accent;
+        Color faint = theme_color(THEME_ACCENT_TEXT);
         faint.a = (uint8_t)(faint.a * 0.07f * ramp);
 #endif
-        gfx_text_draw(glyph, (GfxRect){ bounds.left, bounds.top, bounds.right - 1 + 16, bounds.bottom - 1 + 24 }, &big, faint);
+        gfx_text_draw(glyph, (GfxRect){ bounds.left, bounds.top, bounds.right + 15, bounds.bottom + 23 }, &big, faint);
     }
+
     float tall = (float)tile->tall_anim.value;
-#ifndef LOOK_VARIANT_CARDS
-    Color primary = theme_color(THEME_TEXT_PRIMARY), secondary = theme_color(THEME_TEXT_SECONDARY);
-#endif
     if (tall < 0.999f)
     {
-        // 一行的样式：图标在左，标题和摘要在右，竖直居中。
         gfx_push_opacity(1 - tall);
-#ifdef LOOK_VARIANT_CARDS
-        float middle = (bounds.top + bounds.bottom) / 2;
-        GfxRect box = { bounds.left + 14, middle - 20, bounds.left + 14 + 40, middle + 20 };
-        paint_emblem(box, glyph, 19, hovered);
-        float glance = glance_width(tile);
-        float glance_left = bounds.right - 16 - glance;
-        if (glance > 0) paint_glance(tile, glance_left, middle);
-        float left = box.right + 14, right = glance > 0 ? glance_left - 12 : bounds.right - 16;
-#else
-        GfxTextStyle icon = { GFX_FONT_ICON, 22, 400, false, false, GFX_ALIGN_START, GFX_ALIGN_CENTER };
-        float icon_width = gfx_text_measure(glyph, &icon, 0).width;
-        gfx_text_draw(glyph, (GfxRect){ bounds.left + 1 + 18, bounds.top, bounds.left + 19 + icon_width + 1, bounds.bottom }, &icon, accent);
-        float left = bounds.left + 1 + 18 + icon_width + 16, right = bounds.right - 1 - 16;
-#endif
-        GfxTextStyle header = { GFX_FONT_TEXT, 14, 600, false, true, GFX_ALIGN_START, GFX_ALIGN_START };
-        GfxTextStyle summary = { GFX_FONT_TEXT, 12, 400, false, true, GFX_ALIGN_START, GFX_ALIGN_START };
-        float header_height = gfx_text_measure(S(main_page_title(tile->page)), &header, 0).height;
-        float summary_height = gfx_text_measure(L"Ag", &summary, 0).height;
-        float top = (bounds.top + bounds.bottom - header_height - 3 - summary_height) / 2;
-        gfx_text_draw(S(main_page_title(tile->page)), (GfxRect){ left, top, right, top + header_height }, &header, primary);
-        top += header_height + 3;
-        gfx_text_draw(tile->summary ? tile->summary : L"", (GfxRect){ left, top, right, top + summary_height }, &summary, secondary);
+        paint_tile_compact(tile, bounds, glyph, hovered, primary, secondary);
         gfx_pop_layer();
     }
     if (tall > 0.001f)
     {
-        // 大卡片：图标方块在左上，标题和标签在下。
         gfx_push_opacity(tall);
-#ifdef LOOK_VARIANT_CARDS
-        GfxRect box = { bounds.left + 20, bounds.top + 20, bounds.left + 20 + 44, bounds.top + 20 + 44 };
-        paint_emblem(box, glyph, 21, hovered);
-        float left = bounds.left + 20, right = bounds.right - 18, bottom = bounds.bottom - 20;
-#else
-        GfxRect box = { bounds.left + 1 + 22, bounds.top + 1 + 22, bounds.left + 1 + 22 + 44, bounds.top + 1 + 22 + 44 };
-        gfx_fill_rounded(box, 10, theme_color(THEME_ACCENT_FAINT));
-        GfxTextStyle icon = { GFX_FONT_ICON, 22, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER };
-        gfx_text_draw(glyph, box, &icon, accent);
-        float left = bounds.left + 1 + 22, right = bounds.right - 1 - 18, bottom = bounds.bottom - 1 - 20;
-#endif
-        GfxTextStyle chip = { GFX_FONT_TEXT, 12, 400, false, false, GFX_ALIGN_CENTER, GFX_ALIGN_CENTER };
-#ifdef LOOK_VARIANT_CARDS
-        // 标签从左往右排，排不下换行，每个标签右边和下边留 6。先算出有几行，从下往上摆。
-        float chip_height = gfx_text_measure(L"Ag", &chip, 0).height + 9;
-#else
-        // 标签从左往右排，排不下换行。先算出有几行，从下往上摆。
-        float chip_height = gfx_text_measure(L"Ag", &chip, 0).height + 7;
-#endif
-        int rows = 1;
-        float x = left;
-        for (int index = 0; index < tile->items.count; index++)
-        {
-#ifdef LOOK_VARIANT_CARDS
-            float width = gfx_text_measure(tile->items.items[index], &chip, 0).width + 20;
-#else
-            float width = gfx_text_measure(tile->items.items[index], &chip, 0).width + 18;
-#endif
-            if (x > left && x + width > right)
-            {
-                rows++;
-                x = left;
-            }
-            x += width + 6;
-        }
-#ifdef LOOK_VARIANT_CARDS
-        float chips_top = bottom - rows * (chip_height + 6);
-#else
-        float chips_top = bottom - rows * chip_height;
-#endif
-        GfxTextStyle header = { GFX_FONT_TEXT, 16, 600, false, true, GFX_ALIGN_START, GFX_ALIGN_START };
-        float header_height = gfx_text_measure(S(main_page_title(tile->page)), &header, 0).height;
-        float header_top = chips_top - 10 - header_height;
-        gfx_text_draw(S(main_page_title(tile->page)), (GfxRect){ left, header_top, right, header_top + header_height }, &header, primary);
-        x = left;
-        float y = chips_top;
-        for (int index = 0; index < tile->items.count; index++)
-        {
-#ifdef LOOK_VARIANT_CARDS
-            float width = gfx_text_measure(tile->items.items[index], &chip, 0).width + 20;
-#else
-            float width = gfx_text_measure(tile->items.items[index], &chip, 0).width + 18;
-#endif
-            if (x > left && x + width > right)
-            {
-#ifdef LOOK_VARIANT_CARDS
-                y += chip_height + 6;
-#else
-                y += chip_height;
-#endif
-                x = left;
-            }
-            GfxRect pill = { x, y, x + width, y + chip_height };
-#ifdef LOOK_VARIANT_CARDS
-            gfx_fill_rounded(pill, 4, theme_color(THEME_SETTING_ROW));
-            gfx_stroke_rounded(pill, 4, theme_color(THEME_CARD_BORDER), 1);
-#else
-            gfx_fill_rounded(pill, 11, theme_color(THEME_SUBTLE_SELECTED));
-#endif
-            gfx_text_draw(tile->items.items[index], (GfxRect){ pill.left, pill.top, pill.right, pill.bottom - 1 }, &chip, secondary);
-            x += width + 6;
-        }
+        paint_tile_tall(tile, bounds, glyph, hovered, primary, secondary);
         gfx_pop_layer();
     }
     gfx_pop_layer();
     if (pressed) gfx_pop_layer();
-    (void)element;
 }
 
 static void tile_paint(UiElement *element, double time)
@@ -539,41 +540,46 @@ static void tip_header_paint(UiElement *element, double time)
 
 static const UiElementType tip_header_type = { tip_header_measure, NULL, tip_header_paint, NULL, NULL, false };
 
-/// 三张入门提示按顺序编号，右上角的小图画出这一步怎么做。
-static UiElement *tip_card(int step, StringId title, StringId body)
-#else
-static UiElement *tip_card(const wchar_t *glyph, StringId title, StringId body)
-#endif
+static UiElement *tip_card_box(UiElement *top, float pad_l, float pad_t, float pad_b,
+    float header_top, StringId title, StringId body)
 {
     UiElement *card = ui_stack(false, 0);
-#ifdef LOOK_VARIANT_CARDS
-    ui_stack_set_padding(card, 14, 12, 16, 16);
-#else
-    ui_stack_set_padding(card, 16, 16, 16, 18);
-#endif
+    ui_stack_set_padding(card, pad_l, pad_t, 16, pad_b);
     ui_stack_set_background(card, THEME_CARD, THEME_CARD_BORDER, 8);
-#ifdef LOOK_VARIANT_CARDS
+    ui_add(card, top);
+    UiElement *header = ui_label(UI_STR(title), UI_TEXT_BODY_STRONG);
+    ui_label_style(header)->wrap = true;
+    ui_set_margin(header, 0, header_top, 0, 4);
+    ui_add(card, header);
+    ui_add(card, ui_label(UI_STR(body), UI_TEXT_CAPTION));
+    return card;
+}
+
+static UiElement *tip_card(int step, StringId title, StringId body)
+{
     UiElement *top = ui_element_new(&tip_header_type, sizeof(UiElement));
     top->tag = (void *)(intptr_t)step;
-    ui_add(card, top);
+    return tip_card_box(top, 14, 12, 16, 8, title, body);
+}
 #else
+static UiElement *tip_card(const wchar_t *glyph, StringId title, StringId body)
+{
+    UiElement *card = ui_stack(false, 0);
+    ui_stack_set_padding(card, 16, 16, 16, 18);
+    ui_stack_set_background(card, THEME_CARD, THEME_CARD_BORDER, 8);
     UiElement *icon = ui_label(UI_LIT(glyph), UI_TEXT_GLYPH);
     ui_label_set_size(icon, 22);
     ui_label_set_color(icon, THEME_ACCENT_TEXT);
     icon->cross = UI_CROSS_START;
     ui_add(card, icon);
-#endif
     UiElement *header = ui_label(UI_STR(title), UI_TEXT_BODY_STRONG);
     ui_label_style(header)->wrap = true;
-#ifdef LOOK_VARIANT_CARDS
-    ui_set_margin(header, 0, 8, 0, 4);
-#else
     ui_set_margin(header, 0, 12, 0, 4);
-#endif
     ui_add(card, header);
     ui_add(card, ui_label(UI_STR(body), UI_TEXT_CAPTION));
     return card;
 }
+#endif
 
 #ifdef LOOK_VARIANT_CARDS
 /// 概览页右上角的“打开置物架”：强调色按钮，文字后面跟着快捷键的键帽（淡一些）。
