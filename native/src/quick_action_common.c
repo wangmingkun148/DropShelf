@@ -163,7 +163,7 @@ static wchar_t *custom_auto_name(const CustomAction *custom)
             return wstr_take(&name);
         }
         default:
-            return program_display_name(custom->program_path);
+            return wcs_is_blank(custom->program_path) ? wcs_dup(S(STR_KindOpenWith)) : program_display_name(custom->program_path);
     }
 }
 

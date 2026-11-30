@@ -380,10 +380,8 @@ char *xdnd_source_html_build(const char *text, const char *const *paths, int cou
     return g_string_free(out, FALSE);
 }
 
-static uint32_t window_pid(xcb_window_t window)
+static uint32_t window_pid_reply(xcb_get_property_cookie_t cookie)
 {
-    if (!xdnd_bridge.connection || !xdnd_bridge.atoms.net_wm_pid) return 0;
-    xcb_get_property_cookie_t cookie = xcb_get_property(xdnd_bridge.connection, 0, window, xdnd_bridge.atoms.net_wm_pid, XCB_ATOM_CARDINAL, 0, 1);
     xcb_get_property_reply_t *reply = xcb_get_property_reply(xdnd_bridge.connection, cookie, NULL);
     uint32_t pid = 0;
     if (reply)
@@ -452,13 +450,26 @@ static bool source_find_target(int pid, const RECT *rect, const wchar_t *title)
     int best_width = 0, best_height = 0;
     int count = xcb_query_tree_children_length(tree);
     xcb_window_t *children = xcb_query_tree_children(tree);
-    for (int pass = 0; pass < 2 && !best; pass++)
+    xcb_get_property_cookie_t *pid_requests = NULL;
+    if (pid > 0 && xdnd_bridge.atoms.net_wm_pid && count > 0)
+    {
+        // 先发出所有 PID 查询，再按原来的窗口顺序取回，不用逐个等 X server 往返。
+        pid_requests = xalloc((size_t)count * sizeof(*pid_requests));
+        for (int index = 0; index < count; index++)
+        {
+            xcb_window_t window = children[index];
+            if (!window || window == source.window) continue;
+            pid_requests[index] = xcb_get_property(xdnd_bridge.connection, 0, window, xdnd_bridge.atoms.net_wm_pid,
+                XCB_ATOM_CARDINAL, 0, 1);
+        }
+    }
+    for (int pass = pid_requests ? 0 : 1; pass < 2 && !best; pass++)
     {
         for (int index = 0; index < count; index++)
         {
             xcb_window_t window = children[index];
             if (!window || window == source.window) continue;
-            if (pass == 0 && (pid <= 0 || window_pid(window) != (uint32_t)pid)) continue;
+            if (pass == 0 && window_pid_reply(pid_requests[index]) != (uint32_t)pid) continue;
             if (!window_aware(window)) continue;
             xcb_get_window_attributes_reply_t *attributes = xcb_get_window_attributes_reply(
                 xdnd_bridge.connection, xcb_get_window_attributes(xdnd_bridge.connection, window), NULL);
@@ -497,6 +508,7 @@ static bool source_find_target(int pid, const RECT *rect, const wchar_t *title)
             free(geometry);
         }
     }
+    free(pid_requests);
     free(tree);
     if (!best || tied) return false;
     source.target = best;

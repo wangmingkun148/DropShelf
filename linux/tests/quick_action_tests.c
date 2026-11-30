@@ -2,6 +2,7 @@
 #include "base.h"
 #include "file_ops.h"
 #include "quick_action.h"
+#include "strings.h"
 #include "task.h"
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
@@ -98,6 +99,13 @@ int main(void)
     char *other_target = g_dir_make_tmp("dropshelf-qa-dst2-XXXXXX", NULL);
     check(source && target && other_source && other_target, "无法创建临时文件夹");
     if (!source || !target || !other_source || !other_target) return 1;
+
+    // ── 还没选程序的“用程序打开”用类型名当名称 ──
+    QuickAction open_with = { .type = QUICK_ACTION_CUSTOM, .is_custom = true };
+    open_with.custom.kind = CUSTOM_ACTION_OPEN_WITH;
+    wchar_t *label = quick_action_label(&open_with);
+    check(label && wcscmp(label, S(STR_KindOpenWith)) == 0, "没选程序时名称不是“用程序打开”");
+    free(label);
 
     // ── 移动到已有同名文件的文件夹 ──
     char *file = g_build_filename(source, "a.txt", NULL);

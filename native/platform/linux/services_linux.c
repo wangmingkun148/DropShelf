@@ -9,6 +9,7 @@
 #include "base.h"
 #include "clipboard.h"
 #include "drop_data.h"
+#include "file_dialog.h"
 #include "file_ops.h"
 #include "folder_watch.h"
 #include "foreground_linux.h"
@@ -716,48 +717,10 @@ bool shell_open_folder_and_select(const StrList *paths)
     return opened;
 }
 
-typedef struct FolderPicker
-{
-    GMainLoop *loop;
-    GFile *folder;
-} FolderPicker;
-
-static void folder_picked(GtkNativeDialog *dialog, int response, gpointer data)
-{
-    FolderPicker *picker = data;
-    if (response == GTK_RESPONSE_ACCEPT)
-    {
-        GFile *folder = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
-        if (folder) picker->folder = folder;
-    }
-    g_main_loop_quit(picker->loop);
-}
-
 // 选一个文件夹：用 GTK 的文件对话框（在 Wayland 上由桌面环境提供）。返回值由调用方 free。
 wchar_t *pick_folder(HWND owner, const wchar_t *title)
 {
-    (void)owner;
-    char *title_utf8 = title && *title ? utf8_from_wide(title, NULL) : utf8_from_wide(S(STR_ChooseTargetFolder), NULL);
-    char *select_utf8 = utf8_from_wide(S(STR_Select), NULL);
-    char *cancel_utf8 = utf8_from_wide(S(STR_Cancel), NULL);
-    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(title_utf8 ? title_utf8 : "", NULL,
-        GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, select_utf8 ? select_utf8 : "Select", cancel_utf8 ? cancel_utf8 : "Cancel");
-    free(title_utf8);
-    free(select_utf8);
-    free(cancel_utf8);
-    FolderPicker picker = { .loop = g_main_loop_new(NULL, FALSE) };
-    g_signal_connect(dialog, "response", G_CALLBACK(folder_picked), &picker);
-    gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
-    g_main_loop_run(picker.loop);
-    g_main_loop_unref(picker.loop);
-    g_object_unref(dialog);
-    if (!picker.folder) return NULL;
-    char *path = g_file_get_path(picker.folder);
-    g_object_unref(picker.folder);
-    if (!path) return NULL;
-    wchar_t *wide = wide_from_utf8(path, strlen(path));
-    g_free(path);
-    return wide;
+    return file_dialog_folder(owner, title && *title ? title : NULL, NULL);
 }
 
 /* 拖入时的系统反馈 */

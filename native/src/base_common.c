@@ -192,7 +192,7 @@ void strlist_add_owned(StrList *list, wchar_t *owned)
 
 void strlist_add(StrList *list, const wchar_t *text)
 {
-    strlist_add_owned(list, wcs_dup(text));
+    strlist_add_owned(list, wcs_dup(text ? text : L""));
 }
 
 void strlist_clear(StrList *list)
