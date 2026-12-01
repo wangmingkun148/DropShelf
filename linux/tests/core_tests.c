@@ -23,6 +23,7 @@
 #include "xdnd_linux.h"
 
 #include <glib.h>
+#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -204,6 +205,25 @@ static void test_json(void)
     }
 
     CHECK(json_parse(L"{\"a\": }", 0) == NULL);
+    value = json_parse(L"\"\\uD83D\\uDE00\"", 0);
+    CHECK(value && wcs_is(value->string, L"\U0001F600"));
+    json_free(value);
+
+    locale_t locale = newlocale(LC_NUMERIC_MASK, "de_DE.UTF-8", NULL);
+    if (locale)
+    {
+        locale_t previous = uselocale(locale);
+        value = json_parse(L"[1,2,1.25]", 0);
+        CHECK(value && value->count == 3 && value->items[0]->number == 1 && value->items[2]->number == 1.25);
+        json_free(value);
+        JsonWriter writer = {0};
+        json_write_double(&writer, NULL, 1.25);
+        wchar_t *serialized = json_write_finish(&writer);
+        CHECK(wcs_is(serialized, L"1.25"));
+        free(serialized);
+        uselocale(previous);
+        freelocale(locale);
+    }
 }
 
 static void test_gesture_and_settings(void)
