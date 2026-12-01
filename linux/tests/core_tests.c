@@ -761,6 +761,9 @@ static void test_hyprland_monitors(void)
 
     CHECK(hyprland_parse_monitors(L"{}", monitors, 2) == 0);
     CHECK(hyprland_parse_monitors(L"[{\"name\":\"x\"}]", monitors, 2) == 0);
+    CHECK(hyprland_parse_monitors(L"[{\"x\":0,\"y\":0,\"width\":1920}]", monitors, 2) == 0);
+    CHECK(hyprland_parse_monitors(L"[{\"x\":2147483647,\"y\":0,\"width\":1920,\"height\":1080}]", monitors, 2) == 0);
+    CHECK(hyprland_parse_monitors(L"[{\"x\":0,\"y\":0,\"width\":1e999,\"height\":1080}]", monitors, 2) == 0);
 }
 
 static void test_gesture_edges(void)

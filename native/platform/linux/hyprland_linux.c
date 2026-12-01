@@ -11,6 +11,7 @@
 #include <glib.h>
 
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <poll.h>
 #include <pthread.h>
@@ -80,57 +81,66 @@ bool hyprland_available(void)
     return result;
 }
 
-// 发一条命令，读回全部回复；失败时返回 NULL。回复按字节读。
-char *hyprland_request(const char *command)
+static bool wait_for_socket(int fd, short events, unsigned long long deadline)
 {
-    char path[512];
-    if (!socket_path(path, sizeof path)) return NULL;
-    int socket_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (socket_fd < 0) return NULL;
-    struct sockaddr_un address;
-    memset(&address, 0, sizeof address);
-    address.sun_family = AF_UNIX;
-    strncpy(address.sun_path, path, sizeof address.sun_path - 1);
-    if (connect(socket_fd, (struct sockaddr *)&address, sizeof address) != 0)
-    {
-        close(socket_fd);
-        return NULL;
-    }
-    size_t length = strlen(command);
-    if (write(socket_fd, command, length) != (ssize_t)length)
-    {
-        close(socket_fd);
-        return NULL;
-    }
-    char *data = NULL;
-    size_t used = 0, capacity = 0;
     for (;;)
     {
-        struct pollfd waited = { .fd = socket_fd, .events = POLLIN };
-        int ready = poll(&waited, 1, reply_timeout);
-        if (ready == 0) break;                      // 超时：按已经读到的算
-        if (ready < 0 && errno != EINTR) break;
-        if (ready <= 0) continue;
-        char buffer[4096];
-        ssize_t got = read(socket_fd, buffer, sizeof buffer);
-        if (got < 0 && errno == EINTR) continue;
-        if (got <= 0) break;
-        if (used + (size_t)got + 1 > capacity)
-        {
-            capacity = (used + (size_t)got + 1) * 2;
-            data = xrealloc(data, capacity);
-        }
-        memcpy(data + used, buffer, (size_t)got);
-        used += (size_t)got;
+        unsigned long long now = now_milliseconds();
+        if (now >= deadline) return false;
+        struct pollfd waited = { .fd = fd, .events = events };
+        int ready = poll(&waited, 1, (int)(deadline - now));
+        if (ready < 0 && errno == EINTR) continue;
+        return ready > 0 && !(waited.revents & POLLNVAL);
     }
-    close(socket_fd);
-    if (!data || used == 0)
+}
+
+// The deadline covers the entire request. Only a complete reply is returned.
+char *hyprland_request(const char *command)
+{
+    struct sockaddr_un address = { .sun_family = AF_UNIX };
+    if (!socket_path(address.sun_path, sizeof address.sun_path)) return NULL;
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (fd < 0) return NULL;
+    unsigned long long deadline = now_milliseconds() + reply_timeout;
+    GString *reply = NULL;
+    if (connect(fd, (struct sockaddr *)&address, sizeof address) != 0)
     {
-        free(data);
-        return NULL;
+        if (errno != EINPROGRESS || !wait_for_socket(fd, POLLOUT, deadline)) goto failed;
+        int error;
+        socklen_t size = sizeof error;
+        if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) != 0 || error != 0) goto failed;
     }
-    data[used] = 0;
-    return data;
+    size_t length = strlen(command);
+    size_t sent = 0;
+    while (sent < length && wait_for_socket(fd, POLLOUT, deadline))
+    {
+        ssize_t count = send(fd, command + sent, length - sent, MSG_NOSIGNAL);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        if (count <= 0) goto failed;
+        sent += (size_t)count;
+    }
+    if (sent != length) goto failed;
+
+    reply = g_string_sized_new(128);
+    const size_t max_reply_bytes = 8u * 1024u * 1024u;
+    while (wait_for_socket(fd, POLLIN, deadline))
+    {
+        char buffer[4096];
+        ssize_t count = read(fd, buffer, sizeof buffer);
+        if (count < 0 && (errno == EINTR || errno == EAGAIN)) continue;
+        if (count == 0 && reply->len > 0)
+        {
+            close(fd);
+            return g_string_free(reply, FALSE);
+        }
+        if (count <= 0 || (size_t)count > max_reply_bytes - reply->len) break;
+        g_string_append_len(reply, buffer, count);
+    }
+
+failed:
+    if (reply) g_string_free(reply, TRUE);
+    close(fd);
+    return NULL;
 }
 
 bool hyprland_cursor_position(int *x, int *y)
@@ -170,6 +180,16 @@ bool hyprland_cursor_position(int *x, int *y)
     return result;
 }
 
+static bool number_in_range(const JsonValue *value, double minimum, double maximum)
+{
+    return value && value->type == JSON_NUMBER && value->number >= minimum && value->number <= maximum;
+}
+
+static int read_inset(const JsonValue *value, int dimension)
+{
+    return number_in_range(value, 0, dimension) ? (int)value->number : 0;
+}
+
 // hyprctl -j monitors 的一条：逻辑大小要按缩放折算，旋转 90° 或 270° 时宽高对调。
 static bool parse_monitor(const JsonValue *value, HyprMonitor *monitor)
 {
@@ -178,28 +198,30 @@ static bool parse_monitor(const JsonValue *value, HyprMonitor *monitor)
     const JsonValue *y = json_get(value, L"y");
     const JsonValue *width = json_get(value, L"width");
     const JsonValue *height = json_get(value, L"height");
-    if (!x || x->type != JSON_NUMBER || !y || y->type != JSON_NUMBER) return false;
-    if (!width || width->type != JSON_NUMBER || height->type != JSON_NUMBER) return false;
+    if (!number_in_range(x, INT_MIN, INT_MAX) || !number_in_range(y, INT_MIN, INT_MAX) ||
+        !number_in_range(width, 1, INT_MAX) || !number_in_range(height, 1, INT_MAX)) return false;
     const JsonValue *scale = json_get(value, L"scale");
     const JsonValue *transform = json_get(value, L"transform");
-    int transform_value = transform && transform->type == JSON_NUMBER ? (int)transform->number : 0;
-    double scale_value = scale && scale->type == JSON_NUMBER && scale->number > 0 ? scale->number : 1;
-    bool turned = transform_value % 2 != 0;
-    double logical_width = (turned ? height->number : width->number) / scale_value;
-    double logical_height = (turned ? width->number : height->number) / scale_value;
-    if (logical_width < 1 || logical_height < 1) return false;
+    int rotation = number_in_range(transform, 0, 7) ? (int)transform->number : 0;
+    double factor = number_in_range(scale, 0.0, INT_MAX) && scale->number > 0 ? scale->number : 1;
+    bool turned = rotation % 2 != 0;
+    double logical_width = round((turned ? height->number : width->number) / factor);
+    double logical_height = round((turned ? width->number : height->number) / factor);
+    double right = (int)x->number + logical_width;
+    double bottom = (int)y->number + logical_height;
+    if (logical_width < 1 || logical_height < 1 || logical_width > INT_MAX || logical_height > INT_MAX ||
+        right > INT_MAX || bottom > INT_MAX) return false;
     memset(monitor, 0, sizeof *monitor);
     if (name && name->type == JSON_STRING) monitor->name = wcs_dup(name->string);
-    monitor->rect = (RECT){ (LONG)x->number, (LONG)y->number, (LONG)(x->number + lround(logical_width)),
-        (LONG)(y->number + lround(logical_height)) };
-    monitor->scale = (int)lround(scale_value);
+    monitor->rect = (RECT){ (LONG)x->number, (LONG)y->number, (LONG)right, (LONG)bottom };
+    monitor->scale = factor < 1 ? 1 : (int)lround(factor);
     const JsonValue *reserved = json_get(value, L"reserved");
     if (reserved && reserved->type == JSON_ARRAY && reserved->count == 4)
     {
-        monitor->reserved_left = (int)reserved->items[0]->number;
-        monitor->reserved_top = (int)reserved->items[1]->number;
-        monitor->reserved_right = (int)reserved->items[2]->number;
-        monitor->reserved_bottom = (int)reserved->items[3]->number;
+        monitor->reserved_left = read_inset(reserved->items[0], (int)logical_width);
+        monitor->reserved_top = read_inset(reserved->items[1], (int)logical_height);
+        monitor->reserved_right = read_inset(reserved->items[2], (int)logical_width);
+        monitor->reserved_bottom = read_inset(reserved->items[3], (int)logical_height);
     }
     return true;
 }
