@@ -6,6 +6,7 @@
 
 #include "app.h"
 #include "archive.h"
+#include "attachment_cache.h"
 #include "base.h"
 #include "clipboard.h"
 #include "drop_data.h"
@@ -239,6 +240,80 @@ static void split_file_name(const wchar_t *name, wchar_t **stem, wchar_t **exten
     *extension = wcs_dup(dot);
 }
 
+static bool copy_directory_contents(GFile *source, GFile *target, unsigned depth, GError **error)
+{
+    if (depth > 128)
+    {
+        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Directory tree is too deep");
+        return false;
+    }
+    if (!g_file_make_directory(target, NULL, error)) return false;
+    GFileEnumerator *children = g_file_enumerate_children(source,
+        G_FILE_ATTRIBUTE_STANDARD_NAME "," G_FILE_ATTRIBUTE_STANDARD_TYPE,
+        G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, error);
+    if (!children) return false;
+
+    bool ok;
+    for (;;)
+    {
+        GFileInfo *info = NULL;
+        GFile *child = NULL;
+        ok = g_file_enumerator_iterate(children, &info, &child, NULL, error);
+        if (!ok || !info) break;
+        GFileType type = g_file_info_get_file_type(info);
+        if (type != G_FILE_TYPE_DIRECTORY && type != G_FILE_TYPE_REGULAR) continue;
+        GFile *destination = g_file_get_child(target, g_file_info_get_name(info));
+        ok = type == G_FILE_TYPE_DIRECTORY ? copy_directory_contents(child, destination, depth + 1, error)
+            : g_file_copy(child, destination, G_FILE_COPY_NOFOLLOW_SYMLINKS, NULL, NULL, NULL, error);
+        g_object_unref(destination);
+        if (!ok) break;
+    }
+    g_object_unref(children);
+    return ok;
+}
+
+static bool copy_directory_to(GFile *source, GFile *target, GError **error)
+{
+    char *source_path = g_file_get_path(source);
+    GFile *parent = g_file_get_parent(target);
+    char *parent_path = g_file_get_path(parent);
+    char *source_real = realpath(source_path, NULL);
+    char *parent_real = realpath(parent_path, NULL);
+    bool ok = false;
+    if (source_real && parent_real)
+    {
+        GFile *real_source = g_file_new_for_path(source_real);
+        GFile *real_parent = g_file_new_for_path(parent_real);
+        bool inside = g_file_equal(real_parent, real_source) || g_file_has_prefix(real_parent, real_source);
+        if (!inside)
+        {
+            char *temporary = g_build_filename(parent_real, ".dropshelf-copy-XXXXXX", NULL);
+            if (g_mkdtemp(temporary))
+            {
+                char *payload_path = g_build_filename(temporary, "payload", NULL);
+                GFile *payload = g_file_new_for_path(payload_path);
+                ok = copy_directory_contents(source, payload, 0, error) &&
+                    g_file_move(payload, target, G_FILE_COPY_NO_FALLBACK_FOR_MOVE, NULL, NULL, NULL, error);
+                g_object_unref(payload);
+                g_free(payload_path);
+                wchar_t *cleanup = wide_from_utf8(temporary, strlen(temporary));
+                if (cleanup && !directory_delete_tree(cleanup))
+                    log_error(L"清理复制临时目录失败");
+                free(cleanup);
+            }
+            g_free(temporary);
+        }
+        g_object_unref(real_source);
+        g_object_unref(real_parent);
+    }
+    free(source_real);
+    free(parent_real);
+    g_free(source_path);
+    g_free(parent_path);
+    g_object_unref(parent);
+    return ok;
+}
+
 // 复制或移动一项到 destination；目标重名时换一个没占用的名字。成功时 *target 是新位置，由调用方 free。
 static bool transfer_one(const wchar_t *source, const wchar_t *destination, bool move, wchar_t **target)
 {
@@ -246,9 +321,10 @@ static bool transfer_one(const wchar_t *source, const wchar_t *destination, bool
     const wchar_t *name = path_file_name(source);
     wchar_t *stem = NULL, *extension = NULL;
     // 文件夹名里的点不是扩展名，重名时整个名字后面再加 (2)。
-    if (path_is_directory(source))
+    bool is_directory = path_is_directory(source);
+    if (is_directory)
     {
-        stem = wcs_dup(name);
+        stem = path_folder_name(source);
         extension = wcs_dup(L"");
     }
     else split_file_name(name, &stem, &extension);
@@ -265,8 +341,9 @@ static bool transfer_one(const wchar_t *source, const wchar_t *destination, bool
         GFile *to = g_file_new_for_path(candidate_utf8);
         GError *error = NULL;
         // Linux 上跨文件系统的移动由 GIO 自己退回“复制再删除”，和 Windows 版行为一致。
-        ok = move ? g_file_move(from, to, 0, NULL, NULL, NULL, &error)
-                  : g_file_copy(from, to, 0, NULL, NULL, NULL, &error);
+        if (move) ok = g_file_move(from, to, 0, NULL, NULL, NULL, &error);
+        else if (is_directory) ok = copy_directory_to(from, to, &error);
+        else ok = g_file_copy(from, to, 0, NULL, NULL, NULL, &error);
         if (!ok)
         {
             log_error(L"复制或移动失败：%ls", source);
