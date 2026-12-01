@@ -18,6 +18,7 @@
 #define RELEASES_HOST L"api.github.com"
 #define RELEASES_PATH L"/repos/wangmingkun148/dropshelf/releases?per_page=30"
 #define TIMEOUT_MILLISECONDS 10000
+#define MAX_RELEASE_BYTES (8u * 1024u * 1024u)
 
 bool update_parse_tag(const wchar_t *tag, int *major, int *minor, int *patch)
 {
@@ -39,6 +40,7 @@ bool update_parse_tag(const wchar_t *tag, int *major, int *minor, int *patch)
         }
         parts[count++] = (int)value;
         if (*cursor != L'.') break;
+        if (count == 4) return false;
         cursor++;
     }
     // 解析 2~4 段纯数字版本号。
@@ -132,7 +134,10 @@ static char *download(long *status)
         WINHTTP_FLAG_SECURE) : NULL;
     char *body = NULL;
     size_t length = 0;
-    if (request && WinHttpSendRequest(request, L"Accept: application/vnd.github+json\r\n", (DWORD)-1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+    bool complete = false;
+    DWORD redirect_policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    if (request && WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &redirect_policy, sizeof(redirect_policy)) &&
+        WinHttpSendRequest(request, L"Accept: application/vnd.github+json\r\n", (DWORD)-1L, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
         WinHttpReceiveResponse(request, NULL))
     {
         DWORD code = 0, size = sizeof(code);
@@ -141,9 +146,13 @@ static char *download(long *status)
         for (;;)
         {
             DWORD available = 0;
-            if (!WinHttpQueryDataAvailable(request, &available) || available == 0) break;
-            // 发布列表不会很大；太大说明不对，不再读。
-            if (length + available > 8 * 1024 * 1024) break;
+            if (!WinHttpQueryDataAvailable(request, &available)) break;
+            if (available == 0)
+            {
+                complete = true;
+                break;
+            }
+            if (available > MAX_RELEASE_BYTES - length) break;
             body = xrealloc(body, length + available + 1);
             DWORD read = 0;
             if (!WinHttpReadData(request, body + length, available, &read) || read == 0) break;
@@ -154,7 +163,9 @@ static char *download(long *status)
     if (request) WinHttpCloseHandle(request);
     if (connection) WinHttpCloseHandle(connection);
     WinHttpCloseHandle(session);
-    return body;
+    if (complete) return body;
+    free(body);
+    return NULL;
 }
 
 #else
@@ -168,9 +179,9 @@ typedef struct Downloaded
 static size_t curl_received(char *part, size_t size, size_t count, void *data)
 {
     Downloaded *downloaded = data;
+    if (!size || !count) return 0;
+    if (count > (MAX_RELEASE_BYTES - downloaded->length) / size) return 0;
     size_t bytes = size * count;
-    // 发布列表不会很大；太大说明不对，不再读。
-    if (downloaded->length + bytes > 8 * 1024 * 1024) return 0;
     downloaded->body = xrealloc(downloaded->body, downloaded->length + bytes + 1);
     memcpy(downloaded->body + downloaded->length, part, bytes);
     downloaded->length += bytes;
@@ -194,8 +205,9 @@ static char *download(long *status)
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
     // 只连本项目用的地址，不接受内容里给出的其他跳转。
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
-    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, TIMEOUT_MILLISECONDS / 1000);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, TIMEOUT_MILLISECONDS / 1000);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, (long)TIMEOUT_MILLISECONDS);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, (long)TIMEOUT_MILLISECONDS);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_received);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &downloaded);
     CURLcode result = curl_easy_perform(curl);

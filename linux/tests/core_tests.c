@@ -19,6 +19,7 @@
 #include "shelf_model.h"
 #include "shelf_peek.h"
 #include "task.h"
+#include "update_check.h"
 #include "xdnd_linux.h"
 
 #include <glib.h>
@@ -176,6 +177,15 @@ static void test_files(void)
     free(text_path);
     free(nested);
     free(root);
+}
+
+static void test_update_tags(void)
+{
+    int major, minor, patch;
+    CHECK(update_parse_tag(L"v3.2.7.1", &major, &minor, &patch));
+    CHECK(major == 3 && minor == 2 && patch == 7);
+    CHECK(!update_parse_tag(L"v3.2.7.1.", &major, &minor, &patch));
+    CHECK(!update_parse_tag(L"v3.2.7.1.0", &major, &minor, &patch));
 }
 
 static void test_json(void)
@@ -823,6 +833,7 @@ int main(void)
     test_paths();
     test_files();
     test_json();
+    test_update_tags();
     test_gesture_and_settings();
     test_peek_stack();
     test_image_quality();
