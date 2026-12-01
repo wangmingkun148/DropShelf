@@ -73,7 +73,6 @@ static void read_one(DropReadResult *result, const wchar_t *path)
         if (!entry.facts.is_folder) entry.type_name = file_type_name(path);
     }
     else result->failed++;
-    result->entries = xrealloc(result->entries, (size_t)(result->count + 1) * sizeof(DroppedEntry));
     result->entries[result->count++] = entry;
 }
 
@@ -82,6 +81,7 @@ static void work(void *data)
     PathJob *job = data;
     DropReadResult *result = xcalloc(1, sizeof(DropReadResult));
     result->with_facts = true;
+    result->entries = xcalloc((size_t)job->paths.count, sizeof(*result->entries));
     for (int index = 0; index < job->paths.count; index++)
     {
         if (wcs_is_blank(job->paths.items[index])) continue;
@@ -96,6 +96,7 @@ static void finish(void *data)
     PathJob *job = data;
     strlist_clear(&job->paths);
     if (job->done) job->done(job->result, job->context);
+    else drop_result_free(job->result);
     free(job);
 }
 

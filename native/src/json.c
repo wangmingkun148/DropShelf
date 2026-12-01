@@ -1,6 +1,10 @@
 #include "json.h"
 
+#include <limits.h>
 #include <math.h>
+#ifndef _WIN32
+#include <locale.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +16,9 @@ typedef struct Parser
     const wchar_t *cursor;
     unsigned flags;
     int depth;
+#ifndef _WIN32
+    locale_t numeric_locale;
+#endif
 } Parser;
 
 static JsonValue *parse_value(Parser *parser);
@@ -51,6 +58,18 @@ static int hex_digit(wchar_t character)
     return -1;
 }
 
+static bool read_hex_quad(const wchar_t *text, unsigned *code)
+{
+    *code = 0;
+    for (int index = 0; index < 4; index++)
+    {
+        int digit = hex_digit(text[index]);
+        if (digit < 0) return false;
+        *code = *code * 16 + (unsigned)digit;
+    }
+    return true;
+}
+
 static wchar_t *parse_string(Parser *parser)
 {
     if (*parser->cursor != L'"') return NULL;
@@ -79,14 +98,21 @@ static wchar_t *parse_string(Parser *parser)
             case L't': wstr_append_char(&text, L'\t'); break;
             case L'u':
             {
-                unsigned code = 0;
-                for (int index = 0; index < 4; index++)
-                {
-                    int digit = hex_digit(parser->cursor[index]);
-                    if (digit < 0) goto failed;
-                    code = code * 16 + (unsigned)digit;
-                }
+                unsigned code;
+                if (!read_hex_quad(parser->cursor, &code)) goto failed;
                 parser->cursor += 4;
+#if WCHAR_MAX > 0xFFFF
+                if (code >= 0xD800 && code <= 0xDBFF &&
+                    parser->cursor[0] == L'\\' && parser->cursor[1] == L'u')
+                {
+                    unsigned low;
+                    if (read_hex_quad(parser->cursor + 2, &low) && low >= 0xDC00 && low <= 0xDFFF)
+                    {
+                        code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                        parser->cursor += 6;
+                    }
+                }
+#endif
                 wstr_append_char(&text, (wchar_t)code);
                 break;
             }
@@ -105,15 +131,14 @@ static JsonValue *new_value(JsonType type)
     return value;
 }
 
-static void append_item(JsonValue *container, wchar_t *key, JsonValue *item)
+static void append_item(JsonValue *container, int *capacity, wchar_t *key, JsonValue *item)
 {
-    // 每满 8 项再多留 8 项的位置。
-    if (container->count % 8 == 0)
+    if (container->count == *capacity)
     {
-        int capacity = container->count + 8;
-        container->items = xrealloc(container->items, (size_t)capacity * sizeof(JsonValue *));
+        *capacity = *capacity ? *capacity * 2 : 8;
+        container->items = xrealloc(container->items, (size_t)*capacity * sizeof(*container->items));
         if (container->type == JSON_OBJECT)
-            container->keys = xrealloc(container->keys, (size_t)capacity * sizeof(wchar_t *));
+            container->keys = xrealloc(container->keys, (size_t)*capacity * sizeof(*container->keys));
     }
     if (container->type == JSON_OBJECT) container->keys[container->count] = key;
     container->items[container->count++] = item;
@@ -144,7 +169,11 @@ static JsonValue *parse_number(Parser *parser)
         while (*cursor >= L'0' && *cursor <= L'9') cursor++;
     }
     JsonValue *value = new_value(JSON_NUMBER);
+#ifdef _WIN32
     value->number = wcstod(start, NULL);
+#else
+    value->number = wcstod_l(start, NULL, parser->numeric_locale);
+#endif
     value->is_integer = is_integer;
     parser->cursor = cursor;
     return value;
@@ -163,6 +192,7 @@ static JsonValue *parse_container(Parser *parser, JsonType type)
     wchar_t close = type == JSON_OBJECT ? L'}' : L']';
     JsonValue *container = new_value(type);
     parser->cursor++;
+    int capacity = 0;
     if (++parser->depth > JSON_MAXIMUM_DEPTH) goto failed;
     if (!skip_blank(parser)) goto failed;
     if (*parser->cursor == close)
@@ -191,7 +221,7 @@ static JsonValue *parse_container(Parser *parser, JsonType type)
             free(key);
             goto failed;
         }
-        append_item(container, key, item);
+        append_item(container, &capacity, key, item);
         if (!skip_blank(parser)) goto failed;
         if (*parser->cursor == L',')
         {
@@ -243,8 +273,15 @@ JsonValue *json_parse(const wchar_t *text, unsigned flags)
 {
     if (!text) return NULL;
     if (*text == 0xFEFF) text++;
-    Parser parser = { text, flags, 0 };
+    Parser parser = { .cursor = text, .flags = flags };
+#ifndef _WIN32
+    parser.numeric_locale = newlocale(LC_NUMERIC_MASK, "C", NULL);
+    if (!parser.numeric_locale) return NULL;
+#endif
     JsonValue *value = parse_value(&parser);
+#ifndef _WIN32
+    freelocale(parser.numeric_locale);
+#endif
     if (!value) return NULL;
     if (!skip_blank(&parser) || *parser.cursor != 0)
     {
@@ -378,6 +415,15 @@ void json_write_double(JsonWriter *writer, const wchar_t *key, double value)
     write_prefix(writer, key);
     // 用能原样读回来的最短写法：860 而不是 860.00000000000000。
     wchar_t text[40];
+#ifndef _WIN32
+    locale_t numeric_locale = newlocale(LC_NUMERIC_MASK, "C", NULL);
+    if (!numeric_locale)
+    {
+        wstr_append(&writer->out, L"null");
+        return;
+    }
+    locale_t previous_locale = uselocale(numeric_locale);
+#endif
     if (value == floor(value) && fabs(value) < 1e15)
     {
         swprintf(text, 40, L"%.0f", value);
@@ -390,6 +436,10 @@ void json_write_double(JsonWriter *writer, const wchar_t *key, double value)
             if (wcstod(text, NULL) == value) break;
         }
     }
+#ifndef _WIN32
+    uselocale(previous_locale);
+    freelocale(numeric_locale);
+#endif
     wstr_append(&writer->out, text);
 }
 

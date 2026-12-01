@@ -17,11 +17,14 @@
 #include "log.h"
 #include "settings.h"
 #include "shelf_model.h"
+#include "shelf_history.h"
 #include "shelf_peek.h"
 #include "task.h"
+#include "update_check.h"
 #include "xdnd_linux.h"
 
 #include <glib.h>
+#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -178,6 +181,57 @@ static void test_files(void)
     free(root);
 }
 
+static void test_history_paths(void)
+{
+    wchar_t *root = make_temporary_root();
+    CHECK(root != NULL);
+    if (!root) return;
+    wchar_t *history = path_join(root, L"history.json");
+    wchar_t *upper = path_join(root, L"Photo.txt");
+    wchar_t *lower = path_join(root, L"photo.txt");
+    CHECK(file_write_atomic(upper, "upper", 5));
+    CHECK(file_write_atomic(lower, "lower", 5));
+    ShelfItem *a = shelf_item_new(ITEM_FILE, upper, NULL, false);
+    ShelfItem *b = shelf_item_new(ITEM_FILE, lower, NULL, false);
+    ShelfItem *first[] = { a, b, a };
+    ShelfItem *reordered[] = { b, a };
+    ShelfItem *upper_only[] = { a };
+    ShelfItem *lower_only[] = { b };
+    int count;
+    shelf_history_load(history);
+    CHECK(shelf_history_record(first, ARRAYSIZE(first)));
+    CHECK(shelf_history_latest() && shelf_history_latest()->count == 2);
+    shelf_history_load(history);
+    CHECK(shelf_history_record(reordered, ARRAYSIZE(reordered)));
+    shelf_history_entries(&count);
+    CHECK(count == 1);
+    CHECK(shelf_history_record(upper_only, ARRAYSIZE(upper_only)));
+    CHECK(shelf_history_record(lower_only, ARRAYSIZE(lower_only)));
+    shelf_history_entries(&count);
+    CHECK(count == 3);
+    shelf_history_clear();
+    shelf_history_flush();
+    shelf_item_release(a);
+    shelf_item_release(b);
+    io_delete_file(history);
+    io_delete_file(upper);
+    io_delete_file(lower);
+    io_remove_directory(root);
+    free(history);
+    free(upper);
+    free(lower);
+    free(root);
+}
+
+static void test_update_tags(void)
+{
+    int major, minor, patch;
+    CHECK(update_parse_tag(L"v3.2.7.1", &major, &minor, &patch));
+    CHECK(major == 3 && minor == 2 && patch == 7);
+    CHECK(!update_parse_tag(L"v3.2.7.1.", &major, &minor, &patch));
+    CHECK(!update_parse_tag(L"v3.2.7.1.0", &major, &minor, &patch));
+}
+
 static void test_json(void)
 {
     JsonValue *value = json_parse(L"{ // comment\n \"a\": 1, \"b\": [true, \"x\", null,], }", JSON_ALLOW_COMMENTS | JSON_ALLOW_TRAILING_COMMAS);
@@ -194,6 +248,25 @@ static void test_json(void)
     }
 
     CHECK(json_parse(L"{\"a\": }", 0) == NULL);
+    value = json_parse(L"\"\\uD83D\\uDE00\"", 0);
+    CHECK(value && wcs_is(value->string, L"\U0001F600"));
+    json_free(value);
+
+    locale_t locale = newlocale(LC_NUMERIC_MASK, "de_DE.UTF-8", NULL);
+    if (locale)
+    {
+        locale_t previous = uselocale(locale);
+        value = json_parse(L"[1,2,1.25]", 0);
+        CHECK(value && value->count == 3 && value->items[0]->number == 1 && value->items[2]->number == 1.25);
+        json_free(value);
+        JsonWriter writer = {0};
+        json_write_double(&writer, NULL, 1.25);
+        wchar_t *serialized = json_write_finish(&writer);
+        CHECK(wcs_is(serialized, L"1.25"));
+        free(serialized);
+        uselocale(previous);
+        freelocale(locale);
+    }
 }
 
 static void test_gesture_and_settings(void)
@@ -731,6 +804,9 @@ static void test_hyprland_monitors(void)
 
     CHECK(hyprland_parse_monitors(L"{}", monitors, 2) == 0);
     CHECK(hyprland_parse_monitors(L"[{\"name\":\"x\"}]", monitors, 2) == 0);
+    CHECK(hyprland_parse_monitors(L"[{\"x\":0,\"y\":0,\"width\":1920}]", monitors, 2) == 0);
+    CHECK(hyprland_parse_monitors(L"[{\"x\":2147483647,\"y\":0,\"width\":1920,\"height\":1080}]", monitors, 2) == 0);
+    CHECK(hyprland_parse_monitors(L"[{\"x\":0,\"y\":0,\"width\":1e999,\"height\":1080}]", monitors, 2) == 0);
 }
 
 static void test_gesture_edges(void)
@@ -823,6 +899,8 @@ int main(void)
     test_paths();
     test_files();
     test_json();
+    test_history_paths();
+    test_update_tags();
     test_gesture_and_settings();
     test_peek_stack();
     test_image_quality();

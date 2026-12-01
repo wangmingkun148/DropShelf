@@ -4,6 +4,7 @@
 #endif
 
 #include "task.h"
+#include "log.h"
 
 #include <glib.h>
 #include <stdlib.h>
@@ -51,12 +52,14 @@ static GThreadPool *make_pool(int threads)
 bool task_initialize(void)
 {
     if (pool) return true;
+    shutting_down = false;
     int processors = (int)g_get_num_processors();
     int threads = processors < 2 ? 2 : processors > 4 ? 4 : processors;
     pool = make_pool(threads);
+    if (!pool) return false;
     imaging_pool = make_pool(1);
     long_imaging_pool = make_pool(1);
-    return pool != NULL;
+    return true;
 }
 
 void task_shutdown(void)
@@ -82,10 +85,12 @@ static void submit(GThreadPool *target, TaskWork work, TaskDone done, void *data
     }
     Task *task = xalloc(sizeof(Task));
     *task = (Task){ work, done, data };
-    if (!g_thread_pool_push(target, task, NULL))
+    GError *error = NULL;
+    // 起不了新线程时 GLib 仍把任务留在队列里，交给已有线程做，这里不能再释放或回调。
+    if (!g_thread_pool_push(target, task, &error))
     {
-        free(task);
-        task_post(done, data);
+        log_error(L"无法启动后台工作线程：%hs", error ? error->message : "");
+        g_clear_error(&error);
     }
 }
 

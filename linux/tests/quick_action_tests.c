@@ -91,6 +91,48 @@ static wchar_t *wide(const char *text)
     return wide_from_utf8(text, strlen(text));
 }
 
+static Captured copy_folder(const char *source, const char *target)
+{
+    QuickActionRequest request = {0};
+    request.action.is_custom = true;
+    request.action.custom.kind = CUSTOM_ACTION_FOLDER;
+    request.action.custom.folder_mode = TRANSFER_COPY;
+    request.action.custom.folder = wide(target);
+    strlist_add_owned(&request.paths, wide(source));
+    Captured captured = {0};
+    quick_action_execute(&request, on_done, &captured);
+    return captured;
+}
+
+static void test_folder_copy(const char *source, const char *target)
+{
+    char *tree = g_build_filename(source, "project.v1", NULL);
+    char *nested = g_build_filename(tree, "nested", NULL);
+    char *file = g_build_filename(nested, "files.txt", NULL);
+    char *link = g_build_filename(tree, "link", NULL);
+    g_mkdir_with_parents(nested, 0755);
+    write_file(file, "folder copy");
+    check(symlink(file, link) == 0, "创建测试链接失败");
+
+    Captured copied = copy_folder(tree, target);
+    check(copied.succeeded && copied.outputs == 1, "递归复制文件夹失败");
+    char *copied_file = g_build_filename(target, "project.v1", "nested", "files.txt", NULL);
+    char *copied_link = g_build_filename(target, "project.v1", "link", NULL);
+    check(same_text(file, "folder copy") && same_text(copied_file, "folder copy"), "文件夹副本内容不正确");
+    check(!g_file_test(copied_link, G_FILE_TEST_IS_SYMLINK), "复制文件夹时不应复制内部链接");
+    free(copied.message);
+
+    Captured excluded = copy_folder(tree, nested);
+    check(!excluded.succeeded && excluded.outputs == 0, "不应将文件夹复制到自身子目录");
+    free(excluded.message);
+    g_free(copied_file);
+    g_free(copied_link);
+    g_free(link);
+    g_free(file);
+    g_free(nested);
+    g_free(tree);
+}
+
 int main(void)
 {
     char *source = g_dir_make_tmp("dropshelf-qa-src-XXXXXX", NULL);
@@ -166,6 +208,8 @@ int main(void)
     char *copied_file = g_build_filename(other_target, "b.txt", NULL);
     check(same_text(copied_file, "copy"), "复制出来的文件内容不对");
     free(copied.message);
+
+    test_folder_copy(source, target);
 
     /* 自定义操作：压缩图片 */
     char *photo = g_build_filename(other_source, "photo.png", NULL);

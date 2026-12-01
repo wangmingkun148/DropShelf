@@ -109,6 +109,38 @@ static void remove_tree(const char *path)
     unlink(path);
 }
 
+typedef struct ConcurrentArchive
+{
+    const StrList *sources;
+    const wchar_t *output;
+    QuickActionResult result;
+} ConcurrentArchive;
+
+static gpointer compress_in_thread(gpointer data)
+{
+    ConcurrentArchive *job = data;
+    archive_compress(job->sources, job->output, &job->result);
+    return NULL;
+}
+
+static void test_concurrent_compress(const wchar_t *source, const wchar_t *output)
+{
+    StrList paths = {0};
+    strlist_add(&paths, source);
+    ConcurrentArchive first = { .sources = &paths, .output = output };
+    ConcurrentArchive second = { .sources = &paths, .output = output };
+    GThread *a = g_thread_new("zip-one", compress_in_thread, &first);
+    GThread *b = g_thread_new("zip-two", compress_in_thread, &second);
+    g_thread_join(a);
+    g_thread_join(b);
+    check(first.result.succeeded && second.result.succeeded, "并发压缩发生输出冲突");
+    if (first.result.outputs.count == 1 && second.result.outputs.count == 1)
+        check(!path_equal(first.result.outputs.items[0], second.result.outputs.items[0]), "并发压缩覆盖了同名文件");
+    quick_action_result_free(&first.result);
+    quick_action_result_free(&second.result);
+    strlist_clear(&paths);
+}
+
 int main(void)
 {
     char *source = g_dir_make_tmp("dropshelf-archive-src-XXXXXX", NULL);
@@ -174,6 +206,21 @@ int main(void)
         free(wide_unpack);
         strlist_clear(&one);
     }
+
+    test_concurrent_compress(wide_first, wide_output);
+    const char *nested_sources[] = { sub };
+    char *nested = round_trip(nested_sources, 1, sub, unpack);
+    char *nested_folder = nested ? g_build_filename(nested, "子文件夹", NULL) : NULL;
+    check(nested_folder && file_has(nested_folder, "b.txt", "world"), "输出在源目录时压缩失败");
+    GDir *nested_entries = nested_folder ? g_dir_open(nested_folder, 0, NULL) : NULL;
+    if (nested_entries)
+    {
+        const char *name = g_dir_read_name(nested_entries);
+        check(name && strcmp(name, "b.txt") == 0 && !g_dir_read_name(nested_entries), "归档包含自己的临时文件");
+        g_dir_close(nested_entries);
+    }
+    g_free(nested_folder);
+    g_free(nested);
 
     // 7z 交给 bsdtar：先用它打一个 7z，再走 archive_run 解开。没装 bsdtar（libarchive-tools）时这里会失败。
     char *seven = g_build_filename(output, "七.7z", NULL);
