@@ -17,11 +17,11 @@ Both Windows and native Wayland Linux builds (C + GTK 4 + gtk4-layer-shell) are 
 - Responsive, fluid animations across card flips, stack landings, and page transitions.
 - No admin rights required, never reads file contents, and stays offline by default.
 
-Inspired by [Dropover](https://dropoverapp.com) on macOS. DropShelf is an independent project and is not affiliated with Dropover.
+There are already plenty of apps like this, and DropShelf may look like reinventing the wheel, but it tries to improve on some of their shortcomings. Inspired by [Dropover](https://dropoverapp.com) on macOS. DropShelf is an independent project and is not affiliated with Dropover.
 
 **Notes**
 
-- The code in this project was written with generative AI.
+- The code in this project was written by generative AI.
 - The Simplified Chinese UI was proofread by hand; the English UI was translated by AI.
 - The Windows build targets Windows 11 and has not been tested on Windows 10 or earlier.
 

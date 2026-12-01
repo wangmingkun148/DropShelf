@@ -17,7 +17,7 @@ DropShelf 是一个临时文件置物架。拖着文件晃一晃鼠标，或者�
 - 动画跟手，支持卡牌翻转、堆叠落位等过渡效果。
 - 无需管理员权限，不读取文件内容，默认不联网。
 
-灵感来自 macOS 上的 [Dropover](https://dropoverapp.com)，但属于独立项目，与 Dropover 没有关联。
+同类软件已经不少，DropShelf 难免有重复造轮子之嫌，但它尽量改进了同类软件的一些不足。灵感来自 macOS 上的 [Dropover](https://dropoverapp.com)，但属于独立项目，与 Dropover 没有关联。
 
 **说明**
 
