@@ -44,7 +44,8 @@ static char *narrow(const wchar_t *path)
 
 // 递归加入文件。目录内部的符号链接不打包，免得解压后指向压缩包外面；顶层显式传入的符号链接按目标文件处理（与 Windows 版一致）。
 // 里面什么都没写进去的文件夹（空文件夹）单独留一个条目，解压后还在。wrote 记下写进了东西。
-static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, bool *wrote, int depth)
+static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, const struct stat *output,
+    bool *wrote, int depth)
 {
     if (depth > ARCHIVE_MAX_TREE_DEPTH)
     {
@@ -53,6 +54,7 @@ static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, b
     }
     struct stat info;
     if ((depth == 0 ? stat(disk, &info) : lstat(disk, &info)) != 0) return false;
+    if (info.st_dev == output->st_dev && info.st_ino == output->st_ino) return true;
     if (depth > 0 && S_ISLNK(info.st_mode)) return true;
     if (S_ISDIR(info.st_mode))
     {
@@ -64,12 +66,19 @@ static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, b
         }
         bool ok = true, inner = false;
         struct dirent *item;
-        while (ok && (item = readdir(directory)) != NULL)
+        while (ok)
         {
+            errno = 0;
+            item = readdir(directory);
+            if (!item)
+            {
+                ok = errno == 0;
+                break;
+            }
             if (strcmp(item->d_name, ".") == 0 || strcmp(item->d_name, "..") == 0) continue;
             char *child_disk = g_build_filename(disk, item->d_name, NULL);
             char *child_entry = entry_name(entry, item->d_name);
-            ok = add_tree(zip, child_disk, child_entry, &inner, depth + 1);
+            ok = add_tree(zip, child_disk, child_entry, output, &inner, depth + 1);
             g_free(child_disk);
             g_free(child_entry);
         }
@@ -89,6 +98,30 @@ static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, b
     return true;
 }
 
+// Publish only complete archives and never replace a file created by another job.
+static wchar_t *publish_archive(const char *temporary, const wchar_t *directory, const wchar_t *name)
+{
+    for (int attempt = 0; attempt < 8; attempt++)
+    {
+        wchar_t *path = path_available(directory, name, L".zip");
+        char *target = path ? narrow(path) : NULL;
+        if (!target)
+        {
+            free(path);
+            return NULL;
+        }
+        int status = renameat2(AT_FDCWD, temporary, AT_FDCWD, target, RENAME_NOREPLACE);
+        if (status != 0 && (errno == ENOSYS || errno == EINVAL || errno == EOPNOTSUPP))
+            status = link(temporary, target);
+        int error = errno;
+        free(target);
+        if (status == 0) return path;
+        free(path);
+        if (error != EEXIST) break;
+    }
+    return NULL;
+}
+
 void archive_compress(const StrList *paths, const wchar_t *output_directory, QuickActionResult *result)
 {
     StrList sources = archive_sources(paths);
@@ -98,24 +131,16 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
         return;
     }
     wchar_t *directory = archive_output_directory(sources.items[0], output_directory);
-    wchar_t *output = NULL;
-    bool ok = directory != NULL;
-    if (ok)
-    {
-        wchar_t *name = sources.count == 1 ? archive_source_name(sources.items[0]) : wcs_dup(S(STR_DefaultArchiveName));
-        output = path_available(directory, name, L".zip");
-        free(name);
-        ok = output != NULL;
-    }
-    char *output_narrow = ok ? narrow(output) : NULL;
-    ok = ok && output_narrow;
-    mz_zip_archive zip;
-    memset(&zip, 0, sizeof(zip));
-    if (ok)
-    {
-        ok = mz_zip_writer_init_file(&zip, output_narrow, 0) != 0;
-        if (!ok) log_error(L"无法创建压缩文件");
-    }
+    char *folder = directory ? narrow(directory) : NULL;
+    char *temporary = folder ? g_build_filename(folder, ".dropshelf-archive-XXXXXX", NULL) : NULL;
+    int fd = temporary ? g_mkstemp_full(temporary, O_RDWR | O_CLOEXEC, 0666) : -1;
+    free(folder);
+    FILE *stream = fd >= 0 ? fdopen(fd, "w+b") : NULL;
+    if (fd >= 0 && !stream) close(fd);
+    struct stat output_stat;
+    mz_zip_archive zip = {0};
+    bool ok = stream && fstat(fd, &output_stat) == 0 && mz_zip_writer_init_cfile(&zip, stream, 0);
+    if (!ok) log_error(L"无法创建压缩文件");
     // 条目名和 Windows 版一样：文件带扩展名，文件夹用它的名称，重名的加 (2)。
     StrList used = {0};
     bool any_written = false;
@@ -129,7 +154,7 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
         char *entry = name ? utf8_from_wide(name, NULL) : NULL;
         free(name);
         bool wrote = false;
-        ok = disk && entry && add_tree(&zip, disk, entry, &wrote, 0);
+        ok = disk && entry && add_tree(&zip, disk, entry, &output_stat, &wrote, 0);
         if (wrote) any_written = true;
         free(entry);
         free(disk);
@@ -141,9 +166,17 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
         ok = false;
     }
     if (ok) ok = mz_zip_writer_finalize_archive(&zip) != 0;
-    if (!ok && output_narrow && path_exists(output)) io_delete_file(output);
-    if (zip.m_zip_mode != MZ_ZIP_MODE_INVALID) mz_zip_writer_end(&zip);
+    if (zip.m_zip_mode != MZ_ZIP_MODE_INVALID && !mz_zip_writer_end(&zip)) ok = false;
+    if (stream && fclose(stream) != 0) ok = false;
+    wchar_t *output = NULL;
     if (ok)
+    {
+        wchar_t *name = sources.count == 1 ? archive_source_name(sources.items[0]) : wcs_dup(S(STR_DefaultArchiveName));
+        output = publish_archive(temporary, directory, name);
+        free(name);
+    }
+    if (fd >= 0) unlink(temporary);
+    if (output)
     {
         strlist_add(&result->outputs, output);
         quick_action_result_set(result, true, str_created(path_file_name(output)));
@@ -153,7 +186,7 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
         log_error(L"快速压缩失败");
         quick_action_result_fail(result, any_written ? STR_CompressFailed : STR_NothingToCompress);
     }
-    free(output_narrow);
+    g_free(temporary);
     free(directory);
     free(output);
     strlist_clear(&sources);
@@ -361,7 +394,7 @@ static bool extract_7z(const wchar_t *source, const char *temporary)
         {
             log_error(L"解压 7z 超时，已中止");
             kill(pid, SIGKILL);
-            waitpid(pid, &status, 0);
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
             break;
         }
         g_usleep(100000);

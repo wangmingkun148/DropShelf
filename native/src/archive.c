@@ -159,7 +159,7 @@ static bool add_folder_entry(mz_zip_archive *zip, const wchar_t *entry_name)
 // 整棵目录树只走一遍：每个文件夹列一次，文件直接写入，子文件夹排队，什么都没有的文件夹留一个空条目。
 // 符号链接和目录联接不跟进也不写入，但所在的文件夹不算空。OneDrive 等按需下载的文件和文件夹也带重解析点属性，
 // 但是真正的内容，照常压缩（见 find_data_is_link）。
-static bool add_directory(mz_zip_archive *zip, const wchar_t *directory, StrList *used)
+static bool add_directory(mz_zip_archive *zip, const wchar_t *directory, const wchar_t *temporary, StrList *used)
 {
     wchar_t *folder_name = path_folder_name(directory);
     wchar_t *root_name = archive_entry_name(folder_name, used);
@@ -192,11 +192,12 @@ static bool add_directory(mz_zip_archive *zip, const wchar_t *directory, StrList
             do
             {
                 if (wcscmp(data.cFileName, L".") == 0 || wcscmp(data.cFileName, L"..") == 0) continue;
+                if (path_equal(data.cFileName, path_file_name(temporary))) continue;
                 empty = false;
                 if (find_data_is_link(&data)) continue;
+                wchar_t *full = path_join(current, data.cFileName);
                 WStr name = {0};
                 wstr_appendf(&name, L"%ls/%ls", current_name, data.cFileName);
-                wchar_t *full = path_join(current, data.cFileName);
                 if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
                 {
                     strlist_add_owned(&pending_paths, full);
@@ -208,6 +209,7 @@ static bool add_directory(mz_zip_archive *zip, const wchar_t *directory, StrList
                 free(full);
                 wstr_free(&name);
             } while (ok && FindNextFileW(find, &data));
+            if (ok && GetLastError() != ERROR_NO_MORE_FILES) ok = false;
             FindClose(find);
         }
         if (ok && empty && !is_root)
@@ -263,7 +265,7 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
         for (int index = 0; ok && index < sources.count; index++)
         {
             const wchar_t *source = sources.items[index];
-            if (path_is_directory(source)) ok = add_directory(&zip, source, &used);
+            if (path_is_directory(source)) ok = add_directory(&zip, source, temporary, &used);
             else
             {
                 wchar_t *entry = archive_entry_name(path_file_name(source), &used);
@@ -275,7 +277,7 @@ void archive_compress(const StrList *paths, const wchar_t *output_directory, Qui
         if (ok) ok = mz_zip_writer_finalize_archive(&zip);
         if (!ok) log_error(L"写入压缩文件失败：%hs", mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
         mz_zip_writer_end(&zip);
-        CloseHandle(file);
+        if (!CloseHandle(file)) ok = false;
         if (ok && !io_move_file(temporary, output, 0))
         {
             log_win32_error(L"无法保存压缩文件", GetLastError());
