@@ -96,9 +96,13 @@ static void on_response(GDBusConnection *bus, const char *sender, const char *pa
 static void call_with_response(const char *method, const char *token, GVariant *parameters, PortalResponse callback,
     void *context)
 {
-    if (!connection) return;
     char *path = request_path(token);
-    if (!path) return;
+    if (!path)
+    {
+        g_variant_unref(g_variant_ref_sink(parameters));
+        if (callback) callback(NULL, false, context);
+        return;
+    }
     Request *request = g_new0(Request, 1);
     request->path = path;
     request->callback = callback;
@@ -115,6 +119,7 @@ static void call_with_response(const char *method, const char *token, GVariant *
         g_dbus_connection_signal_unsubscribe(connection, request->subscription);
         g_free(request->path);
         g_free(request);
+        if (callback) callback(NULL, false, context);
     }
     else
     {
