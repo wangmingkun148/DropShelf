@@ -20,6 +20,7 @@ typedef struct ShelfHistoryEntry
     ULONGLONG closed_at;        // 关闭的时刻（UTC 的 FILETIME）
     ShelfHistoryItem *items;
     int count;
+    const wchar_t **sorted_paths;  // 借用 items 的路径，只用于比较记录内容。
 } ShelfHistoryEntry;
 
 ShelfHistoryEntry *shelf_history_entry_retain(ShelfHistoryEntry *entry);

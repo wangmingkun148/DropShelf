@@ -52,6 +52,7 @@ void shelf_history_entry_release(ShelfHistoryEntry *entry)
         free(entry->items[index].path);
         free(entry->items[index].name);
     }
+    free(entry->sorted_paths);
     free(entry->items);
     free(entry);
 }
@@ -79,31 +80,31 @@ void shelf_history_add_listener(void (*listener)(void *context), void *context)
         listeners[listener_count++] = (Listener){ listener, context };
 }
 
-static int compare_text(const void *a, const void *b)
+static int compare_paths(const void *first, const void *second)
 {
-    return wcscmp(*(const wchar_t *const *)a, *(const wchar_t *const *)b);
+    const wchar_t *a = *(const wchar_t *const *)first;
+    const wchar_t *b = *(const wchar_t *const *)second;
+#ifdef _WIN32
+    return CompareStringOrdinal(a, -1, b, -1, TRUE) - CSTR_EQUAL;
+#else
+    return wcscmp(a, b);
+#endif
 }
 
-// 内容的标识：全部路径转成大写、排好序再连起来，顺序不同但内容相同的两条算同一条。
-static wchar_t *key_of(const ShelfHistoryEntry *entry)
+static void index_entry_paths(ShelfHistoryEntry *entry)
 {
-    wchar_t **paths = xalloc((size_t)(entry->count ? entry->count : 1) * sizeof(wchar_t *));
+    entry->sorted_paths = xalloc((size_t)entry->count * sizeof(*entry->sorted_paths));
     for (int index = 0; index < entry->count; index++)
-    {
-        paths[index] = wcs_dup(entry->items[index].path);
-        _wcsupr_s(paths[index], wcslen(paths[index]) + 1);
-    }
-    qsort(paths, (size_t)entry->count, sizeof(wchar_t *), compare_text);
-    WStr key = {0};
-    wstr_append(&key, L"");
-    for (int index = 0; index < entry->count; index++)
-    {
-        if (index > 0) wstr_append_char(&key, L'\n');
-        wstr_append(&key, paths[index]);
-        free(paths[index]);
-    }
-    free(paths);
-    return wstr_take(&key);
+        entry->sorted_paths[index] = entry->items[index].path;
+    qsort(entry->sorted_paths, (size_t)entry->count, sizeof(*entry->sorted_paths), compare_paths);
+}
+
+static bool same_contents(const ShelfHistoryEntry *first, const ShelfHistoryEntry *second)
+{
+    if (first->count != second->count) return false;
+    for (int index = 0; index < first->count; index++)
+        if (!path_equal(first->sorted_paths[index], second->sorted_paths[index])) return false;
+    return true;
 }
 
 /* 时间 */
@@ -337,7 +338,11 @@ void shelf_history_load(const wchar_t *path)
             target->path = wcs_dup(item_path->string);
             target->name = wcs_dup(is_blank_text(name) ? path_file_name(item_path->string) : name->string);
         }
-        if (entry->count > 0) entries[entry_count++] = entry;
+        if (entry->count > 0)
+        {
+            index_entry_paths(entry);
+            entries[entry_count++] = entry;
+        }
         else shelf_history_entry_release(entry);
     }
     json_free(root);
@@ -349,33 +354,28 @@ bool shelf_history_record_at(ShelfItem *const *items, int count, ULONGLONG close
 {
     if (!loaded) return false;
     ShelfHistoryEntry *entry = entry_new(closed_at, count < MAXIMUM_ITEMS_PER_ENTRY ? count : MAXIMUM_ITEMS_PER_ENTRY);
+    TextSet seen = { .ignore_case = PATHS_IGNORE_CASE };
     for (int index = 0; index < count && entry->count < MAXIMUM_ITEMS_PER_ENTRY; index++)
     {
         ShelfItem *item = items[index];
-        if (!shelf_item_is_file_system(item) || item->temporary || !shelf_item_refresh_availability(item))
-            continue;
-        bool duplicate = false;
-        for (int at = 0; at < entry->count && !duplicate; at++) duplicate = path_equal(entry->items[at].path, item->value);
-        if (duplicate) continue;
+        if (!shelf_item_is_file_system(item) || item->temporary || !shelf_item_refresh_availability(item)) continue;
+        if (!text_set_add(&seen, item->value)) continue;
         entry->items[entry->count].path = wcs_dup(item->value);
         entry->items[entry->count++].name = wcs_dup(shelf_item_display_name(item));
     }
+    text_set_clear(&seen);
     if (entry->count == 0)
     {
         shelf_history_entry_release(entry);
         return false;
     }
-    wchar_t *key = key_of(entry);
+    index_entry_paths(entry);
     int kept = 0;
     for (int index = 0; index < entry_count; index++)
     {
-        wchar_t *other = key_of(entries[index]);
-        bool same = wcs_equal(key, other);
-        free(other);
-        if (same) shelf_history_entry_release(entries[index]);
+        if (same_contents(entry, entries[index])) shelf_history_entry_release(entries[index]);
         else entries[kept++] = entries[index];
     }
-    free(key);
     entry_count = kept;
     memmove(&entries[1], &entries[0], (size_t)entry_count * sizeof(entries[0]));
     entries[0] = entry;

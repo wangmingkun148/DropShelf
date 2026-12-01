@@ -145,22 +145,16 @@ wchar_t *program_display_name(const wchar_t *path)
 // 把每个文件作为一个参数加进 argv；token 不为空时是含 {files} 的参数，按每个文件替换一份。
 static void add_paths(GPtrArray *argv, const StrList *paths, const char *token)
 {
-    for (int index = 0; paths && index < paths->count; index++)
+    if (!paths || paths->count == 0) return;
+    char **parts = token ? g_regex_split_simple("\\{files\\}", token, G_REGEX_CASELESS, 0) : NULL;
+    for (int index = 0; index < paths->count; index++)
     {
         char *path = utf8_from_wide(paths->items[index], NULL);
         if (!path) continue;
-        if (!token)
-        {
-            g_ptr_array_add(argv, g_strdup(path));
-        }
-        else
-        {
-            char **parts = g_regex_split_simple("\\{files\\}", token, G_REGEX_CASELESS, 0);
-            g_ptr_array_add(argv, g_strjoinv(path, parts));
-            g_strfreev(parts);
-        }
+        g_ptr_array_add(argv, parts ? g_strjoinv(path, parts) : g_strdup(path));
         free(path);
     }
+    g_strfreev(parts);
 }
 
 // 直接构造 argv 启动程序：只解析用户配置的参数模板，文件路径原样作为独立参数传入，避免特殊字符注入额外参数。

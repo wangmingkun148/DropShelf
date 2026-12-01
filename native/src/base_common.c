@@ -99,17 +99,18 @@ const wchar_t *wcs_find_ignore_case(const wchar_t *text, const wchar_t *part)
 {
     size_t part_length = wcslen(part);
     if (part_length == 0) return text;
-    for (const wchar_t *cursor = text; *cursor; cursor++)
-    {
 #ifdef _WIN32
+    for (const wchar_t *cursor = text; *cursor; cursor++)
         if (CompareStringOrdinal(cursor, (int)wcsnlen(cursor, part_length), part, (int)part_length, TRUE) == CSTR_EQUAL)
             return cursor;
 #else
-        if (wcslen(cursor) < part_length) break;
+    size_t text_length = wcslen(text);
+    if (text_length < part_length) return NULL;
+    const wchar_t *last = text + text_length - part_length;
+    for (const wchar_t *cursor = text; cursor <= last; cursor++)
         if (ordinal_compare_n(cursor, part_length, part, part_length, true) == 0)
             return cursor;
 #endif
-    }
     return NULL;
 }
 
