@@ -121,7 +121,7 @@ static bool owned_text_is(wchar_t *text, const wchar_t *expected)
     return same;
 }
 
-// ───────────── 全局快捷键 ─────────────
+/* 全局快捷键 */
 
 static int hotkey_presses;
 static void on_test_hotkey(void) { hotkey_presses++; }
@@ -146,7 +146,7 @@ static void test_hotkey_registration(void)
     DestroyWindow(window);
 }
 
-// ───────────── 系统 ─────────────
+/* 系统 */
 
 static void test_startup_command(void)
 {
@@ -196,7 +196,7 @@ static void test_single_instance(void)
     free(file);
 }
 
-/// 测试程序旁边的 DropShelf.exe（两个在同一个编译目录里）。调用方负责 free。
+// 测试程序旁边的 DropShelf.exe（两个在同一个编译目录里）。调用方负责 free。
 static wchar_t *app_executable(void)
 {
     wchar_t self[MAX_PATH];
@@ -407,7 +407,7 @@ static void test_foreground_watcher(void)
     free(self);
 }
 
-// ───────────── 拖放内容的判断 ─────────────
+/* 拖放内容的判断 */
 
 static void set_bytes(IDataObject *data, const wchar_t *format_name, CLIPFORMAT format, const void *bytes, size_t size)
 {
@@ -630,7 +630,7 @@ static void set_file_list(IDataObject *data, const wchar_t *const *paths, int co
     wstr_free(&list);
 }
 
-/// 一份只有文件路径的读取结果（不带后台读好的文件信息，放入时当场读）。
+// 一份只有文件路径的读取结果（不带后台读好的文件信息，放入时当场读）。
 static DropReadResult *paths_result(const wchar_t *const *paths, int count)
 {
     DropReadResult *result = xcalloc(1, sizeof(DropReadResult));
@@ -851,9 +851,9 @@ static void test_drop_read(void)
     if (SUCCEEDED(ole)) OleUninitialize();
 }
 
-// ───────────── 置物架窗口 ─────────────
+/* 置物架窗口 */
 
-/// C# 版 TestFileSuits：牌角的花色按文件类型。
+// 验证牌角花色按文件类型映射。
 static ShelfItem *item_named(ShelfModel *model, const wchar_t *name)
 {
     for (int index = 0; index < model->count; index++)
@@ -965,7 +965,7 @@ static void test_follow_renamed(void)
     free(folder);
 }
 
-// ───────────── 观察文件夹和探出的角 ─────────────
+/* 观察文件夹和探出的角 */
 
 static StrList watch_seen;
 static volatile bool watch_got;
@@ -976,7 +976,7 @@ static void on_watch(const StrList *paths)
     watch_got = true;
 }
 
-/// 等观察那边交出一批新文件；一直没有时等满 milliseconds。
+// 等观察那边交出一批新文件；一直没有时等满 milliseconds。
 static void wait_watch(int milliseconds)
 {
     watch_got = false;
@@ -1131,7 +1131,7 @@ static void test_folder_watch(void)
 
 #include "action_tests.inc"
 
-/// 命令行给了名字时只跑名字里含有其中之一的测试，方便单独排查。
+// 命令行给了名字时只跑名字里含有其中之一的测试，方便单独排查。
 static char **only_tests;
 static int only_test_count;
 

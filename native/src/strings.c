@@ -157,7 +157,7 @@ wchar_t *str_open_with_description(const wchar_t *program) { return with_text(L"
 
 wchar_t *str_folder_missing(const wchar_t *name) { return with_text(L"找不到文件夹“{0}”", L"Couldn't find the folder “{0}”", name); }
 wchar_t *str_program_missing(const wchar_t *name) { return with_text(L"找不到程序“{0}”", L"Couldn't find {0}", name); }
-wchar_t *str_open_with_failed(const wchar_t *name) { return with_text(L"{0} 没能打开这些文件", L"{0} couldn't open these files", name); }
+wchar_t *str_open_with_failed(const wchar_t *name) { return with_text(L"{0} 无法打开这些文件", L"{0} couldn't open these files", name); }
 wchar_t *str_created(const wchar_t *name) { return with_text(L"已创建 {0}", L"Created {0}", name); }
 wchar_t *str_extracted_to(const wchar_t *name) { return with_text(L"已解压到 {0}", L"Extracted to {0}", name); }
 wchar_t *str_images_already_format(const wchar_t *format) { return with_text(L"图片已经是 {0}，无需转换", L"The images are already {0}", format); }
@@ -192,14 +192,14 @@ wchar_t *str_images_compressed(int count, const wchar_t *size)
 
 wchar_t *str_images_skipped_same_format(int count, const wchar_t *format)
 {
-    LocFormat chinese = { L"，{0} 张本来就是 {1}", 2, { ARG_INT(count), ARG_TEXT(format) } };
+    LocFormat chinese = { L"，{0} 张已是 {1}", 2, { ARG_INT(count), ARG_TEXT(format) } };
     LocFormat english = { L", {0} already {1}", 2, { ARG_INT(count), ARG_TEXT(format) } };
     return trf(&chinese, &english);
 }
 
 wchar_t *str_images_skipped_small(int count)
 {
-    return numbered(L"，{0} 张本来就符合", count == 1 ? L", {0} already fits" : L", {0} already fit", count);
+    return numbered(L"，{0} 张已符合大小", count == 1 ? L", {0} already fits" : L", {0} already fit", count);
 }
 
 wchar_t *str_images_failed(int count) { return numbered(L"，{0} 张无法读取", L", {0} couldn't be read", count); }

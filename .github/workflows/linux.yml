@@ -1,5 +1,4 @@
-# 改动 Linux 平台层或共享代码时，在 Arch 容器里编译并运行 Linux 侧的测试。
-# 测试不需要窗口系统；构建机没有 Wayland 合成器时，涉及窗口的测试会自己跳过。
+# 修改共享代码或 Linux 平台层时，在 Arch Linux 容器中编译、测试并打包。
 name: Linux
 
 on:

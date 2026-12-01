@@ -2,17 +2,17 @@
 
 [English below](#english)
 
-DropShelf 的中文和英文写在程序里（`native/src/strings.c`），其他语言用**语言包**：一个 JSON 文件，放进文件夹就能用，不用改程序、不用重新编译。
+DropShelf 内置简体中文和英文（见 `native/src/strings.def` 与 `native/src/strings.c`），其他语言通过 JSON **语言包** 扩展，放到指定目录即可生效，无需修改代码或重新编译。
 
-## 做一个语言包
+## 制作语言包
 
-1. 打开主窗口右下角的版本号，在“关于”窗口的“语言包”一栏点“导出翻译模板”。得到的 `template.json` 列出了全部界面文字：
-   - `strings`：左边是原文，右边留空，等你填译文。
-   - `reference`：同一条文字的另一种语言，供对照，读取时会忽略。
-   - `from`：对照哪种语言翻译，`zh` 是中文，`en` 是英文。界面是中文时导出的模板对照中文，是英文时对照英文。
-2. 把 `name` 填成这种语言自己的名称（比如 `日本語`），把 `strings` 里的译文填上，文件改名为语言代码，比如 `ja.json`、`zh-TW.json`。
-3. 放进“语言包”一栏显示的文件夹（`%LOCALAPPDATA%\DropShelf\Languages`），或者程序所在文件夹里的 `Languages` 文件夹。
-4. 重新打开主窗口，“常规”页会多出“语言包”一项，选上就生效。改了文件之后，重新打开主窗口即可看到新的译文。
+1. 点击主窗口右下角版本号打开“关于”窗口，在“语言包”一栏点“导出翻译模板”，保存 `template.json`：
+   - `strings`：键为原文，值为空字符串，填入对应译文即可。
+   - `reference`：同一条目的另一种内置语言对照，加载时会忽略。
+   - `from`：基准语言（`zh` 或 `en`），导出时与当前界面语言一致。
+2. 将 `name` 改为目标语言的自称（如 `日本語`），填完 `strings` 后以语言代码重命名文件（如 `ja.json`、`zh-TW.json`）。
+3. 将文件放入“关于 → 语言包”显示的目录（Windows 默认为 `%LOCALAPPDATA%\DropShelf\Languages`），或程序同级目录的 `Languages` 文件夹。
+4. 重新打开主窗口后，“常规”页会出现“语言包”选项，选择即可生效；修改文件后重新打开主窗口即可刷新译文。
 
 ```json
 {
@@ -25,16 +25,16 @@ DropShelf 的中文和英文写在程序里（`native/src/strings.c`），其他
 }
 ```
 
-## 规则
+## 注意事项
 
-- 带参数的文字里，`{0}`、`{1}` 是参数的位置，译文里照样写，顺序可以调换；`{0:0.#}` 这样带格式的，冒号后面的格式可以保留也可以去掉。
-- 要显示花括号本身时写两个：`{{files}}` 显示为 `{files}`。没有参数的文字（原文里没有 `{0}` 这样的位置）照原样写，不用加倍。
-- 没填的、留空的条目显示原文；原文在新版本里改了字，对应的译文就失效，同样显示原文，重新导出模板可以看到新的原文。
-- 译文里参数位置写错（比如用了不存在的 `{5}`）时这一条显示原文，不会出错。
-- 对照英文翻译时，数量相关的文字里有的参数已经是拼好的英文（比如 `3 items`）。中文原文里的参数都是单纯的数字和名称，所以没有单复数变化的语言建议对照中文翻译。
-- 语言包只是文字，不含代码；超过 2 MB 的文件不会读取。
+- 带占位符的文本中，`{0}`、`{1}` 表示参数位置，译文可调整顺序；像 `{0:0.#}` 中的格式后缀可保留也可省略。
+- 如需显示字面花括号，写成双花括号（`{{files}}` 显示为 `{files}`）；不含占位符的纯文本无需转义。
+- 未填写或留空的条目会回退为原文；若后续版本改动了原文，对应旧条目也会回退为原文，可重新导出模板对照更新。
+- 译文中引用了不存在的占位符（如 `{5}`）时，该条自动回退为原文。
+- 以英文为基准时，部分计数参数已拼好单复数短语（如 `3 items`）；以中文为基准时参数仅为纯数字和名称，没有复数变化的语言建议以中文为基准翻译。
+- 语言包仅包含纯文本数据，不支持可执行代码；单个文件大小上限为 2 MB。
 
-做好的语言包欢迎提交到仓库的 `Languages` 文件夹。
+欢迎将制作好的语言包提交到仓库的 `Languages` 目录。
 
 ---
 
@@ -42,25 +42,25 @@ DropShelf 的中文和英文写在程序里（`native/src/strings.c`），其他
 
 ## English
 
-DropShelf's Chinese and English text lives in the program (`native/src/strings.c`). Any other language comes from a **language pack**: a JSON file you drop into a folder. No code changes, no rebuild.
+DropShelf ships with Simplified Chinese and English built in (`native/src/strings.def` and `native/src/strings.c`). Additional languages are loaded from JSON **language packs**, with no code changes or rebuild required.
 
-### Make a language pack
+### Creating a language pack
 
-1. Click the version number at the bottom right of the main window, then "Export template" in the "Language pack" row of the About window. The resulting `template.json` lists every piece of interface text:
-   - `strings`: the source text on the left and an empty value on the right for your translation.
-   - `reference`: the same text in the other built-in language, for comparison. It's ignored when the pack is loaded.
-   - `from`: which language you're translating from, `zh` for Chinese or `en` for English. The template follows the language the interface is showing when you export it.
-2. Set `name` to the language's own name (for example `Deutsch`), fill in the translations, and rename the file to the language code, such as `de.json`.
-3. Put it in the folder shown in the "Language pack" row (`%LOCALAPPDATA%\DropShelf\Languages`), or in a `Languages` folder next to the program.
-4. Reopen the main window. A "Language pack" setting appears on the General page; pick your pack. After editing the file, reopen the main window to see the changes.
+1. Click the version number at the bottom right of the main window to open **About**, then click **Export template** in the **Language pack** row to save `template.json`:
+   - `strings`: maps each source string to an empty value for your translation.
+   - `reference`: the same entry in the other built-in language for context (ignored at runtime).
+   - `from`: the base language (`zh` or `en`), matching whichever language is active when you export.
+2. Set `name` to the language's native name (e.g., `Deutsch`), fill in `strings`, and rename the file to its language code (e.g., `de.json`).
+3. Place the file in the folder shown in **About → Language pack** (`%LOCALAPPDATA%\DropShelf\Languages` on Windows), or in a `Languages` folder next to the executable.
+4. Reopen the main window and select your pack under **General → Language pack**. Reopen the main window to pick up edits.
 
 ### Rules
 
-- In text with parameters, `{0}` and `{1}` mark where values go. Keep them in your translation; you may reorder them. In `{0:0.#}`, the format after the colon can be kept or dropped.
-- To show a literal brace, double it: `{{files}}` shows as `{files}`. Text without parameters is written as is, with no doubling.
-- Entries left empty show the source text. If a later version changes the source wording, the old translation no longer matches and the source text shows; export the template again to see the new wording.
-- If a translation refers to a parameter that doesn't exist (say `{5}`), that entry falls back to the source text.
-- When translating from English, some count-related parameters are already assembled English phrases (such as `3 items`). The Chinese source passes plain numbers and names, so languages without plural forms are best translated from Chinese.
-- A language pack is text only and can't run code. Files larger than 2 MB are not loaded.
+- Keep `{0}`, `{1}`, etc. where parameters belong; you may reorder them. Format specifiers such as `{0:0.#}` can be kept or omitted.
+- Double curly braces to output literal braces (`{{files}}` renders as `{files}`). Plain strings without placeholders do not need escaping.
+- Empty entries fall back to the source string. If a future update changes a source string, its old translation stops matching and falls back until you export a fresh template.
+- Entries referencing an invalid placeholder index (such as `{5}`) fall back to the source string safely.
+- When translating from English, some count arguments are already formatted with singular/plural nouns (such as `3 items`). Chinese templates pass plain numbers and names, which works better for languages without plural inflections.
+- Language packs are plain data only and are capped at 2 MB.
 
-Finished packs are welcome in the repository's `Languages` folder.
+Contributions are welcome in the repository's `Languages` directory.

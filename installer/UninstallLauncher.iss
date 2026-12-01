@@ -1,10 +1,10 @@
 #define AppName "DropShelf"
-#define AppVersion "3.2.6"
+#define AppVersion "3.2.7"
 
 [Setup]
 AppName={#AppName} 卸载程序
 AppVersion={#AppVersion}
-VersionInfoVersion=3.2.6.0
+VersionInfoVersion=3.2.7.0
 VersionInfoDescription=卸载 {#AppName}
 DefaultDirName={tmp}
 CreateAppDir=no
@@ -39,7 +39,7 @@ begin
 
   if not FileExists(Uninstaller) then
   begin
-    MsgBox('没有找到已安装的 DropShelf。便携版不需要卸载：请先完全退出程序，再删除整个便携版文件夹。',
+    MsgBox('未找到已安装的 DropShelf。便携版无需卸载，退出程序后直接删除所在文件夹即可。',
       mbInformation, MB_OK);
     Exit;
   end;

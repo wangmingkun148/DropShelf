@@ -1,35 +1,31 @@
 # DropShelf on Linux (Wayland)
 
-这是 DropShelf 的原生 Wayland 版本：C + GTK 4 + gtk4-layer-shell，不经过 X11 兼容层。
-置物架、探角、菜单都是 layer-shell 的 overlay 层，天然置顶；主窗口、引导和“关于”是普通窗口。
+DropShelf 的原生 Wayland 实现，基于 C + GTK 4 + `gtk4-layer-shell`，不依赖 X11 兼容层。置物架、边缘探角和菜单运行在 layer-shell 的 overlay 层，天然置顶；主窗口、首次引导和“关于”为普通窗口。
 
 ## 依赖
 
-- GTK 4（4.14 或更新的版本）
-- gtk4-layer-shell
-- gdk-pixbuf
-- fontconfig（运行时注册随程序附带的图标字体）
-- libcurl（检查更新）
-- libxcb（接住 XWayland 程序的拖放，比如 WPS；没有 X 服务器时这部分不启用）
-- `bsdtar`（解压 7z；ZIP 用内置的 miniz，不需要这个）：Arch 在 libarchive 里，
-  Debian/Ubuntu 是 libarchive-tools，Fedora 是 bsdtar
-- gdk-pixbuf 的图片加载器：JPEG、PNG、WebP 一般在 gdk-pixbuf2 里，
-  HEIC/AVIF 需要系统装了对应的加载器（如 libheif、libavif）
-- 支持 wlr-layer-shell 的合成器：Hyprland / Sway / KDE（KDE 需要 compositor 支持）
+- GTK 4（4.14 及以上）
+- `gtk4-layer-shell`
+- `gdk-pixbuf`（JPEG/PNG/WebP 通常随 `gdk-pixbuf2` 提供；HEIC/AVIF 需安装 `libheif`/`libavif` 对应加载器）
+- `fontconfig`（运行时加载内置图标字体）
+- `libcurl`（用于检查更新）
+- `libxcb`（用于接管 XWayland 应用的拖放，如 WPS；无 X 服务器时自动跳过）
+- `bsdtar`（仅用于解压 7z，ZIP 使用内置 `miniz`）：Arch 在 `libarchive` 中，Debian/Ubuntu 为 `libarchive-tools`，Fedora 为 `bsdtar`
+- 支持 `wlr-layer-shell` 的 Wayland 合成器（Hyprland、Sway、KDE 等）
 
-Arch：
+Arch Linux 安装依赖：
 
 ```bash
 sudo pacman -S --needed gtk4 gtk4-layer-shell gdk-pixbuf2 curl libarchive fontconfig libxcb
 ```
 
-## 构建和运行
+## 构建与运行
 
 ```bash
 cmake -S linux -B linux/build -G Ninja
 cmake --build linux/build
 ./linux/build/dropshelf --shelf        # 打开一个置物架
-./linux/build/dropshelf                # 后台运行（托盘、手势、观察文件夹）
+./linux/build/dropshelf                # 后台常驻（托盘、手势、观察文件夹）
 ctest --test-dir linux/build --output-on-failure
 ```
 
@@ -39,81 +35,64 @@ ctest --test-dir linux/build --output-on-failure
 sudo cmake --install linux/build
 ```
 
-便携版：
+打包便携版：
 
 ```bash
-linux/package.sh        # 生成 dist/DropShelf-<版本>-linux-<架构>.tar.gz
+linux/package.sh        # 输出到 dist/DropShelf-<版本>-linux-<架构>.tar.gz
 ```
 
-安装包（AppImage、deb、rpm、pacman）：
+打包发行版格式（AppImage、deb、rpm、pacman）：
 
 ```bash
-linux/package-formats.sh   # 生成到 dist/，工具自动下载到 linux/build/packaging-tools
+linux/package-formats.sh   # 输出到 dist/，所需打包工具自动下载到 linux/build/packaging-tools
 ```
 
-每次发布附上 AppImage 和 pacman 包；deb、rpm 和便携版用上面的命令自己生成。
-其中 AppImage 自带 GTK 等依赖，解压即用；deb/rpm/pacman 包依赖系统里的
-GTK 4、gtk4-layer-shell、gdk-pixbuf、libarchive、curl、fontconfig 和 libxcb。
+Release 默认附带 AppImage 和 pacman 包，deb、rpm 及便携版可用上述脚本自行构建。AppImage 内置 GTK 等运行时依赖，开箱即用；deb/rpm/pacman 包依赖系统库（GTK 4、gtk4-layer-shell、gdk-pixbuf、libarchive、curl、fontconfig、libxcb）。
 
-Arch 包（本地源码目录，版本标签发布后也可以用 makepkg）：
+Arch 本地打 `makepkg` 包：
 
 ```bash
 cd linux && makepkg -si
 ```
 
-## 用法
+## 使用说明
 
-- 启动后在后台常驻，托盘图标（StatusNotifierItem）可以新建置物架、打开主窗口或退出。
-- 全局快捷键：优先用 xdg-desktop-portal 的 GlobalShortcuts；Hyprland 上如果 portal
-  只登记了名字而没有真正绑定，程序会用 `hyprctl` 在运行时绑定 `<组合键>`，
-  bind 的说明是 `DropShelf`。重复启动会清掉上一次留下的绑定。
-- 鼠标手势：读取 `/dev/input/event*`（用户需要在 `input` 组里），光标位置来自
-  Hyprland IPC。没有权限时自动退回快捷键。
-- 观察文件夹：设置 → 手势与置物架 → 观察文件夹。文件夹里出现新文件时，
-  光标所在的屏幕边缘会探出置物架的一角；点一下展开，右键收起。
-- 拖放：从文件管理器拖入；拖出用 GTK 的拖动协议，移动/复制由协商的动作决定。
-  Hyprland 不会把 XWayland 程序（WPS 等）发起的拖动交给 Wayland 窗口，程序会在置物架上
-  放一个看不见的 X11 窗口接住；往 XWayland 程序里拖时也自己发 Xdnd。拖进置物架一律按复制。
-- 主窗口、引导和“关于”是固定布局的普通窗口（不是层壳），标题栏由程序自己画：
-  按住标题栏空白处可以拖动，双击切换最大化，最小化/最大化/关闭按钮在标题栏右侧。
-- Hyprland 默认把普通窗口平铺；程序启动时会用 `hyprctl` 给 `<app_id>` 加一条运行时
-  `float` 规则（不改配置文件，重载配置后消失），主窗口和引导因此以浮动窗口出现。
-  其它平铺式合成器需要自己加规则，例如 Sway：
-  `for_window [app_id="io.github.wangmingkun148.DropShelf"] floating enable`。
+- **后台与托盘**：启动后常驻后台，通过托盘图标（StatusNotifierItem）新建置物架、打开主窗口或退出。
+- **全局快捷键**：优先使用 `xdg-desktop-portal` 的 GlobalShortcuts；在 Hyprland 下若 portal 仅注册而未实际绑定，会在运行时通过 `hyprctl` 绑定组合键（描述为 `DropShelf`），重新启动时会自动清理旧绑定。
+- **鼠标手势**：通过 `/dev/input/event*` 监听鼠标输入（用户需在 `input` 组内），并经由 Hyprland IPC 获取光标位置；无权限时自动回退为快捷键呼出。
+- **观察文件夹**：在“设置 → 手势与置物架 → 观察文件夹”中添加目录。出现新文件时，光标所在一侧的屏幕边缘会探出置物架的一角，左键展开、右键收起。
+- **拖放与 XWayland**：Wayland 应用直接走 GTK 拖放协议；由于 Hyprland 不会把 XWayland 应用（如 WPS）的拖动转发给 Wayland 窗口，程序会用透明 X11 接收窗口和自带 Xdnd 拖动源桥接双向拖放。拖入置物架一律按复制处理，拖出按协商动作决定移动或复制。
+- **窗口与平铺合成器**：主窗口、引导页和“关于”为自绘标题栏的普通窗口（拖动标题栏空白处移动，双击最大化）。Hyprland 下启动时会自动通过 `hyprctl` 添加运行时 `float` 规则（不改动配置文件）；其他平铺合成器需手动配置浮动规则，例如 Sway：
+  ```
+  for_window [app_id="io.github.wangmingkun148.DropShelf"] floating enable
+  ```
 
-## 和 Windows 版的差异
+## 与 Windows 版的差异
 
-- **Mica/Acrylic**：Wayland 没有对应的系统材质；主窗口是半透明的纯色背景。
-  想要模糊可以在 Hyprland 里加 `layerrule = blur, dropshelf`（只影响 layer 层）。
-- **窗口位置**：普通 Wayland 客户端不能指定主窗口的位置，由合成器决定；
-  设置里记住的位置只对层壳窗口（置物架、探角）有用。
-- **拖到桌面空白处**：纯 Wayland 桌面没有接收拖放的桌面 surface；请拖进文件管理器窗口。
-- **拖出时没有跟手的缩略图**：Wayland 没有 drag-icon 协议。
-- **前台程序屏蔽**：只能拿到 app_id/class，Windows 上的进程名匹配不适用。
-- **快速操作**：内置的压缩、复制路径、移动到、在文件管理器中显示和属性，
-  以及自定义的复制/移动到文件夹、压缩图片、转换图片、用程序打开都可以用。
-- **属性窗口**：Linux 没有系统提供的文件属性对话框，属性窗口是程序自绘的，
-  显示名称、类型、位置、大小和修改时间；文件夹大小在后台统计，没有 Windows 那些扩展属性页。
-- **输入法**：自绘输入框有焦点时会在上面盖一个真正的 `GtkEntry`，中文输入可用。
-- **卸载**：用发行版的包管理器；没有 `unins000.exe` 那样的卸载程序。
+- **背景材质**：Wayland 没有 Mica/Acrylic 系统材质，主窗口使用半透明纯色背景。Hyprland 下可按需添加 `layerrule = blur, dropshelf` 给 layer 层开启模糊。
+- **窗口定位**：Wayland 协议不允许普通客户端指定自身坐标，主窗口位置由合成器决定；位置记忆仅作用于 layer-shell 窗口（置物架、探角）。
+- **拖到桌面**：纯 Wayland 环境通常没有接收拖放的桌面表面，请拖入文件管理器窗口。
+- **拖出缩略图**：Wayland 暂无系统级跟手 drag-icon 支持。
+- **前台屏蔽应用**：按 `app_id` / `class` 匹配，而非 Windows 的进程名。
+- **文件属性窗口**：Linux 无统一的系统文件属性弹窗，由程序自绘窗口展示名称、类型、位置、大小和修改时间（文件夹大小后台统计）。
+- **输入法**：自绘输入框获得焦点时会在原位置叠加一个 `GtkEntry` 承接输入法，中文输入正常可用。
+- **快速操作**：内置的压缩/解压、复制路径、移动到、在文件管理器中显示、属性，以及四类自定义操作均可用。
+- **卸载**：通过发行版包管理器卸载。
 
-## 字体和图标
+## 图标字体
 
-界面里的图标不是按码位找系统字体，而是随程序带一份 `DropShelfIcons.ttf`：
-它是 WinSymbols3 的子集（只保留 DropShelf 用到的 53 个字形，族名改成 “DropShelf Icons”），
-启动时通过 fontconfig 注册，所以不需要安装任何字体。找不到字体文件时，图标会显示成小方块或圆点，
-文字部分不受影响。字体是 MIT 许可，许可证随包附带。
+界面图标随包附带 `DropShelfIcons.ttf`（WinSymbols3 的 53 字形子集，字体族名 `DropShelf Icons`，MIT 许可），启动时通过 `fontconfig` 注册，无需手动安装。若缺少该字体文件，图标会显示为占位方块，文字不受影响。
 
-## 配置和数据
+## 配置与数据路径
 
 - 设置：`$XDG_CONFIG_HOME/dropshelf/settings.json`
-- 历史：`$XDG_DATA_HOME/dropshelf/history.json`
+- 历史记录：`$XDG_DATA_HOME/dropshelf/history.json`
 - 日志：`$XDG_STATE_HOME/dropshelf/logs/`
 - 开机自启：`$XDG_CONFIG_HOME/autostart/io.github.wangmingkun148.DropShelf.desktop`
 
-调试用环境变量：
+常用调试环境变量：
 
-- `DROPSHELF_LOG_DIRECTORY`：改日志目录
-- `DROPSHELF_TRACE=1`：更详细的日志
-- `DROPSHELF_POINTER=x,y`：假装光标在指定位置（测试不同显示器时用）
-- `DROPSHELF_DEBUG_SIZE=1`：每帧打印窗口和排版大小
+- `DROPSHELF_LOG_DIRECTORY`：指定日志目录
+- `DROPSHELF_TRACE=1`：输出详细跟踪日志
+- `DROPSHELF_POINTER=x,y`：覆盖光标坐标，方便测试多显示器定位
+- `DROPSHELF_DEBUG_SIZE=1`：每帧打印窗口与布局尺寸

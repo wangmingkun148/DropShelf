@@ -2,8 +2,8 @@
 Type=Application
 Name=DropShelf
 Name[zh_CN]=置物架
-Comment=Temporarily hold files, text and links
-Comment[zh_CN]=临时存放文件、文字和链接
+Comment=Temporary shelf for files, text, and links
+Comment[zh_CN]=临时存放文件、文本和链接
 Exec=dropshelf %U
 Icon=io.github.wangmingkun148.DropShelf
 Terminal=false
