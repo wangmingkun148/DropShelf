@@ -245,7 +245,7 @@ static void test_gesture_and_settings(void)
     free(json);
 }
 
-/// 观察文件夹探出的几个角沿着边排开：挪到紧贴别的角上面或下面、离原处最近的空处（一样近时往下），不超出工作区。
+// 观察文件夹探出的几个角沿着边排开：挪到紧贴别的角上面或下面、离原处最近的空处（一样近时往下），不超出工作区。
 static void test_peek_stack(void)
 {
     RECT work = { 0, 0, 1920, 1040 };
@@ -350,7 +350,7 @@ static void test_attachment_names(void)
     strlist_clear(&used);
 }
 
-/// 转一会儿主循环：临时附件的删除排在这一轮消息处理之后（见 attachment_cache_release），要等它做完。
+// 转一会儿主循环：临时附件的删除排在这一轮消息处理之后（见 attachment_cache_release），要等它做完。
 static void pump_until_gone(const wchar_t *path)
 {
     char *bytes = utf8_from_wide(path, NULL);
@@ -607,7 +607,7 @@ static void test_shelf_model(void)
 }
 
 
-/// 把项目拖回置物架、在某一行松手：按松手位置重排，项目之间的先后不变。
+// 把项目拖回置物架、在某一行松手：按松手位置重排，项目之间的先后不变。
 static void test_shelf_model_move(void)
 {
     ShelfModel *model = shelf_model_new(NULL);

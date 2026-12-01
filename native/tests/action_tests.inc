@@ -1,4 +1,4 @@
-// 第 5 步（快速操作）的测试，对应 C# 版 FileActionTests 里的各项（剪贴板的两项不测，免得改掉正在用的剪贴板）。由 tests.c 引入。
+// 快速操作测试（跳过剪贴板项以避免影响系统剪贴板），由 tests.c 引入。
 
 static char *read_all(const wchar_t *path)
 {
@@ -24,7 +24,7 @@ static void make_junction(const wchar_t *link, const wchar_t *target)
     _wsystem(command);
 }
 
-/// 一张满是杂色的 PNG（压不小），用 WIC 写出来。
+// 一张满是杂色的 PNG（压不小），用 WIC 写出来。
 static bool write_noisy_png(const wchar_t *path, UINT width, UINT height)
 {
     IWICImagingFactory *factory = NULL;
@@ -59,7 +59,7 @@ static bool write_noisy_png(const wchar_t *path, UINT width, UINT height)
     return SUCCEEDED(result);
 }
 
-/// 图片的容器格式和尺寸。
+// 图片的容器格式和尺寸。
 static bool image_info(const wchar_t *path, GUID *container, UINT *width, UINT *height)
 {
     IWICImagingFactory *factory = NULL;
@@ -83,7 +83,7 @@ static long long size_of(const wchar_t *path)
     return size;
 }
 
-// ───────────── 复制和移动 ─────────────
+/* 复制和移动 */
 
 static void test_file_operations(void)
 {
@@ -299,7 +299,7 @@ static void test_file_operations(void)
     free(moved_file);
 }
 
-// ───────────── 压缩和解压 ─────────────
+/* 压缩和解压 */
 
 static void write_zip(const wchar_t *path, const char *const *names, const char *const *contents, int count)
 {
@@ -489,7 +489,7 @@ static void test_archive(void)
     free(root_entry);
 }
 
-/// 已经压缩过的内容（视频、照片、压缩包）原样存入，能压小的照常压缩；解压出来都和原来一样。
+// 已经压缩过的内容（视频、照片、压缩包）原样存入，能压小的照常压缩；解压出来都和原来一样。
 static void test_archive_already_compressed(void)
 {
     wchar_t *folder = test_folder(L"archive-stored");
@@ -580,7 +580,7 @@ static void test_archive_already_compressed(void)
     free(folder);
 }
 
-// ───────────── 图片 ─────────────
+/* 图片 */
 
 static void test_image_tools(void)
 {
@@ -658,7 +658,7 @@ static void test_image_tools(void)
     if (SUCCEEDED(com)) CoUninitialize();
 }
 
-// ───────────── 操作本身 ─────────────
+/* 操作本身 */
 
 typedef struct ActionWait
 {
@@ -746,8 +746,8 @@ static void run_on_model(ShelfModel *model, const QuickAction *action, ModelWait
     pump_until(&wait->done, 20000);
 }
 
-/// 超过 260 个字符的路径：建文件夹、读写、统计大小、复制、移动、压缩和解压、图片转换、删除都照常工作。
-/// 测试程序没有声明支持长路径，靠的是 path_for_io 加上的 \\?\。
+// 超过 260 个字符的路径：建文件夹、读写、统计大小、复制、移动、压缩和解压、图片转换、删除都照常工作。
+// 测试程序没有声明支持长路径，靠的是 path_for_io 加上的 \\?\。
 static void test_long_paths(void)
 {
     HRESULT com = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);

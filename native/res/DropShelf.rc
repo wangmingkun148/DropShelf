@@ -1,4 +1,4 @@
-// 程序图标和版本信息。第一个是简洁风格的图标，第二个是纸牌风格的图标（窗口、托盘和快捷方式跟着风格换）。
+// 图标与版本信息（1：简洁风格，2：纸牌风格）。
 #pragma code_page(65001)
 
 #include <winver.h>
@@ -21,11 +21,11 @@ BEGIN
         BLOCK "080404B0"
         BEGIN
             VALUE "CompanyName", "DropShelf"
-            VALUE "FileDescription", "通过鼠标手势呼出的 Windows 临时文件置物架"
+            VALUE "FileDescription", "Windows 临时文件置物架"
             VALUE "FileVersion", DROPSHELF_FILE_VERSION_TEXT
             VALUE "InternalName", "DropShelf"
             VALUE "OriginalFilename", "DropShelf.exe"
-            VALUE "ProductName", "DropShelf for Windows"
+            VALUE "ProductName", "DropShelf"
             VALUE "ProductVersion", DROPSHELF_VERSION_TEXT
         END
     END

@@ -3,13 +3,13 @@
   <id>io.github.wangmingkun148.DropShelf</id>
   <name>DropShelf</name>
   <name xml:lang="zh_CN">置物架</name>
-  <summary>Temporarily hold files, text and links</summary>
-  <summary xml:lang="zh_CN">临时存放文件、文字和链接</summary>
+  <summary>Temporary shelf for files, text, and links</summary>
+  <summary xml:lang="zh_CN">临时存放文件、文本和链接</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <description>
-    <p>DropShelf is a temporary shelf for files, text and links. Drop something on it, switch windows, and pick it up again later.</p>
-    <p xml:lang="zh_CN">置物架临时存放文件、文字和链接：先把东西放上去，切换窗口，用的时候再拿回来。</p>
+    <p>DropShelf is a temporary holding shelf for files, text, and links. Drop items onto it, switch windows, and drag them out when you need them.</p>
+    <p xml:lang="zh_CN">DropShelf 是一个临时文件置物架，支持暂存文件、文本和链接。先把内容放上去，切换窗口后再拖到目标位置。</p>
   </description>
   <launchable type="desktop-id">io.github.wangmingkun148.DropShelf.desktop</launchable>
   <url type="homepage">https://github.com/wangmingkun148/DropShelf</url>
@@ -19,6 +19,6 @@
   </developer>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="3.2.6" date="2026-11-30"/>
+    <release version="3.2.7" date="2026-12-01"/>
   </releases>
 </component>

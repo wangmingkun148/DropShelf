@@ -45,7 +45,7 @@ static void remove_tree(const char *path)
     unlink(path);
 }
 
-/// 噪点图不好压缩，正好用来找画质。
+// 噪点图不好压缩，正好用来找画质。
 static GdkPixbuf *make_noise(int width, int height)
 {
     GdkPixbuf *image = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, width, height);
@@ -91,7 +91,7 @@ int main(void)
     wchar_t *wide_source = wide_from_utf8(source, strlen(source));
     wchar_t *wide_output = wide_from_utf8(output_directory, strlen(output_directory));
 
-    // ── 压缩到 16KB 以内 ──
+    /* 压缩到 16KB 以内 */
     wchar_t *compressed = NULL;
     ImageStatus status = image_compress(wide_source, 32 * 1024, wide_output, &compressed);
     check(status == IMAGE_DONE, "压缩图片失败");
@@ -106,13 +106,13 @@ int main(void)
     }
     free(compressed);
 
-    // ── 本来就够小的图片不需要压缩 ──
+    /* 本来就够小的图片不需要压缩 */
     wchar_t *again = NULL;
     status = image_compress(wide_source, 1024 * 1024, wide_output, &again);
     check(status == IMAGE_ALREADY, "够小的图片被重新压缩了");
     free(again);
 
-    // ── 转成 JPEG ──
+    /* 转成 JPEG */
     wchar_t *converted = NULL;
     status = image_convert(wide_source, IMAGE_FORMAT_JPEG, wide_output, &converted);
     check(status == IMAGE_DONE, "转换图片失败");
@@ -133,7 +133,7 @@ int main(void)
         free(back);
         free(wide_jpeg);
     }
-    // ── 已经是目标格式时不需要转换 ──
+    /* 已经是目标格式时不需要转换 */
     wchar_t *same = NULL;
     status = image_convert(wide_source, IMAGE_FORMAT_PNG, wide_output, &same);
     check(status == IMAGE_ALREADY, "已经是 PNG 的图片又被转换了");

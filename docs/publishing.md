@@ -1,51 +1,49 @@
 # 代码签名与上架 winget
 
-这两件事都需要项目维护者自己的账号或证书，仓库里只准备好了接入的位置：没有配置时，发布流程和原来完全一样。
+代码签名和 winget 发布需要维护者自备证书或账号。仓库已预留接入配置，未配置时发布流程不受影响。
 
-安装包、便携版和提交到 winget 的都是 C 版（`native` 文件夹）：`installer/Build-Installer.ps1` 先用 `native/build.ps1` 编译出一个不依赖其他文件的 `DropShelf.exe`（运行库静态链接，不需要 .NET 或另外安装 VC++ 运行库），放到 `artifacts\win-x64`，再交给 Inno Setup。构建机要有 Visual Studio 2022 或 Build Tools 的 C++ 工具（GitHub 的 `windows-latest` 自带）。原来的 C# 版已停用，放在 `legacy/csharp`，不再发布。
+Windows 安装包、便携版及 winget 提交均基于 `native/` 下的 C 实现：`installer/Build-Installer.ps1` 先调用 `native/build.ps1` 编译静态链接运行库的单文件 `DropShelf.exe`（无需 .NET 或 VC++ 运行库），输出到 `artifacts\win-x64`，再交由 Inno Setup 打包。构建环境需具备 Visual Studio 2022 或 Build Tools 的 C++ 工具链（`windows-latest` 已自带）。
 
 ## 代码签名
 
-没有签名的程序第一次运行时会被 SmartScreen 拦一下（README 的“下载”一节有说明）。签名之后这个提示会减少；新证书通常还要积累一段时间的下载量才会完全消失。
+未签名的可执行文件首次运行会触发 Windows SmartScreen 提示，签名后提示会逐步减少（新证书通常仍需积累一定下载量）。
 
-构建脚本 `installer/Build-Installer.ps1` 留了一个签名的钩子：设置环境变量 `DROPSHELF_SIGN_COMMAND` 后，它会依次给主程序 `DropShelf.exe`、`卸载 DropShelf.exe` 和安装包签名，命令里的 `{file}` 会换成要签名的文件；没有设置时不签名。命令按 PowerShell 的写法执行。
+`installer/Build-Installer.ps1` 支持通过环境变量 `DROPSHELF_SIGN_COMMAND` 接入签名命令，命令中的 `{file}` 会替换为待签文件路径，按 PowerShell 语法执行，依次对 `DropShelf.exe`、`卸载 DropShelf.exe` 和安装包签名；未设置则跳过。
 
 ```powershell
-# 本机签名：证书在硬件令牌或证书存储里
+# 本地签名示例（硬件令牌或本机证书存储）
 $env:DROPSHELF_SIGN_COMMAND = 'signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a "{file}"'
 .\installer\Build-Installer.ps1
 ```
 
-在 GitHub Actions 里签名：到仓库的 Settings → Secrets and variables → Actions，在 **Variables** 里添加 `SIGN_COMMAND`，内容就是上面那样的命令。`release.yml` 会把它交给构建脚本，另外把 `AZURE_TENANT_ID`、`AZURE_CLIENT_ID`、`AZURE_CLIENT_SECRET` 三个 **Secrets** 传给签名命令（用 Azure 的签名服务时需要，不用就不必设置）。
+在 GitHub Actions 中配置签名：
 
-可以考虑的证书来源（政策和价格以各自官网为准）：
+- 在仓库的 **Settings → Secrets and variables → Actions → Variables** 添加 `SIGN_COMMAND`。
+- 若使用 Azure Trusted Signing，可在 **Secrets** 中配置 `AZURE_TENANT_ID`、`AZURE_CLIENT_ID` 和 `AZURE_CLIENT_SECRET`，`release.yml` 会透传给签名命令；不用则留空。
 
-- **SignPath Foundation**：面向开源项目的免费代码签名，需要申请并通过审核。它的做法是把构建产物交给它的服务去签，不是在构建机上运行签名命令，所以接入时要按它的文档在 `release.yml` 里加上传、签名、取回的步骤，上面的钩子用不上。
-- **Azure 的代码签名服务**（Trusted Signing）：按月付费，需要验证身份。可以用 `signtool` 加它的插件签名，适合上面的钩子。
-- **自己购买的代码签名证书**：现在的证书都放在硬件令牌或云端的密钥库里，一般只能在本机签名，用上面本机签名的写法。
+常见证书方案（政策与费用以各官网为准）：
 
-Inno Setup 自己生成的 `unins000.exe` 不经过这个钩子；要连它一起签，需要在 `DropShelf.iss` 里配置 Inno Setup 的 `SignTool`。
+- **SignPath Foundation**：面向开源项目的免费签名服务，需申请审核。采用上传构件远程签名模式，需按其文档在 `release.yml` 中增加对应步骤，不走上述本地钩子。
+- **Azure Trusted Signing**：按月订阅并需身份核验，可配合 `signtool` 插件直接使用 `SIGN_COMMAND`。
+- **商业代码签名证书**：现多存放于硬件令牌或云端 HSM，适合本地构建时通过 `DROPSHELF_SIGN_COMMAND` 签名。
 
-签名之后记得把 README“下载”一节里“DropShelf 没有代码签名”的说明改掉。
+注意 Inno Setup 自动生成的 `unins000.exe` 不经过上述钩子，若需一并签名，请在 `DropShelf.iss` 中配置 `SignTool`。启用正式签名后，记得更新 README 中关于“未签名”的提示。
 
 ## winget
 
-第一次提交要手动做一次：
+首次上架需手动提交一次：
 
-1. 发布一个版本，拿到安装包的下载地址（`https://github.com/<仓库>/releases/download/v<版本号>/DropShelf-Setup-<版本号>.exe`）。
-2. 安装 [wingetcreate](https://github.com/microsoft/winget-create)，运行 `wingetcreate new <安装包地址>`，按提示填写包的标识（形如 `发布者.DropShelf`）、名称、许可证（MIT）等。安装包是 Inno Setup 做的、装在当前用户下（不需要管理员权限），工具一般能自动识别。
-3. 让它提交，会在 `microsoft/winget-pkgs` 开一个合并请求，等审核通过。
+1. 发布 Release，取得安装包直链：`https://github.com/<owner>/<repo>/releases/download/v<版本号>/DropShelf-Setup-<版本号>.exe`。
+2. 安装 [wingetcreate](https://github.com/microsoft/winget-create)，运行 `wingetcreate new <安装包链接>`，按提示确认包标识（如 `Publisher.DropShelf`）、名称与 MIT 许可证。
+3. 提交后会在 `microsoft/winget-pkgs` 创建 PR，等待审核合入。
 
-通过之后可以让以后的版本自动提交：
+首次合入后，可在仓库配置自动更新：
 
-- **Variables** 里添加 `WINGET_PACKAGE_ID`，值是上面填的包标识。
-- **Secrets** 里添加 `WINGET_TOKEN`，值是一个有 `public_repo` 权限的 GitHub 个人访问令牌（用来替你开合并请求）。
+- **Variables** 添加 `WINGET_PACKAGE_ID`（首次提交的包标识）。
+- **Secrets** 添加 `WINGET_TOKEN`（具备 `public_repo` 权限的 GitHub PAT）。
 
-这两项都设置了，发布 `v` 开头的标签时 `release.yml` 的最后一步会运行 `wingetcreate update … --submit`。这一步失败不影响已经发布的文件，可以到 Actions 的日志里看原因后手动补交。
+配置完成后，推送 `v` 开头标签时 `release.yml` 末尾会自动执行 `wingetcreate update ... --submit`；该步骤失败不会阻断 Release 文件发布，可根据 Actions 日志手动补交。
 
-## Linux 版
+## Linux 产物
 
-发布标签时，`release.yml` 里的 `linux` 任务会在 Arch Linux 容器里编译，并运行 `linux/package-formats.sh` 生成
-`DropShelf-<版本号>-x86_64.AppImage` 和 pacman 包 `dropshelf-<版本号>-1-x86_64.pkg.tar.zst`，附加到同一个 Release。
-它只构建 x86_64；deb、rpm、便携 tar.gz 或 aarch64 版需要时在对应的机器上运行 `linux/package-formats.sh`、
-`linux/package.sh`，或用 `linux/PKGBUILD` 在本机打包。
+推送发布标签时，`release.yml` 中的 `linux` 任务会在 Arch Linux 容器内编译，并运行 `linux/package-formats.sh` 生成 `DropShelf-<版本号>-x86_64.AppImage` 与 `dropshelf-<版本号>-1-x86_64.pkg.tar.zst` 附加到同一个 Release。CI 目前只构建 `x86_64`；如需 `deb`、`rpm`、便携 `tar.gz` 或 `aarch64` 包，可在对应环境下运行 `linux/package-formats.sh`、`linux/package.sh` 或 `linux/PKGBUILD`。

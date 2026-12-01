@@ -38,7 +38,7 @@ static char *read_file(const char *path)
     return text;
 }
 
-/// 压缩 paths 再解压到 unpack，返回解压出来的文件夹（g_free）；哪一步失败都返回 NULL。
+// 压缩 paths 再解压到 unpack，返回解压出来的文件夹（g_free）；哪一步失败都返回 NULL。
 static char *round_trip(const char *const *paths, int count, const char *output, const char *unpack)
 {
     StrList list = {0};

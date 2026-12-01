@@ -128,7 +128,7 @@ void ui_grid_set_columns(UiElement *element, int columns)
 // 滚动条宽 12，离右边 1、上下各 2；滑块平时宽 3、透明度 0.55，光标移上去时宽 6、不透明。
 
 #define SCROLL_BAR_WIDTH 12.0f
-#define SCROLL_WHEEL_STEP 48.0f     // 和 WPF 一样，滚一格是三行（每行 16）
+#define SCROLL_WHEEL_STEP 48.0f     // 滚轮一格滚动三行（每行 16 DIP）
 
 typedef struct UiScroll
 {

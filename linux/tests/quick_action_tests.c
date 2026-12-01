@@ -100,14 +100,14 @@ int main(void)
     check(source && target && other_source && other_target, "无法创建临时文件夹");
     if (!source || !target || !other_source || !other_target) return 1;
 
-    // ── 还没选程序的“用程序打开”用类型名当名称 ──
+    /* 还没选程序的“用程序打开”用类型名当名称 */
     QuickAction open_with = { .type = QUICK_ACTION_CUSTOM, .is_custom = true };
     open_with.custom.kind = CUSTOM_ACTION_OPEN_WITH;
     wchar_t *label = quick_action_label(&open_with);
     check(label && wcscmp(label, S(STR_KindOpenWith)) == 0, "没选程序时名称不是“用程序打开”");
     free(label);
 
-    // ── 移动到已有同名文件的文件夹 ──
+    /* 移动到已有同名文件的文件夹 */
     char *file = g_build_filename(source, "a.txt", NULL);
     char *existing = g_build_filename(target, "a.txt", NULL);
     write_file(file, "new");
@@ -131,7 +131,7 @@ int main(void)
     check(same_text(renamed, "new"), "移动后的文件不在新名字下");
     free(moved.message);
 
-    // ── 已经在目标文件夹里的项目不再移动 ──
+    /* 已经在目标文件夹里的项目不再移动 */
     StrList already = {0};
     wchar_t *wide_renamed = wide(renamed);
     strlist_add(&already, wide_renamed);
@@ -145,7 +145,7 @@ int main(void)
     check(skipped.succeeded && skipped.outputs == 0 && skipped.moves == 0, "已在文件夹里的项目被重复移动了");
     free(skipped.message);
 
-    // ── 自定义操作：复制到文件夹 ──
+    /* 自定义操作：复制到文件夹 */
     char *copy_source = g_build_filename(other_source, "b.txt", NULL);
     write_file(copy_source, "copy");
     wchar_t *wide_copy_source = wide(copy_source);
@@ -167,7 +167,7 @@ int main(void)
     check(same_text(copied_file, "copy"), "复制出来的文件内容不对");
     free(copied.message);
 
-    // ── 自定义操作：压缩图片 ──
+    /* 自定义操作：压缩图片 */
     char *photo = g_build_filename(other_source, "photo.png", NULL);
     GdkPixbuf *noise = gdk_pixbuf_new(GDK_COLORSPACE_RGB, FALSE, 8, 200, 200);
     check(noise != NULL, "无法生成测试图片");
@@ -208,7 +208,7 @@ int main(void)
     free(wide_photo);
     free(photo);
 
-    // ── 有后台线程池时，结果回到主循环里 ──
+    /* 有后台线程池时，结果回到主循环里 */
     task_initialize();
     char *async_file = g_build_filename(other_source, "async.txt", NULL);
     write_file(async_file, "async");

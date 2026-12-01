@@ -15,7 +15,7 @@
 #define BOX_RADIUS 8.0f
 #define BOX_MINIMUM_WIDTH 180.0f
 #define SUBMENU_MINIMUM_WIDTH 220.0f
-#define SUBMENU_OVERLAP 3.0f    // 子菜单的方框压住主菜单右边一点（WPF 里弹出框往右偏 2，再减去主菜单的边框和内边距）
+#define SUBMENU_OVERLAP 3.0f    // 子菜单与主菜单右边缘的重叠宽度
 #define SUBMENU_RISE 6.0f       // 子菜单的方框比它的标题那一行高出这么多
 #define ITEM_HEIGHT 32.0f
 #define ITEM_GAP 1.0f           // 每项上下各留 1

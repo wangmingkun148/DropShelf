@@ -67,8 +67,8 @@ wchar_t *str_moved_partially(int moved, int failed);
 wchar_t *str_move_left_behind(int count);                       // ，1 项没能从原位置删干净
 wchar_t *str_images_converted(int count, const wchar_t *format);
 wchar_t *str_images_compressed(int count, const wchar_t *size);
-wchar_t *str_images_skipped_same_format(int count, const wchar_t *format);  // ，2 张本来就是 PNG
-wchar_t *str_images_skipped_small(int count);                   // ，2 张本来就符合
+wchar_t *str_images_skipped_same_format(int count, const wchar_t *format);  // ，2 张已是 PNG
+wchar_t *str_images_skipped_small(int count);                   // ，2 张已符合大小
 wchar_t *str_images_failed(int count);                          // ，1 张无法读取
 wchar_t *str_opened_with(int count, const wchar_t *name);       // 已用 画图 打开 2 项
 wchar_t *str_opened_properties_for(int count);
