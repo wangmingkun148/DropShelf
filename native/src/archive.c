@@ -151,7 +151,7 @@ static bool add_folder_entry(mz_zip_archive *zip, const wchar_t *entry_name)
     wstr_appendf(&name, L"%ls/", entry_name);
     char *utf8 = utf8_from_wide(name.data, NULL);
     wstr_free(&name);
-    bool ok = mz_zip_writer_add_mem(zip, utf8, NULL, 0, MZ_NO_COMPRESSION);
+    bool ok = mz_zip_writer_add_mem(zip, utf8, "", 0, MZ_NO_COMPRESSION);
     free(utf8);
     return ok;
 }

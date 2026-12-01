@@ -86,7 +86,7 @@ static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, c
         if (ok && !inner)
         {
             char *folder = g_strdup_printf("%s/", entry);
-            ok = mz_zip_writer_add_mem(zip, folder, NULL, 0, MZ_NO_COMPRESSION) != 0;
+            ok = mz_zip_writer_add_mem(zip, folder, "", 0, MZ_NO_COMPRESSION) != 0;
             g_free(folder);
         }
         if (ok) *wrote = true;
