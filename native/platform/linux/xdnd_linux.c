@@ -124,6 +124,7 @@ static void intern_atoms(void)
     atoms->utf8_string = intern("UTF8_STRING");
     atoms->text_html = intern("text/html");
     atoms->data_property = intern(DATA_PROPERTY);
+    atoms->time_probe = intern("DROPSHELF_TIME");
     atoms->targets = intern("TARGETS");
     atoms->net_wm_pid = intern("_NET_WM_PID");
     atoms->net_wm_name = intern("_NET_WM_NAME");
@@ -675,6 +676,8 @@ static void handle_selection_notify(xcb_selection_notify_event_t *event)
 
 static void handle_property_notify(xcb_property_notify_event_t *event)
 {
+    // 服务器时间到了（source_request_time 的回复）：后面发的 XdndPosition / XdndDrop 用它。
+    if (xdnd_source_handle_time_probe(event)) return;
     // 我们当拖动源、分段送数据：对方把属性删掉了，就该接着写下一段。
     if (event->state == XCB_PROPERTY_DELETE)
     {

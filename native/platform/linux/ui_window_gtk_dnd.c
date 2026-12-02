@@ -279,8 +279,13 @@ void ui_gtk_dnd_release_active(UiWindow *window)
     drag_guard_stop(window);
     stop_stale_cancel(window);
     xdnd_source_assist_finish();
+    // 先摘掉 drag_data：取消 GTK 拖动时可能同步发来 drag-end，那边会把它当成迟到的通知忽略。
+    // 这次拖出不会再有结束回调，窗口又马上要销毁，不在这里按取消收尾就会连同置物架引用一起漏掉。
+    void *data = window->drag_data;
+    window->drag_data = NULL;
     if (window->drag_source) gtk_drag_source_drag_cancel(window->drag_source);
     release_drag_icon_label(window);
+    if (data && window->drag_end) window->drag_end(window, window->drag_context, data, 0);
 }
 
 bool ui_drag_take_over(UiWindow *window)
@@ -417,6 +422,9 @@ static void set_drag_icon(UiWindow *window, GtkDragSource *source, GdkContentPro
     if (!preview) return;
     GtkWidget *label = gtk_label_new(preview);
     g_free(preview);
+    // gtk_label_new 给的是浮动引用。先 sink 成窗口自己持有的引用，交给拖动图标时父容器会再加一份；
+    // release_drag_icon_label 的 unref 才和窗口这份配对，否则图标销毁后指针悬空。
+    g_object_ref_sink(label);
     gtk_label_set_ellipsize(GTK_LABEL(label), PANGO_ELLIPSIZE_END);
     gtk_label_set_lines(GTK_LABEL(label), 1);
     gtk_label_set_max_width_chars(GTK_LABEL(label), DRAG_ICON_TEXT_CHARACTERS);
@@ -704,6 +712,10 @@ void ui_gtk_attach_dnd(UiWindow *window)
 void ui_gtk_dnd_on_destroy(UiWindow *window)
 {
     if (window->drag_taken_over) xdnd_source_abort();
+    // 收尾之后 drag_data 还挂着，说明这次 GTK 拖动不会再有自己的结束回调了。窗口马上释放，
+    // 不在这里回调一次，LinuxDragOut 连同它保留的置物架、项目引用都会漏掉。
+    void *drag_data = window->drag_data;
+    window->drag_data = NULL;
     if ((window->drag_active || window->drag_stale) && window->drag_source)
         g_signal_handlers_disconnect_by_data(window->drag_source, window);
     if (window->drag_active) active_drag = NULL;
@@ -715,4 +727,5 @@ void ui_gtk_dnd_on_destroy(UiWindow *window)
     xdnd_source_assist_finish();
     release_drag_icon_label(window);
     window->drag_source = NULL;
+    if (drag_data && window->drag_end) window->drag_end(window, window->drag_context, drag_data, 0);
 }

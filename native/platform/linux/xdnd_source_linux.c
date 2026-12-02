@@ -665,6 +665,19 @@ static bool source_root_position(int *root_x, int *root_y)
     return true;
 }
 
+// X 没有“现在几点”的请求：改一下自己窗口上的属性，服务器会回一个带时间的 PropertyNotify。
+// XdndPosition / XdndDrop 的时间戳要真实的时间，0（CurrentTime）有的接收方不认。
+static void source_request_time(void)
+{
+    if (!xdnd_bridge.connection || !source.window || !xdnd_bridge.atoms.time_probe) return;
+    // 每次换一个值，确保属性真的变了、服务器一定会发 PropertyNotify。
+    static uint32_t probe_value;
+    uint32_t value = ++probe_value;
+    xcb_change_property(xdnd_bridge.connection, XCB_PROP_MODE_REPLACE, source.window, xdnd_bridge.atoms.time_probe, XCB_ATOM_INTEGER,
+        32, 1, &value);
+    xcb_flush(xdnd_bridge.connection);
+}
+
 static void source_send_position(void)
 {
     if (!source.active || !source.entered) return;
@@ -683,7 +696,8 @@ static void source_send_position(void)
     uint32_t data[5];
     memset(data, 0, sizeof data);
     data[0] = source.window;
-    data[2] = ((uint32_t)root_x << 16) | ((uint32_t)root_y & 0xffff);
+    // 两个 16 位有符号坐标拼成一个 32 位数；x 也要截断，副屏在左边时根坐标是负的。
+    data[2] = (((uint32_t)root_x & 0xffff) << 16) | ((uint32_t)root_y & 0xffff);
     data[3] = source.time;
     data[4] = source.proposed;
     xdnd_send_message(source.entered, xdnd_bridge.atoms.position, data);
@@ -716,8 +730,11 @@ static bool source_start(void)
     source.waiting_finish = false;
     source.have_point = false;
     source.owner_retries = 0;
+    source.time = XCB_CURRENT_TIME;
     source.started_at = g_get_monotonic_time();
     source.checked_at = source.started_at;
+    // 第一个位置可能还带着 0（时间戳的回复还没到），下一拍会补一次带真实时间的。
+    source_request_time();
     source_send_enter(source.target);
     source_send_position();
     log_info(L"X11 拖动源：接管这次拖出，目标窗口 0x%x（pid %d，%dx%d）", (unsigned)source.target, source.target_pid,
@@ -869,6 +886,7 @@ static gboolean source_batch_start(gpointer data)
         source_finish(false);
         return G_SOURCE_REMOVE;
     }
+    source_request_time();
     source_send_enter(source.target);
     source_send_position();
     log_info(L"X11 拖动源：自动再送一批（%ls，还有 %u 批）到窗口 0x%x", source.uri_list ? L"文件" : L"文字",
@@ -1319,6 +1337,18 @@ bool xdnd_source_handle_property_delete(xcb_property_notify_event_t *event)
     ServedTransfer *transfer = served_find(event->window, event->atom);
     if (!transfer) return false;
     served_step(transfer);
+    return true;
+}
+
+bool xdnd_source_handle_time_probe(xcb_property_notify_event_t *event)
+{
+    if (!source.window || event->window != source.window || event->atom != xdnd_bridge.atoms.time_probe) return false;
+    if (event->time != XCB_CURRENT_TIME)
+    {
+        source.time = event->time;
+        // 让下一拍重新发一次位置，把新时间带给接收方。
+        if (source.active) source.have_point = false;
+    }
     return true;
 }
 

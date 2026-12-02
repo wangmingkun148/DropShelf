@@ -170,6 +170,12 @@ static void close_device(MouseDevice *device)
 // 扫描 /dev/input，把还没打开的鼠标设备打开。已经打开的不动。
 static void scan_devices(void)
 {
+    // 拔掉的设备会把槽位一直占着；蓝牙鼠标重连常换 eventN，不收掉的话几次就占满，
+    // 之后新设备不再被监听（晃动、边缘手势都失效）。先把活着的收拢到前面。
+    int live = 0;
+    for (int index = 0; index < device_count; index++)
+        if (devices[index].fd >= 0) devices[live++] = devices[index];
+    device_count = live;
     DIR *directory = opendir("/dev/input");
     if (!directory) return;
     struct dirent *entry;

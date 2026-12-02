@@ -17,6 +17,7 @@ typedef struct XdndAtoms
     xcb_atom_t action_copy, action_move;
     xcb_atom_t uri_list, image_png, image_jpeg, text_utf8, text_plain, utf8_string, text_html;
     xcb_atom_t data_property;
+    xcb_atom_t time_probe;              // 在自己窗口上改它，靠 PropertyNotify 拿服务器时间
     xcb_atom_t targets, net_wm_pid, net_wm_name;
 } XdndAtoms;
 
@@ -43,5 +44,6 @@ void xdnd_source_handle_finished(xcb_client_message_event_t *event);
 void xdnd_source_serve_selection(xcb_selection_request_event_t *request);
 void xdnd_source_handle_selection_clear(xcb_selection_clear_event_t *event);
 bool xdnd_source_handle_property_delete(xcb_property_notify_event_t *event);
+bool xdnd_source_handle_time_probe(xcb_property_notify_event_t *event);
 void xdnd_source_tick(gint64 now);
 void xdnd_source_shutdown(void);

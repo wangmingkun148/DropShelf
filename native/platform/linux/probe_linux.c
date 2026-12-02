@@ -26,7 +26,21 @@
 static UiWindow *probe_window;
 static void (*detected_callback)(void);
 static guint timeout_source;
+static guint confirmed_source;      // 排着的“确认拖放”回调，探针收起时要一起撤掉
 static gint64 probe_shown_at;
+
+static void probe_window_closed(UiWindow *window, void *context)
+{
+    (void)window;
+    (void)context;
+    // 窗口被合成器收掉时也要把指针清掉，后面的 probe_check/place_probe 不能再碰它。
+    probe_window = NULL;
+    if (timeout_source)
+    {
+        g_source_remove(timeout_source);
+        timeout_source = 0;
+    }
+}
 
 static void close_probe(void)
 {
@@ -35,10 +49,16 @@ static void close_probe(void)
         g_source_remove(timeout_source);
         timeout_source = 0;
     }
+    if (confirmed_source)
+    {
+        g_source_remove(confirmed_source);
+        confirmed_source = 0;
+    }
     if (probe_window)
     {
-        ui_window_close(probe_window);
+        UiWindow *window = probe_window;
         probe_window = NULL;
+        ui_window_close(window);
     }
 }
 
@@ -94,6 +114,7 @@ static gboolean probe_check(gpointer data)
 static gboolean probe_confirmed(gpointer data)
 {
     (void)data;
+    confirmed_source = 0;
     close_probe();
     if (detected_callback) detected_callback();
     return G_SOURCE_REMOVE;
@@ -115,7 +136,8 @@ static bool probe_drop(UiWindow *window, void *context, UiDropPhase phase, GdkDr
     if (local) return false;
     if (action) *action = GDK_ACTION_COPY;
     // 不在 GTK 的拖放回调里创建窗口，下一轮主循环再弹置物架。
-    g_idle_add(probe_confirmed, NULL);
+    // enter 可能来好几次，只排一个，免得多弹几次。
+    if (!confirmed_source) confirmed_source = g_idle_add(probe_confirmed, NULL);
     return true;
 }
 
@@ -137,6 +159,7 @@ void probe_show_at(POINT center)
     options.height = (float)size;
     options.popup = true;
     options.no_activate = true;
+    options.closed = probe_window_closed;
     probe_window = ui_window_create(&options);
     if (!probe_window)
     {
