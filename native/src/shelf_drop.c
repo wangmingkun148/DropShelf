@@ -620,12 +620,16 @@ static DropContentKind classify_drop(GdkDrop *drop)
 // 浏览器拖图往往同时给 GdkTexture 和 GdkFileList：纹理是解码好的一帧（动画只剩第一帧），
 // 原文件才保得住格式和动画。文件列表里有本地路径就用原文件；只有网页地址时在放下后下载原图；
 // 都没有才照旧把纹理存成 PNG。悬停时先把列表读出来，松手比读完还快就照旧用纹理。
+// Chrome 拖网页图片时不给图片也不给文件列表，只给网址和一份 application/octet-stream;name="原名"，
+// 后者就是原图本身：悬停时读进内存，放下时存成文件，不用联网，也不再只收到一个链接。
 
 typedef struct DropPrefetch
 {
     ShelfWindow *shelf;     // 置物架还想要结果时非空（持有引用），不要了清空
     StrList paths;          // 来源给的本地文件
     char *uri;              // 没有本地文件时的第一个 http(s) 地址
+    char *image_name;       // 来源直接给原图时的文件名
+    GBytes *image;          // 来源直接给的原图内容
     bool done;              // 读取回调已经跑过
 } DropPrefetch;
 
@@ -639,6 +643,8 @@ static void drop_prefetch_free(DropPrefetch *prefetch)
     if (prefetch->shelf) shelf_window_release(prefetch->shelf);
     strlist_clear(&prefetch->paths);
     free(prefetch->uri);
+    g_free(prefetch->image_name);
+    if (prefetch->image) g_bytes_unref(prefetch->image);
     free(prefetch);
 }
 
@@ -734,22 +740,94 @@ static void drop_prefetch_done(GObject *source, GAsyncResult *result, gpointer d
     if (!prefetch->shelf) drop_prefetch_free(prefetch);
 }
 
+#define REMOTE_IMAGE_MAX_BYTES (128ll * 1024 * 1024)
+#define DROP_CONTENTS_PREFIX "application/octet-stream;name="
+
+static bool is_image_extension(const char *name);
+
+// 找出来源直接给的图片文件内容（Chrome 的 application/octet-stream;name="spin.gif"），返回格式名，name 带回文件名。
+static const char *drop_image_contents_type(GdkContentFormats *formats, char **name)
+{
+    gsize count = 0;
+    const char *const *types = gdk_content_formats_get_mime_types(formats, &count);
+    for (gsize index = 0; index < count; index++)
+    {
+        if (!g_str_has_prefix(types[index], DROP_CONTENTS_PREFIX)) continue;
+        const char *value = types[index] + strlen(DROP_CONTENTS_PREFIX);
+        char *found = *value == '"' ? g_strndup(value + 1, strcspn(value + 1, "\"")) : g_strdup(value);
+        if (*found && is_image_extension(found))
+        {
+            *name = found;
+            return types[index];
+        }
+        g_free(found);
+    }
+    return NULL;
+}
+
+static void drop_image_read(GObject *source, GAsyncResult *result, gpointer data)
+{
+    DropPrefetch *prefetch = data;
+    GError *error = NULL;
+    gssize size = g_output_stream_splice_finish(G_OUTPUT_STREAM(source), result, &error);
+    prefetch->done = true;
+    if (prefetch->shelf && size > 0 && size <= REMOTE_IMAGE_MAX_BYTES)
+    {
+        prefetch->image = g_memory_output_stream_steal_as_bytes(G_MEMORY_OUTPUT_STREAM(source));
+        log_info(L"拖入：来源直接给了原图 %hs（%lld 字节），放下时存成文件", prefetch->image_name, (long long)size);
+    }
+    else if (prefetch->shelf)
+        log_info(L"拖入：读取来源给的原图失败（%lld 字节，%hs）", (long long)size, error ? error->message : "大小不对");
+    if (error) g_error_free(error);
+    g_object_unref(source);
+    if (!prefetch->shelf) drop_prefetch_free(prefetch);
+}
+
+static void drop_image_opened(GObject *source, GAsyncResult *result, gpointer data)
+{
+    DropPrefetch *prefetch = data;
+    GError *error = NULL;
+    GInputStream *stream = gdk_drop_read_finish(GDK_DROP(source), result, NULL, &error);
+    if (!stream)
+    {
+        prefetch->done = true;
+        if (prefetch->shelf) log_info(L"拖入：读取来源给的原图失败（%hs）", error ? error->message : "");
+        if (error) g_error_free(error);
+        if (!prefetch->shelf) drop_prefetch_free(prefetch);
+        return;
+    }
+    GOutputStream *memory = g_memory_output_stream_new_resizable();
+    g_output_stream_splice_async(memory, stream, G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE | G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET,
+        G_PRIORITY_DEFAULT, NULL, drop_image_read, prefetch);
+    g_object_unref(stream);
+}
+
 static void drop_prefetch_start(ShelfWindow *shelf, GdkDrop *drop)
 {
     drop_prefetch_cancel_timer();
     drop_prefetch_clear();
     if (!drop) return;
     GdkContentFormats *formats = gdk_drop_get_formats(drop);
+    if (!formats) return;
     // 只给文件列表时本来就会按文件收；只有同时给纹理和文件列表时才需要挑一下。
-    if (!formats || !gdk_content_formats_contain_gtype(formats, GDK_TYPE_TEXTURE)) return;
-    GType type = G_TYPE_NONE;
-    if (gdk_content_formats_contain_gtype(formats, GDK_TYPE_FILE_LIST)) type = GDK_TYPE_FILE_LIST;
-    else if (gdk_content_formats_contain_gtype(formats, G_TYPE_FILE)) type = G_TYPE_FILE;
-    if (type == G_TYPE_NONE) return;
+    bool texture = gdk_content_formats_contain_gtype(formats, GDK_TYPE_TEXTURE);
+    bool file_list = gdk_content_formats_contain_gtype(formats, GDK_TYPE_FILE_LIST);
+    bool file = gdk_content_formats_contain_gtype(formats, G_TYPE_FILE);
+    char *name = NULL;
+    const char *contents = file_list || file ? NULL : drop_image_contents_type(formats, &name);
+    if (!contents && !(texture && (file_list || file))) return;
     DropPrefetch *prefetch = xcalloc(1, sizeof(DropPrefetch));
     prefetch->shelf = shelf_window_retain(shelf);
     drop_prefetch = prefetch;
-    gdk_drop_read_value_async(drop, type, G_PRIORITY_DEFAULT, NULL, drop_prefetch_done, prefetch);
+    if (contents)
+    {
+        prefetch->image_name = name;
+        const char *types[] = { contents, NULL };
+        gdk_drop_read_async(drop, types, G_PRIORITY_DEFAULT, NULL, drop_image_opened, prefetch);
+        return;
+    }
+    gdk_drop_read_value_async(drop, file_list ? GDK_TYPE_FILE_LIST : G_TYPE_FILE, G_PRIORITY_DEFAULT, NULL,
+        drop_prefetch_done, prefetch);
 }
 
 // 放下时取走这次拖动的来源信息；置物架对不上或还没读完就当作没有。
@@ -761,7 +839,7 @@ static DropPrefetch *drop_prefetch_take(void)
     if (!prefetch) return NULL;
     // 每次“进入”都会重置预读，所以放下时留下的这份一定属于当前这次拖动，直接用。
     if (prefetch->done) return prefetch;
-    log_info(L"拖入：来源信息还没读完，这次仍旧用图片");
+    log_info(L"拖入：来源信息还没读完，这次照旧处理");
     shelf_window_release(prefetch->shelf);
     prefetch->shelf = NULL;
     return NULL;
@@ -770,12 +848,31 @@ static DropPrefetch *drop_prefetch_take(void)
 /* 网页图片：放下后下载原图 */
 // 网页里的图片拖出来时文件列表里只有网址。纹理只剩一帧，下载原文件才保得住 webp/gif 的动画。
 
-#define REMOTE_IMAGE_MAX_BYTES (128ll * 1024 * 1024)
 // 打不开的地址要尽快退回 PNG，不能让置物架一直停在“正在下载”。
 #define REMOTE_IMAGE_CONNECT_TIMEOUT_MS 8000L
 #define REMOTE_IMAGE_TIMEOUT_MS 20000L
 #define REMOTE_IMAGE_LOW_SPEED_BYTES 1024L
 #define REMOTE_IMAGE_LOW_SPEED_TIME_SECONDS 8L
+
+// 临时附件文件夹里的一个文件交给置物架：文件夹由置物架持有，项目移除后连同文件一起清理。拿走 path。
+static void receive_cached_file(ShelfWindow *shelf, const wchar_t *directory, wchar_t *path, float x, float y)
+{
+    DropReadResult *result = xcalloc(1, sizeof(DropReadResult));
+    result->with_facts = true;
+    result->entries = xcalloc(1, sizeof(DroppedEntry));
+    result->entries[0].kind = ITEM_FILE;
+    result->entries[0].value = path;
+    result->entries[0].has_facts = file_facts_read(path, &result->entries[0].facts);
+    result->entries[0].type_name = file_type_name(path);
+    result->count = 1;
+    strlist_add(&result->caches, directory);
+    Receive *receive = xcalloc(1, sizeof(Receive));
+    receive->shelf = shelf_window_retain(shelf);
+    receive->x = x;
+    receive->y = y;
+    shelf->receiving++;
+    shelf_received(result, receive);
+}
 
 typedef struct RemoteImage
 {
@@ -959,24 +1056,12 @@ static void remote_image_finished(void *data)
     if (shelf && !shelf->closed && !shelf->closing && job->path)
     {
         log_info(L"拖入：已下载网页图片 %ls", job->path);
-        DropReadResult *result = xcalloc(1, sizeof(DropReadResult));
-        result->with_facts = true;
-        result->entries = xcalloc(1, sizeof(DroppedEntry));
-        result->entries[0].kind = ITEM_FILE;
-        result->entries[0].value = job->path;
+        // 开始下载时已经记过一次“正在接收”，这里交还，receive_cached_file 会重新记。
+        shelf->receiving--;
+        receive_cached_file(shelf, job->directory, job->path, job->x, job->y);
         job->path = NULL;
-        result->entries[0].has_facts = file_facts_read(result->entries[0].value, &result->entries[0].facts);
-        result->entries[0].type_name = file_type_name(result->entries[0].value);
-        result->count = 1;
-        // 缓存文件夹交给置物架持有：项目移除后由它清理掉下载的文件。
-        strlist_add(&result->caches, job->directory);
+        free(job->directory);
         job->directory = NULL;
-        Receive *receive = xcalloc(1, sizeof(Receive));
-        receive->shelf = shelf;
-        receive->x = job->x;
-        receive->y = job->y;
-        shelf_received(result, receive);
-        shelf = NULL;
     }
     else if (shelf && !shelf->closed && !shelf->closing)
     {
@@ -1026,16 +1111,52 @@ void shelf_receive_remote_image_at(ShelfWindow *shelf, GdkTexture *texture, cons
 }
 
 // 放下纹理时优先用来源同时给的东西：本地文件或者要下载的网址。
+// 来源直接给的原图存进临时附件文件夹，当文件放进置物架。
+static bool receive_source_image(ShelfWindow *shelf, const char *name, GBytes *image, float x, float y)
+{
+    wchar_t *directory = attachment_cache_create();
+    if (!directory) return false;
+    wchar_t *wide = wide_from_utf8(name, strlen(name));
+    StrList used = {0};
+    wchar_t *safe = attachment_safe_name(wide, &used);
+    strlist_clear(&used);
+    free(wide);
+    wchar_t *path = path_join(directory, safe);
+    free(safe);
+    size_t utf8_length = 0;
+    char *utf8 = utf8_from_wide(path, &utf8_length);
+    gsize size = 0;
+    const char *data = g_bytes_get_data(image, &size);
+    GError *error = NULL;
+    bool saved = utf8 && g_file_set_contents(utf8, data, (gssize)size, &error);
+    free(utf8);
+    if (!saved)
+    {
+        log_info(L"拖入：保存来源给的原图失败（%hs）", error ? error->message : "");
+        if (error) g_error_free(error);
+        attachment_cache_release(directory);
+        free(directory);
+        free(path);
+        return false;
+    }
+    log_info(L"拖入：用来源给的原图代替链接：%ls", path);
+    receive_cached_file(shelf, directory, path, x, y);
+    free(directory);
+    return true;
+}
+
 static bool drop_use_source_info(ShelfWindow *shelf, GdkTexture *texture, float x, float y)
 {
     DropPrefetch *prefetch = drop_prefetch_take();
     if (!prefetch)
     {
-        log_info(L"拖入：没有可用的来源文件信息，按图片处理");
+        log_info(L"拖入：没有可用的来源文件信息，照旧处理");
         return false;
     }
     bool used = false;
-    if (prefetch->paths.count > 0)
+    if (prefetch->image)
+        used = receive_source_image(shelf, prefetch->image_name, prefetch->image, x, y);
+    else if (prefetch->paths.count > 0)
     {
         log_info(L"拖入：用来源提供的 %d 个文件代替图片", prefetch->paths.count);
         shelf_receive_paths_at(shelf, &prefetch->paths, x, y);
@@ -1154,23 +1275,8 @@ void shelf_receive_texture_at(ShelfWindow *shelf, GdkTexture *texture, float x, 
         free(directory);
         return;
     }
-    DropReadResult *result = xcalloc(1, sizeof(DropReadResult));
-    result->with_facts = true;
-    result->entries = xcalloc(1, sizeof(DroppedEntry));
-    result->entries[0].kind = ITEM_FILE;
-    result->entries[0].value = path;
-    result->entries[0].has_facts = file_facts_read(path, &result->entries[0].facts);
-    result->entries[0].type_name = file_type_name(path);
-    result->count = 1;
-    // 缓存文件夹交给置物架持有：项目移除后由它清理掉图片文件。
-    strlist_add(&result->caches, directory);
+    receive_cached_file(shelf, directory, path, x, y);
     free(directory);
-    Receive *receive = xcalloc(1, sizeof(Receive));
-    receive->shelf = shelf_window_retain(shelf);
-    receive->x = x;
-    receive->y = y;
-    shelf->receiving++;
-    shelf_received(result, receive);
 }
 
 struct LinuxDragOut
@@ -1275,6 +1381,7 @@ static void drop_external_value(ShelfWindow *shelf, const GValue *value, float x
     }
     else if (type == G_TYPE_STRING)
     {
+        if (drop_prefetch && drop_use_source_info(shelf, NULL, x, y)) return;
         const char *utf8 = g_value_get_string(value);
         wchar_t *wide = utf8 ? wide_from_utf8(utf8, strlen(utf8)) : NULL;
         if (wide)
@@ -1377,8 +1484,8 @@ static bool linux_drop(UiWindow *window, void *context, UiDropPhase phase, GdkDr
     else if (phase == UI_DROP_DROP)
     {
         drop_prefetch_cancel_timer();
-        // 放下的是文件或文字，用不上这次读来的图片来源。
-        if (!value || G_VALUE_TYPE(value) != GDK_TYPE_TEXTURE) drop_prefetch_clear();
+        // 放下的是文件，用不上这次读来的来源信息；图片和文字（Chrome 拖图时给的网址）还要用。
+        if (!value || (G_VALUE_TYPE(value) != GDK_TYPE_TEXTURE && G_VALUE_TYPE(value) != G_TYPE_STRING)) drop_prefetch_clear();
     }
     return shelf_drop_phase(shelf, phase, kind, from_self, value, x, y, action);
 }
