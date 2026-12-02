@@ -15,7 +15,7 @@ Both Windows and native Wayland Linux builds (C + GTK 4 + gtk4-layer-shell) are 
 - Includes quick actions (compress/extract, copy path, move to, and more) plus custom actions.
 - Reopen shelves closed by mistake from recent history.
 - Responsive, fluid animations across card flips, stack landings, and page transitions.
-- No admin rights required, never reads file contents, and stays offline by default.
+- No admin rights required, never reads file contents, and stays offline except for update checks and web image downloads.
 
 There are already plenty of apps like this, and DropShelf may look like reinventing the wheel, but it tries to improve on some of their shortcomings. Inspired by [Dropover](https://dropoverapp.com) on macOS. DropShelf is an independent project and is not affiliated with Dropover.
 
@@ -100,7 +100,9 @@ DropShelf is not code-signed, so Windows SmartScreen may show "Windows protected
 - Temporary attachments and dropped images live in the system temp folder and are cleaned up after the shelf closes.
 - **Recently closed shelves** stores only names and paths and can be cleared anytime in Settings.
 - Mouse coordinates are used in memory for gesture detection and are never saved.
-- Offline by default. DropShelf only makes a network request when you click **Check for updates** in the About window, querying this repository's GitHub Releases list with just the app name and version. Nothing is downloaded or installed automatically.
+- DropShelf goes online in only two cases:
+  - When you click **Check for updates** in the About window, it queries this repository's GitHub Releases list with just the app name and version. Nothing is downloaded or installed automatically.
+  - When you drag in or paste an image from a web page on Linux, it downloads the original image from its address. It only downloads and never uploads anything; if the download fails, it saves the image as shown instead.
 
 ## Install and uninstall
 

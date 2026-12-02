@@ -532,11 +532,19 @@ typedef struct PasteRead
 
 // 浏览器复制图像时，剪贴板里通常还有一段 text/html，<img src="…"> 里带着原图地址。
 // 取到地址就下载原图（保得住 webp/gif 的动画）；取不到就把剪贴板里这一帧存成 PNG。
+// 来源程序迟迟不给 HTML 时最多等这么久，等不到就按图片处理，不能让粘贴一直挂着。
+#define PASTE_HTML_TIMEOUT_MILLISECONDS 1500
+#define PASTE_HTML_MAX_BYTES (256 * 1024)
+
 typedef struct PasteImage
 {
     ShelfWindow *shelf;     // 持有引用
     GdkTexture *texture;    // 持有引用
     float x, y;
+    GCancellable *cancel;
+    guint timeout;
+    GInputStream *stream;
+    GString *html;
 } PasteImage;
 
 static const char *find_ignore_case(const char *text, const char *needle)
@@ -610,35 +618,12 @@ static char *html_image_url(const char *html)
     return NULL;
 }
 
-static void paste_image_html_done(GObject *source, GAsyncResult *result, gpointer data)
+static void paste_image_finish(PasteImage *job)
 {
-    PasteImage *job = data;
-    GError *error = NULL;
-    const char *mime = NULL;
-    GInputStream *stream = gdk_clipboard_read_finish(GDK_CLIPBOARD(source), result, &mime, &error);
-    char *url = NULL;
-    if (stream)
-    {
-        GString *html = g_string_new(NULL);
-        char buffer[8192];
-        while (html->len < 256 * 1024)
-        {
-            gssize read = g_input_stream_read(stream, buffer, sizeof(buffer), NULL, &error);
-            if (read <= 0) break;
-            g_string_append_len(html, buffer, read);
-        }
-        url = html_image_url(html->str);
-        g_string_free(html, TRUE);
-        g_object_unref(stream);
-    }
-    if (error)
-    {
-        log_info(L"粘贴：读取剪贴板里的 HTML 失败：%hs", error->message);
-        g_error_free(error);
-    }
+    if (job->timeout) g_source_remove(job->timeout);
+    char *url = job->html ? html_image_url(job->html->str) : NULL;
     ShelfWindow *shelf = job->shelf;
-    job->shelf = NULL;
-    if (shelf && !shelf->closed && !shelf->closing)
+    if (!shelf->closed && !shelf->closing)
     {
         if (url)
         {
@@ -647,9 +632,65 @@ static void paste_image_html_done(GObject *source, GAsyncResult *result, gpointe
         }
         else shelf_receive_texture_at(shelf, job->texture, job->x, job->y);
     }
-    if (shelf) shelf_window_release(shelf);
-    if (job->texture) g_object_unref(job->texture);
+    g_free(url);
+    shelf_window_release(shelf);
+    g_object_unref(job->texture);
+    if (job->stream) g_object_unref(job->stream);
+    if (job->html) g_string_free(job->html, TRUE);
+    g_object_unref(job->cancel);
     free(job);
+}
+
+static gboolean paste_image_timed_out(gpointer data)
+{
+    PasteImage *job = data;
+    job->timeout = 0;
+    log_info(L"粘贴：来源程序迟迟不给 HTML，按图片处理");
+    // 取消后正在进行的读取会带着“已取消”回来，在那里收尾。
+    g_cancellable_cancel(job->cancel);
+    return G_SOURCE_REMOVE;
+}
+
+static void log_html_error(GError *error)
+{
+    if (!error) return;
+    if (!g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
+        log_info(L"粘贴：读取剪贴板里的 HTML 失败：%hs", error->message);
+    g_error_free(error);
+}
+
+// 分段异步读 HTML，不在界面线程上阻塞等来源程序。
+static void paste_image_html_chunk(GObject *source, GAsyncResult *result, gpointer data)
+{
+    PasteImage *job = data;
+    GError *error = NULL;
+    GBytes *bytes = g_input_stream_read_bytes_finish(G_INPUT_STREAM(source), result, &error);
+    gsize size = bytes ? g_bytes_get_size(bytes) : 0;
+    if (size > 0) g_string_append_len(job->html, g_bytes_get_data(bytes, NULL), (gssize)size);
+    if (bytes) g_bytes_unref(bytes);
+    log_html_error(error);
+    if (size > 0 && !error && job->html->len < PASTE_HTML_MAX_BYTES)
+    {
+        g_input_stream_read_bytes_async(job->stream, 8192, G_PRIORITY_DEFAULT, job->cancel, paste_image_html_chunk, job);
+        return;
+    }
+    paste_image_finish(job);
+}
+
+static void paste_image_html_done(GObject *source, GAsyncResult *result, gpointer data)
+{
+    PasteImage *job = data;
+    GError *error = NULL;
+    const char *mime = NULL;
+    job->stream = gdk_clipboard_read_finish(GDK_CLIPBOARD(source), result, &mime, &error);
+    log_html_error(error);
+    if (!job->stream)
+    {
+        paste_image_finish(job);
+        return;
+    }
+    job->html = g_string_new(NULL);
+    g_input_stream_read_bytes_async(job->stream, 8192, G_PRIORITY_DEFAULT, job->cancel, paste_image_html_chunk, job);
 }
 
 static void paste_texture_with_html(GdkClipboard *clipboard, ShelfWindow *shelf, GdkTexture *texture, float x, float y)
@@ -666,8 +707,10 @@ static void paste_texture_with_html(GdkClipboard *clipboard, ShelfWindow *shelf,
     job->texture = g_object_ref(texture);
     job->x = x;
     job->y = y;
-    static const char *const types[] = { "text/html", NULL };
-    gdk_clipboard_read_async(clipboard, types, G_PRIORITY_DEFAULT, NULL, paste_image_html_done, job);
+    job->cancel = g_cancellable_new();
+    job->timeout = g_timeout_add(PASTE_HTML_TIMEOUT_MILLISECONDS, paste_image_timed_out, job);
+    static const char *types[] = { "text/html", NULL };
+    gdk_clipboard_read_async(clipboard, (const char **)types, G_PRIORITY_DEFAULT, job->cancel, paste_image_html_done, job);
 }
 
 static void paste_ready(GObject *source, GAsyncResult *result, gpointer data)
