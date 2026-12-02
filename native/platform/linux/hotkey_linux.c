@@ -48,7 +48,25 @@ typedef struct Request
     guint subscription;
     PortalResponse callback;
     void *context;
+    int refs;                   // 调用方和 Response 订阅各持一份
 } Request;
+
+static void request_unref(Request *request)
+{
+    if (!request || --request->refs > 0) return;
+    g_free(request->path);
+    g_free(request);
+}
+
+// 退订并把订阅那份引用放掉；重复调用安全。
+static void request_drop_subscription(Request *request)
+{
+    if (!request || !request->subscription) return;
+    guint subscription = request->subscription;
+    request->subscription = 0;
+    if (connection) g_dbus_connection_signal_unsubscribe(connection, subscription);
+    request_unref(request);
+}
 
 /* 请求和回复 */
 
@@ -82,11 +100,12 @@ static void on_response(GDBusConnection *bus, const char *sender, const char *pa
     guint32 response = 2;
     GVariant *results = NULL;
     g_variant_get(parameters, "(u@a{sv})", &response, &results);
-    if (request->subscription) g_dbus_connection_signal_unsubscribe(connection, request->subscription);
     PortalResponse callback = request->callback;
     void *context = request->context;
-    g_free(request->path);
-    g_free(request);
+    request->callback = NULL;
+    // 调用方可能还在 g_dbus_connection_call_sync 里等返回；这里先只放掉订阅那份，
+    // 由调用方放掉自己那份，避免释放了它随后还要用的 request。
+    request_drop_subscription(request);
     if (callback) callback(results, response == 0, context);
     g_variant_unref(results);
 }
@@ -109,6 +128,8 @@ static void call_with_response(const char *method, const char *token, GVariant *
     request->context = context;
     request->subscription = g_dbus_connection_signal_subscribe(connection, PORTAL_BUS, REQUEST_INTERFACE, "Response", path, NULL,
         G_DBUS_SIGNAL_FLAGS_NONE, on_response, request, NULL);
+    // 调用方一份；订阅成功再加一份，订不上就只由调用方收尾。
+    request->refs = request->subscription ? 2 : 1;
     GError *error = NULL;
     GVariant *result = g_dbus_connection_call_sync(connection, PORTAL_BUS, PORTAL_PATH, PORTAL_INTERFACE, method, parameters,
         G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, &error);
@@ -116,9 +137,7 @@ static void call_with_response(const char *method, const char *token, GVariant *
     {
         log_info(L"快捷键 portal 调用 %hs 失败：%hs", method, error->message);
         g_error_free(error);
-        g_dbus_connection_signal_unsubscribe(connection, request->subscription);
-        g_free(request->path);
-        g_free(request);
+        request_drop_subscription(request);
         if (callback) callback(NULL, false, context);
     }
     else
@@ -128,6 +147,7 @@ static void call_with_response(const char *method, const char *token, GVariant *
         log_trace(L"门户 %hs 的请求句柄：%hs（监听 %hs）", method, handle ? handle : "", path);
         g_variant_unref(result);
     }
+    request_unref(request);     // 放掉调用方那份；还没回 Response 时订阅那份继续撑着
 }
 
 /* 快捷键写法 */
@@ -495,6 +515,8 @@ bool hotkey_service_handle_message(UINT message, WPARAM wparam)
 
 void hotkey_service_stop(void)
 {
+    // 停止后晚到的 portal 回复不能再当成当前会话处理（那时 connection 已经没了）。
+    session_generation++;
     release_hyprland_bind();
     close_session();
     pressed_callback = NULL;

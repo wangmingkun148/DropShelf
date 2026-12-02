@@ -20,6 +20,7 @@ static GThreadPool *pool;
 static GThreadPool *imaging_pool;
 static GThreadPool *long_imaging_pool;
 static gboolean shutting_down;
+static void discard_delayed_posts(void);
 
 static gboolean deliver(gpointer data)
 {
@@ -65,6 +66,8 @@ bool task_initialize(void)
 void task_shutdown(void)
 {
     shutting_down = true;
+    // 还没到点的 task_delay 连同数据一起收掉，退出后它们不会再有人处理。
+    discard_delayed_posts();
     GThreadPool *pools[] = { pool, imaging_pool, long_imaging_pool };
     pool = imaging_pool = long_imaging_pool = NULL;
     for (size_t index = 0; index < sizeof(pools) / sizeof(pools[0]); index++)
@@ -101,13 +104,47 @@ void task_run(TaskWork work, TaskDone done, void *data)
 
 typedef struct Posted
 {
+    guint source;               // task_delay 的定时源；task_post 的是 0
     TaskDone done;
     void *data;
 } Posted;
 
+// 等着的 task_delay（只可能在主线程改动）。退出时按这份名单撤掉定时源并释放数据。
+static GArray *delayed_posts;
+
+static void forget_delayed_post(Posted *posted)
+{
+    if (!delayed_posts) return;
+    for (guint index = 0; index < delayed_posts->len; index++)
+    {
+        if (g_array_index(delayed_posts, Posted *, index) != posted) continue;
+        g_array_remove_index_fast(delayed_posts, index);
+        return;
+    }
+}
+
+static void discard_delayed_posts(void)
+{
+    if (!delayed_posts) return;
+    for (guint index = 0; index < delayed_posts->len; index++)
+    {
+        Posted *posted = g_array_index(delayed_posts, Posted *, index);
+        if (posted->source) g_source_remove(posted->source);
+        free(posted);
+    }
+    g_array_free(delayed_posts, TRUE);
+    delayed_posts = NULL;
+}
+
 static gboolean call_posted(gpointer data)
 {
     Posted *posted = data;
+    if (posted->source)
+    {
+        // 这个定时源马上自己就没了，从名单里去掉（调用方也不能再按 id 删）。
+        posted->source = 0;
+        forget_delayed_post(posted);
+    }
     if (!shutting_down) posted->done(posted->data);
     free(posted);
     return G_SOURCE_REMOVE;
@@ -117,16 +154,24 @@ void task_post(TaskDone done, void *data)
 {
     if (!done) return;
     Posted *posted = xalloc(sizeof(Posted));
-    *posted = (Posted){ done, data };
+    *posted = (Posted){ .done = done, .data = data };
     g_idle_add(call_posted, posted);
 }
 
 void task_delay(unsigned milliseconds, TaskDone done, void *data)
 {
-    if (!done) return;
+    if (!done || shutting_down) return;
     Posted *posted = xalloc(sizeof(Posted));
-    *posted = (Posted){ done, data };
-    g_timeout_add(milliseconds ? milliseconds : 1, call_posted, posted);
+    *posted = (Posted){ .done = done, .data = data };
+    posted->source = g_timeout_add(milliseconds ? milliseconds : 1, call_posted, posted);
+    if (!posted->source)
+    {
+        // 加不上定时源（极少见）：这次延迟直接作废。
+        free(posted);
+        return;
+    }
+    if (!delayed_posts) delayed_posts = g_array_new(FALSE, FALSE, sizeof(Posted *));
+    g_array_append_val(delayed_posts, posted);
 }
 
 void task_run_imaging(TaskWork work, TaskDone done, void *data)

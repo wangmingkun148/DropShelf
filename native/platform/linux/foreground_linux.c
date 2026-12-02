@@ -219,57 +219,71 @@ static void schedule_update(void)
     if (g_atomic_int_compare_and_exchange(&update_pending, 0, 1)) g_idle_add(update_idle, NULL);
 }
 
+// 等一会儿再重连；期间收到停止请求就返回 true。
+static bool wait_before_reconnect(void)
+{
+    struct pollfd waited = { .fd = wake_pipe[0], .events = POLLIN };
+    int ready = poll(&waited, 1, 1000);
+    return ready > 0 && (waited.revents & POLLIN);
+}
+
 // 收 Hyprland 的事件流；只关心前台窗口变了，收到就重新问一次。
+// Hyprland 重启、重载配置或启动时事件 socket 还没就绪都会断开，断了就退避重连，
+// 不然屏蔽应用的前台检测会一直停在旧状态。
 static void *watch_events(void *parameter)
 {
     (void)parameter;
     char path[512];
     if (!hyprland_event_path(path, sizeof path)) return NULL;
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    if (fd < 0) return NULL;
-    struct sockaddr_un address;
-    memset(&address, 0, sizeof address);
-    address.sun_family = AF_UNIX;
-    strncpy(address.sun_path, path, sizeof address.sun_path - 1);
-    if (connect(fd, (struct sockaddr *)&address, sizeof address) != 0)
-    {
-        close(fd);
-        return NULL;
-    }
-    char buffer[4096];
-    size_t used = 0;
     for (;;)
     {
-        struct pollfd waited[2] = { { .fd = fd, .events = POLLIN }, { .fd = wake_pipe[0], .events = POLLIN } };
-        int ready = poll(waited, 2, -1);
-        if (ready < 0)
+        int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (fd < 0) return NULL;
+        struct sockaddr_un address;
+        memset(&address, 0, sizeof address);
+        address.sun_family = AF_UNIX;
+        strncpy(address.sun_path, path, sizeof address.sun_path - 1);
+        if (connect(fd, (struct sockaddr *)&address, sizeof address) != 0)
         {
-            if (errno == EINTR) continue;
-            break;
+            close(fd);
+            if (wait_before_reconnect()) return NULL;
+            continue;
         }
-        if (waited[1].revents & POLLIN) break;
-        if (!(waited[0].revents & (POLLIN | POLLERR | POLLHUP))) continue;
-        ssize_t got = read(fd, buffer + used, sizeof buffer - used);
-        if (got <= 0) break;
-        used += (size_t)got;
-        // 按行处理，最后一行不完整就留到下次。
-        size_t start = 0;
-        for (size_t index = 0; index < used; index++)
+        char buffer[4096];
+        size_t used = 0;
+        for (;;)
         {
-            if (buffer[index] != '\n') continue;
-            if ((size_t)(index - start) >= 14 && strncmp(buffer + start, "activewindow>>", 14) == 0)
-                schedule_update();
-            start = index + 1;
+            struct pollfd waited[2] = { { .fd = fd, .events = POLLIN }, { .fd = wake_pipe[0], .events = POLLIN } };
+            int ready = poll(waited, 2, -1);
+            if (ready < 0)
+            {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (waited[1].revents & POLLIN) break;
+            if (!(waited[0].revents & (POLLIN | POLLERR | POLLHUP))) continue;
+            ssize_t got = read(fd, buffer + used, sizeof buffer - used);
+            if (got <= 0) break;
+            used += (size_t)got;
+            // 按行处理，最后一行不完整就留到下次。
+            size_t start = 0;
+            for (size_t index = 0; index < used; index++)
+            {
+                if (buffer[index] != '\n') continue;
+                if ((size_t)(index - start) >= 14 && strncmp(buffer + start, "activewindow>>", 14) == 0)
+                    schedule_update();
+                start = index + 1;
+            }
+            if (start > 0)
+            {
+                memmove(buffer, buffer + start, used - start);
+                used -= start;
+            }
+            if (used == sizeof buffer) used = 0;   // 异常长的行，丢掉重来
         }
-        if (start > 0)
-        {
-            memmove(buffer, buffer + start, used - start);
-            used -= start;
-        }
-        if (used == sizeof buffer) used = 0;   // 异常长的行，丢掉重来
+        close(fd);
+        if (wait_before_reconnect()) return NULL;
     }
-    close(fd);
-    return NULL;
 }
 
 static void stop_watching(void)
