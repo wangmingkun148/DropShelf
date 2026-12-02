@@ -101,6 +101,7 @@
 #define shelf_produced LOOK_NAME(shelf_produced)
 #define shelf_rebuild_actions LOOK_NAME(shelf_rebuild_actions)
 #define shelf_receive_paths_at LOOK_NAME(shelf_receive_paths_at)
+#define shelf_receive_remote_image_at LOOK_NAME(shelf_receive_remote_image_at)
 #define shelf_receive_text_at LOOK_NAME(shelf_receive_text_at)
 #define shelf_receive_texture_at LOOK_NAME(shelf_receive_texture_at)
 #define shelf_received LOOK_NAME(shelf_received)

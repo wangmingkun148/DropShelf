@@ -530,6 +530,146 @@ typedef struct PasteRead
     float x, y;
 } PasteRead;
 
+// 浏览器复制图像时，剪贴板里通常还有一段 text/html，<img src="…"> 里带着原图地址。
+// 取到地址就下载原图（保得住 webp/gif 的动画）；取不到就把剪贴板里这一帧存成 PNG。
+typedef struct PasteImage
+{
+    ShelfWindow *shelf;     // 持有引用
+    GdkTexture *texture;    // 持有引用
+    float x, y;
+} PasteImage;
+
+static const char *find_ignore_case(const char *text, const char *needle)
+{
+    size_t length = strlen(needle);
+    for (const char *cursor = text; *cursor; cursor++)
+        if (g_ascii_strncasecmp(cursor, needle, length) == 0) return cursor;
+    return NULL;
+}
+
+static char *html_image_url(const char *html)
+{
+    if (!html) return NULL;
+    const char *cursor = html;
+    while ((cursor = find_ignore_case(cursor, "<img")) != NULL)
+    {
+        const char *end = strchr(cursor, '>');
+        if (!end) return NULL;
+        const char *src = NULL, *src_end = NULL;
+        const char *at = cursor + 4;
+        while (at < end)
+        {
+            while (at < end && g_ascii_isspace(*at)) at++;
+            const char *name = at;
+            while (at < end && (g_ascii_isalnum(*at) || *at == '-' || *at == ':')) at++;
+            size_t name_length = (size_t)(at - name);
+            while (at < end && g_ascii_isspace(*at)) at++;
+            if (at >= end || *at != '=')
+            {
+                while (at < end && !g_ascii_isspace(*at)) at++;
+                continue;
+            }
+            at++;
+            while (at < end && g_ascii_isspace(*at)) at++;
+            char quote = 0;
+            if (at < end && (*at == '"' || *at == '\'')) quote = *at++;
+            src = at;
+            while (at < end && (quote ? *at != quote : !g_ascii_isspace(*at))) at++;
+            src_end = at;
+            if (name_length == 3 && g_ascii_strncasecmp(name, "src", 3) == 0) break;
+            src = NULL;
+            if (quote && at < end) at++;
+        }
+        if (src && src_end > src)
+        {
+            char *raw = g_strndup(src, (gsize)(src_end - src));
+            GString *clean = g_string_new(NULL);
+            for (char *part = raw; *part; part++)
+            {
+                if (strncmp(part, "&amp;", 5) == 0)
+                {
+                    g_string_append_c(clean, '&');
+                    part += 4;
+                }
+                else g_string_append_c(clean, *part);
+            }
+            g_free(raw);
+            char *url = g_string_free(clean, FALSE);
+            bool http = g_ascii_strncasecmp(url, "http://", 7) == 0 || g_ascii_strncasecmp(url, "https://", 8) == 0;
+            if (!http && g_str_has_prefix(url, "//"))
+            {
+                char *resolved = g_strconcat("https:", url, NULL);
+                g_free(url);
+                return resolved;
+            }
+            if (http) return url;
+            g_free(url);
+        }
+        cursor = end + 1;
+    }
+    return NULL;
+}
+
+static void paste_image_html_done(GObject *source, GAsyncResult *result, gpointer data)
+{
+    PasteImage *job = data;
+    GError *error = NULL;
+    const char *mime = NULL;
+    GInputStream *stream = gdk_clipboard_read_finish(GDK_CLIPBOARD(source), result, &mime, &error);
+    char *url = NULL;
+    if (stream)
+    {
+        GString *html = g_string_new(NULL);
+        char buffer[8192];
+        while (html->len < 256 * 1024)
+        {
+            gssize read = g_input_stream_read(stream, buffer, sizeof(buffer), NULL, &error);
+            if (read <= 0) break;
+            g_string_append_len(html, buffer, read);
+        }
+        url = html_image_url(html->str);
+        g_string_free(html, TRUE);
+        g_object_unref(stream);
+    }
+    if (error)
+    {
+        log_info(L"粘贴：读取剪贴板里的 HTML 失败：%hs", error->message);
+        g_error_free(error);
+    }
+    ShelfWindow *shelf = job->shelf;
+    job->shelf = NULL;
+    if (shelf && !shelf->closed && !shelf->closing)
+    {
+        if (url)
+        {
+            log_info(L"粘贴：从剪贴板 HTML 里找到图片地址 %hs，下载原图", url);
+            shelf_receive_remote_image_at(shelf, job->texture, url, job->x, job->y);
+        }
+        else shelf_receive_texture_at(shelf, job->texture, job->x, job->y);
+    }
+    if (shelf) shelf_window_release(shelf);
+    if (job->texture) g_object_unref(job->texture);
+    free(job);
+}
+
+static void paste_texture_with_html(GdkClipboard *clipboard, ShelfWindow *shelf, GdkTexture *texture, float x, float y)
+{
+    if (!texture) return;
+    GdkContentFormats *formats = clipboard ? gdk_clipboard_get_formats(clipboard) : NULL;
+    if (!formats || !gdk_content_formats_contain_mime_type(formats, "text/html"))
+    {
+        shelf_receive_texture_at(shelf, texture, x, y);
+        return;
+    }
+    PasteImage *job = xcalloc(1, sizeof(PasteImage));
+    job->shelf = shelf_window_retain(shelf);
+    job->texture = g_object_ref(texture);
+    job->x = x;
+    job->y = y;
+    static const char *const types[] = { "text/html", NULL };
+    gdk_clipboard_read_async(clipboard, types, G_PRIORITY_DEFAULT, NULL, paste_image_html_done, job);
+}
+
 static void paste_ready(GObject *source, GAsyncResult *result, gpointer data)
 {
     PasteRead *read = data;
@@ -608,7 +748,7 @@ static void paste_ready(GObject *source, GAsyncResult *result, gpointer data)
         }
     }
     else if (type == GDK_TYPE_TEXTURE)
-        shelf_receive_texture_at(shelf, g_value_get_object(value), read->x, read->y);
+        paste_texture_with_html(GDK_CLIPBOARD(source), shelf, g_value_get_object(value), read->x, read->y);
     else log_info(L"粘贴：剪贴板里的 %hs 不是能放上置物架的内容", g_type_name(type) ? g_type_name(type) : "未知类型");
     shelf_window_release(shelf);
     free(read);

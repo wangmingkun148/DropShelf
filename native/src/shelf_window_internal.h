@@ -529,6 +529,7 @@ ShelfTarget shelf_hit_test(ShelfWindow *shelf, float x, float y, int *row);
 void shelf_offer_convert(ShelfWindow *shelf, ShelfItem **items, int count);
 #else
 void shelf_receive_paths_at(ShelfWindow *shelf, const StrList *paths, float x, float y);
+void shelf_receive_remote_image_at(ShelfWindow *shelf, GdkTexture *texture, const char *uri, float x, float y);
 void shelf_receive_text_at(ShelfWindow *shelf, const wchar_t *text, float x, float y);
 void shelf_receive_texture_at(ShelfWindow *shelf, GdkTexture *texture, float x, float y);
 #endif
