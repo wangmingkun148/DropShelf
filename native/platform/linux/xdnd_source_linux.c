@@ -73,7 +73,6 @@ static struct
     RECT batch_rect;
     int batch_target_x, batch_target_y, batch_target_width, batch_target_height;
     int batch_point_x, batch_point_y;
-    uint32_t batch_time;
     // 光标底下停在哪；两次轮询之间不做别的。
     int dwell_pid;
     gint64 dwell_since;
@@ -773,7 +772,6 @@ static void source_finish(bool dropped)
         source.batch_target_y = source.target_y;
         source.batch_target_width = source.target_width;
         source.batch_target_height = source.target_height;
-        source.batch_time = source.time;
         source.batch_point_x = source.point_x;
         source.batch_point_y = source.point_y;
         if (!batching)
@@ -856,7 +854,8 @@ static gboolean source_batch_start(gpointer data)
     source.point_x = source.batch_point_x;
     source.point_y = source.batch_point_y;
     source.have_point = false;
-    source.time = source.batch_time;
+    // 上一批的时间早于这次重新拿 selection 的时间，接收方按它取数据会被拒；先用 0，真实时间由 source_request_time 补上。
+    source.time = XCB_CURRENT_TIME;
     source.entered = 0;
     source.waiting_finish = false;
     source.accepted = false;
