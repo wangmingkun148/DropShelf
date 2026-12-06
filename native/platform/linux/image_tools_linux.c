@@ -182,7 +182,8 @@ static long long probe_quality(void *context, int quality)
     g_free(probe->candidate);
     probe->candidate = encode_image(probe->image, quality, &probe->candidate_size);
     if (!probe->candidate) return -1;
-    if ((long long)probe->candidate_size <= probe->maximum)
+    long long size = (long long)probe->candidate_size;
+    if (size <= probe->maximum)
     {
         guchar *swap = probe->best;
         gsize swap_size = probe->best_size;
@@ -191,7 +192,7 @@ static long long probe_quality(void *context, int quality)
         probe->candidate = swap;
         probe->candidate_size = swap_size;
     }
-    return (long long)probe->candidate_size;
+    return size;
 }
 
 // 找出不超过上限的最高画质；最低画质仍然过大时按比例缩小后重试。和 Windows 版同样的策略。

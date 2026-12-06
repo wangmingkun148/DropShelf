@@ -698,12 +698,14 @@ void gfx_fill_rounded_radial(GfxRect rect, float radius, float center_x, float c
     cairo_t *cairo = current();
     if (!cairo || !stops || count <= 0 || rect.right <= rect.left) return;
     cairo_save(cairo);
+    cairo_matrix_t matrix;
+    cairo_get_matrix(cairo, &matrix);
     cairo_translate(cairo, center_x, center_y);
     cairo_scale(cairo, radius_x > 0 ? radius_x : 1, radius_y > 0 ? radius_y : 1);
     cairo_pattern_t *pattern = cairo_pattern_create_radial(0, 0, 0, 0, 0, 1);
     set_gradient_stops(pattern, stops, count);
     cairo_set_source(cairo, pattern);
-    cairo_translate(cairo, -center_x, -center_y);
+    cairo_set_matrix(cairo, &matrix);
     rounded_path_uniform(cairo, rect, radius);
     cairo_fill(cairo);
     cairo_pattern_destroy(pattern);
@@ -752,9 +754,9 @@ void gfx_stroke_rounded_open_top(GfxRect rect, float top, float bottom, Color co
     cairo_new_sub_path(cairo);
     cairo_move_to(cairo, inner.left, inner.top + top_radius);
     cairo_line_to(cairo, inner.left, inner.bottom - bottom_radius);
-    cairo_arc(cairo, inner.left + bottom_radius, inner.bottom - bottom_radius, bottom_radius, M_PI, 0.5 * M_PI);
+    cairo_arc_negative(cairo, inner.left + bottom_radius, inner.bottom - bottom_radius, bottom_radius, M_PI, 0.5 * M_PI);
     cairo_line_to(cairo, inner.right - bottom_radius, inner.bottom);
-    cairo_arc(cairo, inner.right - bottom_radius, inner.bottom - bottom_radius, bottom_radius, 0.5 * M_PI, 0);
+    cairo_arc_negative(cairo, inner.right - bottom_radius, inner.bottom - bottom_radius, bottom_radius, 0.5 * M_PI, 0);
     cairo_line_to(cairo, inner.right, inner.top + top_radius);
     set_color(cairo, color);
     cairo_set_line_width(cairo, width);
@@ -820,9 +822,9 @@ void gfx_fill_rounded_replace(GfxRect rect, float radius, GfxMatrix matrix, Colo
     cairo_t *cairo = current();
     if (!cairo) return;
     cairo_save(cairo);
+    apply_matrix(cairo, matrix);
     rounded_path_uniform(cairo, rect, radius);
     cairo_clip(cairo);
-    apply_matrix(cairo, matrix);
     cairo_set_operator(cairo, CAIRO_OPERATOR_SOURCE);
     set_color(cairo, color);
     cairo_paint(cairo);

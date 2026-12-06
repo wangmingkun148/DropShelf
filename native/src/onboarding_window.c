@@ -887,6 +887,7 @@ static void on_closed(UiWindow *closed, void *context)
     (void)closed;
     (void)context;
     bool was_watch_only = watch_only;
+    bool was_look_only = look_only;
     power_hold(&window, false);
     window = NULL;
     watch_only = look_only = false;
@@ -896,7 +897,7 @@ static void on_closed(UiWindow *closed, void *context)
     // 看过完整的引导，或者单独问过风格，以后都不再问风格；只问观察文件夹时不算。
     if (!was_watch_only) app_mark_look_asked();
     // 不管是选了、点了“不用了”还是跳过了引导，都算问过，以后不再单独问。
-    app_mark_folder_watch_asked();
+    if (!was_look_only) app_mark_folder_watch_asked();
 }
 
 static void on_close(void *context)
@@ -1014,6 +1015,8 @@ void onboarding_window_apply_look(void)
     if (!window) return;
     ui_window_set_backdrop(window, theme_is_cards() ? UI_BACKDROP_NONE : UI_BACKDROP_MICA);
     ui_window_set_icon(window, LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(theme_icon_resource())));
+    if (look_choice) ui_segmented_set_selected(look_choice, theme_look());
+    update_step_text();
     ui_window_invalidate(window);
 }
 

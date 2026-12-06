@@ -35,6 +35,7 @@ bool hotkey_service_register(HotkeyGesture gesture);
 
 // 暂停时注销快捷键，按键交给前台的程序；恢复时重新注册。
 void hotkey_service_set_paused(bool paused);
+void hotkey_service_set_recording(bool recording);
 
 // 处理窗口消息；是这个快捷键的 WM_HOTKEY 时返回 true。
 bool hotkey_service_handle_message(UINT message, WPARAM wparam);

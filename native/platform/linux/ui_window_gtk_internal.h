@@ -41,6 +41,7 @@ struct UiWindow
     bool move_button_seen;
     int move_blind_ticks;
     guint move_source;
+    guint caret_source;
     int move_offset_x, move_offset_y;
     bool layer_placed;
     GdkMonitor *layer_monitor;

@@ -595,6 +595,7 @@ wchar_t *wide_format_translate(const wchar_t *format);
 #define WM_XBUTTONUP 0x020Cu
 #define WM_MOUSEHWHEEL 0x020Eu
 #define WM_MOVING 0x0216u
+#define WM_EXITSIZEMOVE 0x0232u
 #define WM_CAPTURECHANGED 0x0215u
 #define WM_DPICHANGED 0x02E0u
 #define WM_ERASEBKGND 0x0014u

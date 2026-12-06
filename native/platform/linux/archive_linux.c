@@ -99,6 +99,8 @@ static bool add_tree(mz_zip_archive *zip, const char *disk, const char *entry, c
 }
 
 // 只把写完的压缩包改成正式名字，不覆盖别的任务刚建出的同名文件。
+static int rename_no_replace(const char *from, const char *to);
+
 static wchar_t *publish_archive(const char *temporary, const wchar_t *directory, const wchar_t *name)
 {
     for (int attempt = 0; attempt < 8; attempt++)
@@ -112,7 +114,11 @@ static wchar_t *publish_archive(const char *temporary, const wchar_t *directory,
         }
         int status = renameat2(AT_FDCWD, temporary, AT_FDCWD, target, RENAME_NOREPLACE);
         if (status != 0 && (errno == ENOSYS || errno == EINVAL || errno == EOPNOTSUPP))
+        {
             status = link(temporary, target);
+            if (status != 0 && (errno == EPERM || errno == EOPNOTSUPP))
+                status = rename_no_replace(temporary, target);
+        }
         int error = errno;
         free(target);
         if (status == 0) return path;
@@ -435,15 +441,19 @@ static int rename_no_replace(const char *from, const char *to)
 {
 #ifdef RENAME_NOREPLACE
     int result = renameat2(AT_FDCWD, from, AT_FDCWD, to, RENAME_NOREPLACE);
-    if (result == 0 || (errno != ENOSYS && errno != EINVAL)) return result;
+    if (result == 0 || (errno != ENOSYS && errno != EINVAL && errno != EOPNOTSUPP)) return result;
 #endif
+    // 文件系统没有 RENAME_NOREPLACE 时，至少让本程序的并发发布互斥。
+    static GMutex publish_lock;
+    g_mutex_lock(&publish_lock);
     struct stat info;
-    if (lstat(to, &info) == 0)
-    {
-        errno = EEXIST;
-        return -1;
-    }
-    return rename(from, to);
+    int fallback = -1;
+    if (lstat(to, &info) == 0) errno = EEXIST;
+    else if (errno == ENOENT) fallback = rename(from, to);
+    int error = errno;
+    g_mutex_unlock(&publish_lock);
+    errno = error;
+    return fallback;
 }
 
 static void extract(const wchar_t *source, const wchar_t *output_directory, bool seven_zip, QuickActionResult *result)

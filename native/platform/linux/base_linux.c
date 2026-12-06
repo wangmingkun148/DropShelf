@@ -485,6 +485,15 @@ static DWORD attributes_from_stat(const struct stat *information)
     return attributes;
 }
 
+static DWORD attributes_from_path_stat(const char *path, const struct stat *information)
+{
+    DWORD attributes = attributes_from_stat(information);
+    struct stat target;
+    if (S_ISLNK(information->st_mode) && stat(path, &target) == 0 && S_ISDIR(target.st_mode))
+        attributes |= FILE_ATTRIBUTE_DIRECTORY;
+    return attributes;
+}
+
 static DWORD attributes_of_path(LPCWSTR path)
 {
     char *bytes = path_bytes(path);
@@ -495,9 +504,10 @@ static DWORD attributes_of_path(LPCWSTR path)
         set_error_from_errno();
         return INVALID_FILE_ATTRIBUTES;
     }
+    DWORD attributes = attributes_from_path_stat(bytes, &information);
     free(bytes);
     SetLastError(ERROR_SUCCESS);
-    return attributes_from_stat(&information);
+    return attributes;
 }
 
 DWORD GetFileAttributesW(LPCWSTR path)
@@ -520,9 +530,9 @@ BOOL GetFileAttributesExW(LPCWSTR path, GET_FILEEX_INFO_LEVELS level, void *info
         set_error_from_errno();
         return FALSE;
     }
-    free(bytes);
     WIN32_FILE_ATTRIBUTE_DATA *data = information;
-    data->dwFileAttributes = attributes_from_stat(&status);
+    data->dwFileAttributes = attributes_from_path_stat(bytes, &status);
+    free(bytes);
     filetime_from_timespec(&status.st_ctim, &data->ftCreationTime);
     filetime_from_timespec(&status.st_atim, &data->ftLastAccessTime);
     filetime_from_timespec(&status.st_mtim, &data->ftLastWriteTime);
@@ -624,7 +634,7 @@ static HANDLE find_first(LPCWSTR pattern, WIN32_FIND_DATAW *data)
     HANDLE handle = FindNextFileW(state, data) ? (HANDLE)state : INVALID_HANDLE_VALUE;
     if (handle == INVALID_HANDLE_VALUE)
     {
-        SetLastError(ERROR_NO_MORE_FILES);
+        SetLastError(ERROR_FILE_NOT_FOUND);
         closedir(opened);
         free(directory_bytes);
         free(pattern_bytes);
@@ -1501,11 +1511,10 @@ BOOL InitOnceExecuteOnce(INIT_ONCE *once, BOOL (*function)(PINIT_ONCE once, void
 {
     if (!once || !function) return FALSE;
     pthread_mutex_lock(&once->mutex);
-    bool call = !once->done;
-    if (call) once->done = true;
+    if (!once->done) once->done = function(once, parameter, context);
+    BOOL done = once->done;
     pthread_mutex_unlock(&once->mutex);
-    if (call) function(once, parameter, context);
-    return TRUE;
+    return done;
 }
 
 DWORD GetTempPathW(DWORD length, LPWSTR buffer)

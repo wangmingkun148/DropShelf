@@ -2,6 +2,7 @@
 #pragma once
 
 #include "base.h"
+#include "json.h"
 
 // 从 hyprctl -j activewindow 的回复里取应用标识；没有活动的窗口时返回 NULL。
 wchar_t *foreground_active_class(const wchar_t *json);
@@ -19,4 +20,4 @@ wchar_t *foreground_active_name(void);
 void foreground_clients_apps(const wchar_t *json, StrList *names);
 
 // 光标下（可能叠着好几个）窗口的应用标识。
-void foreground_clients_at(const wchar_t *json, int x, int y, StrList *classes);
+void foreground_clients_at(const wchar_t *json, const JsonValue *monitors, int x, int y, StrList *classes);

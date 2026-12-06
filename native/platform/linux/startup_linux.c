@@ -63,7 +63,7 @@ bool startup_set_enabled(bool enabled)
     if (!path) return false;
     if (!enabled)
     {
-        bool removed = io_delete_file(path);
+        bool removed = io_delete_file(path) || GetLastError() == ERROR_FILE_NOT_FOUND;
         free(path);
         if (removed) return true;
         log_error(L"删除开机启动文件失败");

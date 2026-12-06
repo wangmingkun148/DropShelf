@@ -110,7 +110,12 @@ bool directory_delete_tree(const wchar_t *path)
 {
     DWORD attributes = io_get_attributes(path);
     if (attributes == INVALID_FILE_ATTRIBUTES) return true;
-    if (!(attributes & FILE_ATTRIBUTE_DIRECTORY))
+    bool directory = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+#ifndef _WIN32
+    if (directory && (attributes & FILE_ATTRIBUTE_REPARSE_POINT) && path_is_link(path))
+        return io_delete_file(path) != 0;
+#endif
+    if (!directory)
     {
         if (attributes & FILE_ATTRIBUTE_READONLY)
             io_set_attributes(path, attributes & ~FILE_ATTRIBUTE_READONLY);

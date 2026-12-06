@@ -596,6 +596,7 @@ void shelf_split_off_from_menu(ShelfWindow *shelf, ShelfItem **items, int count)
 // 按住标题栏（或空置物架）拖动窗口，松开后才返回；途中拖到别的置物架上停一下再松手就合并进去。
 void shelf_move_by_hand(ShelfWindow *shelf);
 void shelf_merge_on_moved(ShelfWindow *shelf);
+void shelf_merge_finish_move(ShelfWindow *shelf);
 void shelf_merge_on_dwell(ShelfWindow *shelf);
 void shelf_update_merge_pulse(ShelfWindow *shelf);
 void shelf_reset_merge_charge(ShelfWindow *shelf);

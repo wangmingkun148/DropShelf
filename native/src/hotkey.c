@@ -218,6 +218,8 @@ static void (*service_pressed)(void);
 static HotkeyGesture service_current;
 static bool service_registered;
 static bool service_paused;
+static bool service_blocked;
+static bool service_recording;
 
 static void service_unregister(void)
 {
@@ -249,18 +251,31 @@ bool hotkey_service_register(HotkeyGesture gesture)
     return service_registered;
 }
 
-void hotkey_service_set_paused(bool paused)
+static void service_update_pause(void)
 {
+    bool paused = service_blocked || service_recording;
     if (paused == service_paused) return;
     service_paused = paused;
     if (paused) service_unregister();
     else hotkey_service_register(service_current);
 }
 
+void hotkey_service_set_paused(bool paused)
+{
+    service_blocked = paused;
+    service_update_pause();
+}
+
+void hotkey_service_set_recording(bool recording)
+{
+    service_recording = recording;
+    service_update_pause();
+}
+
 bool hotkey_service_handle_message(UINT message, WPARAM wparam)
 {
     if (message != WM_HOTKEY || wparam != HOTKEY_ID) return false;
-    if (service_pressed) service_pressed();
+    if (service_registered && !service_paused && service_pressed) service_pressed();
     return true;
 }
 

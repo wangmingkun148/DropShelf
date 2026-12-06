@@ -681,19 +681,14 @@ static void merge_into(ShelfWindow *shelf, ShelfWindow *target)
     shelf_window_close_animated(shelf);
 }
 
-void shelf_move_by_hand(ShelfWindow *shelf)
+void shelf_merge_finish_move(ShelfWindow *shelf)
 {
-    // 有东西的置物架拖到另一个置物架上松手就合并：移动途中留意光标下面是不是别的置物架。
-    ShelfModel *model = shelf->model;
-    shelf->merge_watch = model->count > 0 && !model->busy && !shelf->dragging_out && !shelf->closing;
-    shelf_window_retain(shelf);
-    ui_window_begin_move(shelf->ui);
+    if (!shelf->merge_watch) return;
     shelf->merge_watch = false;
     if (shelf->closed)
     {
         set_merge_candidate(shelf, NULL);
         set_reference(&shelf->merge_target, NULL);
-        shelf_window_release(shelf);
         return;
     }
     // 松手时还在那个置物架上、并且已经停够了就合并：对方收起放置区域，这边不恢复原样，直接带着变淡的样子并过去。
@@ -712,7 +707,21 @@ void shelf_move_by_hand(ShelfWindow *shelf)
     }
     else set_merge_target(shelf, NULL);
     set_merge_candidate(shelf, NULL);
+}
+
+void shelf_move_by_hand(ShelfWindow *shelf)
+{
+    // 有东西的置物架拖到另一个置物架上松手就合并：移动途中留意光标下面是不是别的置物架。
+    ShelfModel *model = shelf->model;
+    shelf->merge_watch = model->count > 0 && !model->busy && !shelf->dragging_out && !shelf->closing;
+#ifdef _WIN32
+    shelf_window_retain(shelf);
+#endif
+    ui_window_begin_move(shelf->ui);
+#ifdef _WIN32
+    shelf_merge_finish_move(shelf);
     shelf_window_release(shelf);
+#endif
 }
 
 void shelf_merge_forget(ShelfWindow *shelf)

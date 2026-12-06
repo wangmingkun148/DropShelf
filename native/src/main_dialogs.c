@@ -137,6 +137,7 @@ static void show_overlay(DialogKind kind, bool animate)
     Overlay *overlay = overlays[kind];
     open_kind = kind;
     overlay->base.hidden = false;
+    overlay->base.hit_through = false;
     overlay->closing = false;
     if (animate && anim_enabled())
     {
@@ -398,7 +399,7 @@ static void on_browse_folder(void *context)
     (void)context;
     wchar_t *current = wcs_trim_dup(ui_textbox_text(editor.folder));
     wchar_t *folder = file_dialog_folder(ui_window_handle(main_shell.window), S(STR_ChooseTargetFolder), path_is_directory(current) ? current : NULL);
-    if (folder)
+    if (folder && editor.folder && open_kind == DIALOG_EDITOR)
     {
         ui_textbox_set_text(editor.folder, folder);
         editor_refresh();
@@ -413,7 +414,7 @@ static void on_browse_program(void *context)
     wchar_t *current = trimmed_program();
     wchar_t *directory = path_exists(current) ? path_directory(current) : NULL;
     wchar_t *program = file_dialog_open(ui_window_handle(main_shell.window), S(STR_ChooseProgram), S(STR_ProgramFilter), directory);
-    if (program)
+    if (program && editor.program && open_kind == DIALOG_EDITOR)
     {
         ui_textbox_set_text(editor.program, program);
         editor_refresh();

@@ -19,13 +19,13 @@ typedef struct Task
 static GThreadPool *pool;
 static GThreadPool *imaging_pool;
 static GThreadPool *long_imaging_pool;
-static gboolean shutting_down;
+static gint shutting_down;
 static void discard_delayed_posts(void);
 
 static gboolean deliver(gpointer data)
 {
     Task *task = data;
-    if (!shutting_down && task->done) task->done(task->data);
+    if (!g_atomic_int_get(&shutting_down) && task->done) task->done(task->data);
     free(task);
     return G_SOURCE_REMOVE;
 }
@@ -34,6 +34,11 @@ static void run_work(gpointer data, gpointer user_data)
 {
     (void)user_data;
     Task *task = data;
+    if (g_atomic_int_get(&shutting_down))
+    {
+        free(task);
+        return;
+    }
     if (task->work) task->work(task->data);
     g_idle_add(deliver, task);
 }
@@ -41,7 +46,7 @@ static void run_work(gpointer data, gpointer user_data)
 static GThreadPool *make_pool(int threads)
 {
     GError *error = NULL;
-    GThreadPool *created = g_thread_pool_new(run_work, NULL, threads, FALSE, &error);
+    GThreadPool *created = g_thread_pool_new_full(run_work, NULL, free, threads, FALSE, &error);
     if (!created)
     {
         if (error) g_error_free(error);
@@ -53,7 +58,7 @@ static GThreadPool *make_pool(int threads)
 bool task_initialize(void)
 {
     if (pool) return true;
-    shutting_down = false;
+    g_atomic_int_set(&shutting_down, false);
     int processors = (int)g_get_num_processors();
     int threads = processors < 2 ? 2 : processors > 4 ? 4 : processors;
     pool = make_pool(threads);
@@ -65,7 +70,7 @@ bool task_initialize(void)
 
 void task_shutdown(void)
 {
-    shutting_down = true;
+    g_atomic_int_set(&shutting_down, true);
     // 还没到点的 task_delay 连同数据一起收掉，退出后它们不会再有人处理。
     discard_delayed_posts();
     GThreadPool *pools[] = { pool, imaging_pool, long_imaging_pool };
@@ -73,7 +78,7 @@ void task_shutdown(void)
     for (size_t index = 0; index < sizeof(pools) / sizeof(pools[0]); index++)
     {
         if (!pools[index]) continue;
-        g_thread_pool_free(pools[index], FALSE, TRUE);
+        g_thread_pool_free(pools[index], TRUE, TRUE);
     }
 }
 
@@ -145,7 +150,7 @@ static gboolean call_posted(gpointer data)
         posted->source = 0;
         forget_delayed_post(posted);
     }
-    if (!shutting_down) posted->done(posted->data);
+    if (!g_atomic_int_get(&shutting_down)) posted->done(posted->data);
     free(posted);
     return G_SOURCE_REMOVE;
 }
@@ -160,7 +165,7 @@ void task_post(TaskDone done, void *data)
 
 void task_delay(unsigned milliseconds, TaskDone done, void *data)
 {
-    if (!done || shutting_down) return;
+    if (!done || g_atomic_int_get(&shutting_down)) return;
     Posted *posted = xalloc(sizeof(Posted));
     *posted = (Posted){ .done = done, .data = data };
     posted->source = g_timeout_add(milliseconds ? milliseconds : 1, call_posted, posted);

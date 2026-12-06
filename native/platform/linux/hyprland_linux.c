@@ -276,6 +276,36 @@ static bool parse_client_rect(const JsonValue *value, RECT *rect)
     return true;
 }
 
+JsonValue *hyprland_read_monitor_state(void)
+{
+    char *reply = hyprland_request("j/monitors");
+    if (!reply) return NULL;
+    wchar_t *text = wide_from_utf8(reply, strlen(reply));
+    free(reply);
+    JsonValue *monitors = text ? json_parse(text, 0) : NULL;
+    free(text);
+    return monitors;
+}
+
+bool hyprland_workspace_visible(const JsonValue *client, const JsonValue *monitors)
+{
+    if (!monitors || monitors->type != JSON_ARRAY) return true;
+    const JsonValue *id = json_get(json_get(client, L"workspace"), L"id");
+    bool have_workspace = false;
+    const wchar_t *const workspace_keys[] = { L"activeWorkspace", L"specialWorkspace" };
+    for (int index = 0; index < monitors->count; index++)
+    {
+        for (int key = 0; key < (int)ARRAYSIZE(workspace_keys); key++)
+        {
+            const JsonValue *workspace = json_get(json_get(monitors->items[index], workspace_keys[key]), L"id");
+            if (!workspace || workspace->type != JSON_NUMBER || workspace->number == 0) continue;
+            have_workspace = true;
+            if (id && id->type == JSON_NUMBER && workspace->number == id->number) return true;
+        }
+    }
+    return !have_workspace;
+}
+
 bool hyprland_client_at(int x, int y, HyprClientAt *out)
 {
     if (!out) return false;
@@ -283,24 +313,15 @@ bool hyprland_client_at(int x, int y, HyprClientAt *out)
     if (!hyprland_available()) return false;
     char *clients_text = hyprland_request("j/clients");
     if (!clients_text) return false;
-    char *workspace_text = hyprland_request("j/activeworkspace");
-    size_t clients_length = strlen(clients_text);
-    size_t workspace_length = workspace_text ? strlen(workspace_text) : 0;
-    wchar_t *clients_wide = wide_from_utf8(clients_text, clients_length);
-    wchar_t *workspace_wide = workspace_text ? wide_from_utf8(workspace_text, workspace_length) : NULL;
+    wchar_t *clients_wide = wide_from_utf8(clients_text, strlen(clients_text));
     free(clients_text);
-    free(workspace_text);
     JsonValue *clients = clients_wide ? json_parse(clients_wide, 0) : NULL;
-    JsonValue *workspace = workspace_wide ? json_parse(workspace_wide, 0) : NULL;
     free(clients_wide);
-    free(workspace_wide);
+    JsonValue *monitors = hyprland_read_monitor_state();
     bool result = false;
     if (clients && clients->type == JSON_ARRAY)
     {
         // 别的虚拟桌面上的窗口在 X 那边照样存在，得按当前工作区筛一遍。
-        int active = -1;
-        const JsonValue *id = workspace && workspace->type == JSON_OBJECT ? json_get(workspace, L"id") : NULL;
-        if (id && id->type == JSON_NUMBER) active = (int)lround(id->number);
         int best_focus = 0;
         for (int index = 0; index < clients->count; index++)
         {
@@ -310,10 +331,7 @@ bool hyprland_client_at(int x, int y, HyprClientAt *out)
             const JsonValue *hidden = json_get(client, L"hidden");
             if (mapped && mapped->type == JSON_BOOL && !mapped->boolean) continue;
             if (hidden && hidden->type == JSON_BOOL && hidden->boolean) continue;
-            const JsonValue *space = json_get(client, L"workspace");
-            const JsonValue *space_id = space && space->type == JSON_OBJECT ? json_get(space, L"id") : NULL;
-            if (active >= 0 && (!space_id || space_id->type != JSON_NUMBER || (int)lround(space_id->number) != active))
-                continue;
+            if (!hyprland_workspace_visible(client, monitors)) continue;
             RECT rect;
             if (!parse_client_rect(client, &rect)) continue;
             if (x < rect.left || y < rect.top || x >= rect.right || y >= rect.bottom) continue;
@@ -339,7 +357,7 @@ bool hyprland_client_at(int x, int y, HyprClientAt *out)
         }
     }
     if (clients) json_free(clients);
-    if (workspace) json_free(workspace);
+    json_free(monitors);
     return result;
 }
 

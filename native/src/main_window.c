@@ -35,6 +35,7 @@ static UiElement *minimize_button, *maximize_button, *close_button;
 static UiElement *status_element;
 static GfxImage *app_icon;
 static int rebuild_page = PAGE_OVERVIEW;   // 换风格重建时回到这一页
+static bool building_content;
 static bool side_panel_wanted;
 static bool side_panel_pending;     // 排版时发现要切换状态栏，下一帧再切
 static float last_viewport;
@@ -614,6 +615,8 @@ static const UiElementType key_cap_type = { key_cap_measure, NULL, key_cap_paint
 
 static void refresh_side_panel(void)
 {
+    if (!panel_title_label || !panel_body_label || !panel_keys ||
+        !panel_ways[0] || !panel_ways[1] || !panel_ways[2]) return;
     const AppSettings *settings = app_settings();
     bool healthy = app_is_gesture_running();
     ui_label_set_text(panel_title_label, UI_STR(healthy ? STR_PanelReady : STR_StatusGestureFailed));
@@ -1061,6 +1064,9 @@ static void forget_content(void)
     side_panel_wanted = side_panel_pending = false;
     last_viewport = 0;
     memset(&panel, 0, sizeof(panel));
+    panel_main = panel_icon = panel_title_label = panel_body_label = NULL;
+    panel_keys = panel_back = panel_name = NULL;
+    memset(panel_ways, 0, sizeof(panel_ways));
 }
 
 static void on_closed(UiWindow *closed, void *context)
@@ -1087,7 +1093,7 @@ static void on_history_changed(void *context)
 static void on_language_changed(void *context)
 {
     (void)context;
-    if (!main_shell.window) return;
+    if (!main_shell.window || building_content) return;
     main_window_refresh();
     fan_refresh(false);
 }
@@ -1096,7 +1102,7 @@ static void on_language_changed(void *context)
 
 void main_window_refresh(void)
 {
-    if (!main_shell.window) return;
+    if (!main_shell.window || building_content) return;
     refresh_status();
     refresh_side_panel();
     pages_refresh();
@@ -1164,7 +1170,9 @@ static void populate(int page)
         app_icon = gfx_image_from_icon(icon);
         if (icon) DestroyIcon(icon);
     }
+    building_content = true;
     ui_window_set_root(main_shell.window, build_root());
+    building_content = false;
     ui_window_set_maximize_button(main_shell.window, maximize_button);
     main_window_refresh();
     fan_refresh(false);

@@ -234,7 +234,7 @@ static void on_shutdown(GApplication *app, gpointer data)
 static gboolean on_terminate(gpointer data)
 {
     (void)data;
-    g_application_quit(G_APPLICATION(application));
+    app_exit();
     return G_SOURCE_CONTINUE;
 }
 

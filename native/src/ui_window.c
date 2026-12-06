@@ -835,6 +835,7 @@ static LRESULT handle_message(UiWindow *window, HWND handle, UINT message, WPARA
         case WM_ACTIVATE:
             window->active = LOWORD(wparam) != WA_INACTIVE;
             if (window->active) apply_appearance(window, false);
+            else ui_window_set_focus(window, NULL);
             ui_window_repaint(window);
             if (window->options.activated)
                 window->options.activated(window, window->options.context, window->active);
@@ -1296,6 +1297,29 @@ void ui_window_close(UiWindow *window)
 void ui_close_all_windows(void)
 {
     while (windows) DestroyWindow(windows->handle);
+}
+
+#define CARET_TIMER 0xD501
+
+static void CALLBACK repaint_caret(HWND handle, UINT message, UINT_PTR id, DWORD tick)
+{
+    (void)message;
+    (void)id;
+    (void)tick;
+    UiWindow *window = (UiWindow *)GetWindowLongPtrW(handle, GWLP_USERDATA);
+    if (window && window->focused) ui_window_repaint(window);
+}
+
+void ui_window_set_caret_blink(UiWindow *window, unsigned milliseconds)
+{
+    if (!window || !window->handle) return;
+    if (milliseconds) SetTimer(window->handle, CARET_TIMER, milliseconds, repaint_caret);
+    else KillTimer(window->handle, CARET_TIMER);
+}
+
+float ui_window_pixel_scale(UiWindow *window)
+{
+    return ui_window_scale(window);
 }
 
 float ui_window_scale(UiWindow *window)

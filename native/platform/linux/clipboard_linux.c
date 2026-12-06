@@ -37,24 +37,31 @@ typedef struct TextRead
     guint timeout;
     char *text;
     bool done;                  // 回调已经回来（个别实现会同步完成，这时不用再跑主循环）
+    int refs;
     bool abandoned;             // 等超时了，回调晚到就自己收尾
 } TextRead;
+
+static void text_read_unref(TextRead *read)
+{
+    if (--read->refs != 0) return;
+    g_main_loop_unref(read->loop);
+    g_object_unref(read->cancel);
+    g_free(read->text);
+    g_free(read);
+}
 
 static void text_ready(GObject *source, GAsyncResult *result, gpointer data)
 {
     TextRead *read = data;
     char *text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(source), result, NULL);
-    if (read->abandoned)
+    if (read->abandoned) g_free(text);
+    else
     {
-        // 调用方已经等超时走了，TextRead 交给回调释放。
-        g_free(text);
-        g_object_unref(read->cancel);
-        g_free(read);
-        return;
+        read->text = text;
+        read->done = true;
+        g_main_loop_quit(read->loop);
     }
-    read->text = text;
-    read->done = true;
-    g_main_loop_quit(read->loop);
+    text_read_unref(read);
 }
 
 static gboolean text_read_timeout(gpointer data)
@@ -73,6 +80,7 @@ wchar_t *clipboard_get_text(void)
     GdkClipboard *clipboard = system_clipboard();
     if (!clipboard) return NULL;
     TextRead *read = g_new0(TextRead, 1);
+    read->refs = 2;
     read->loop = g_main_loop_new(NULL, FALSE);
     read->cancel = g_cancellable_new();
     gdk_clipboard_read_text_async(clipboard, read->cancel, text_ready, read);
@@ -82,18 +90,8 @@ wchar_t *clipboard_get_text(void)
         g_main_loop_run(read->loop);
     }
     if (read->timeout) g_source_remove(read->timeout);
-    g_main_loop_unref(read->loop);
-    read->loop = NULL;
-    if (read->abandoned) return NULL;
-    g_object_unref(read->cancel);
-    if (!read->text)
-    {
-        g_free(read);
-        return NULL;
-    }
-    wchar_t *wide = wide_from_utf8(read->text, strlen(read->text));
-    g_free(read->text);
-    g_free(read);
+    wchar_t *wide = read->text ? wide_from_utf8(read->text, strlen(read->text)) : NULL;
+    text_read_unref(read);
     return wide;
 }
 

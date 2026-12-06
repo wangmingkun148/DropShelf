@@ -12,6 +12,7 @@
 
 #ifdef _WIN32
 #include <shellapi.h>
+#include <shellscalingapi.h>
 #endif
 #include <stdlib.h>
 #include <string.h>
@@ -358,11 +359,42 @@ static UiElement *build_content(void)
     return content;
 }
 
+static bool on_key(UiWindow *about, void *context, unsigned key)
+{
+    (void)context;
+    if (key != VK_ESCAPE) return false;
+    ui_window_close(about);
+    return true;
+}
+
+static void reload_icon(void)
+{
+    gfx_image_release(icon);
+    icon = NULL;
+#ifdef _WIN32
+    HICON large = LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(theme_icon_resource()), IMAGE_ICON, 96, 96, 0);
+    if (large)
+    {
+        icon = gfx_image_from_icon(large);
+        DestroyIcon(large);
+    }
+#endif
+}
+
+static int fit_to_work_area(int position, int start, int end, int size)
+{
+    int last = end - size;
+    if (last < start || position < start) return start;
+    return position > last ? last : position;
+}
+
 static void on_closed(UiWindow *closed, void *context)
 {
     (void)closed;
     (void)context;
     window = NULL;
+    gfx_image_release(icon);
+    icon = NULL;
     content = close_button = version_line = NULL;
     update_description = update_button = uninstall_description = uninstall_button = NULL;
     // 关掉之后主窗口又能操作了。
@@ -409,22 +441,15 @@ void about_window_show(HWND owner)
     options.icon = NULL;
 #endif
     options.closed = on_closed;
+    options.key = on_key;
     window = ui_window_create(&options);
     if (!window) return;
 #ifdef _WIN32
     // 不在任务栏里另占一格，跟着主窗口。
     HWND handle = ui_window_handle(window);
     if (owner) SetWindowLongPtrW(handle, GWLP_HWNDPARENT, (LONG_PTR)owner);
-    if (!icon)
-    {
-        HICON large = LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(theme_icon_resource()), IMAGE_ICON, 96, 96, 0);
-        icon = gfx_image_from_icon(large);
-        if (large) DestroyIcon(large);
-    }
-#else
-    // Linux 的图标跟着 .desktop 的 app id 走，窗口里不另外画。
-    (void)owner;
 #endif
+    reload_icon();
     UiElement *root = ui_element_new(&root_type, sizeof(UiElement));
     ui_add(root, build_content());
     close_button = ui_button(UI_BUTTON_CAPTION_CLOSE, UI_LIT(L"\xE711"), on_close, NULL);
@@ -438,13 +463,25 @@ void about_window_show(HWND owner)
     // 高度按内容自适应，居中显示在主窗口上方。
     float height = ui_measure(root, WINDOW_WIDTH).height;
     RECT anchor;
-    float scale = ui_window_scale(window);
-    if (owner && GetWindowRect(owner, &anchor))
+    POINT center = {0};
+    bool has_owner_rect = owner && GetWindowRect(owner, &anchor);
+    if (has_owner_rect)
+        center = (POINT){ (anchor.left + anchor.right) / 2, (anchor.top + anchor.bottom) / 2 };
+    else
+        GetCursorPos(&center);
+    HMONITOR monitor = MonitorFromPoint(center, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info = { .cbSize = sizeof(info) };
+    if (GetMonitorInfoW(monitor, &info))
     {
+        if (!has_owner_rect)
+            center = (POINT){ (info.rcWork.left + info.rcWork.right) / 2, (info.rcWork.top + info.rcWork.bottom) / 2 };
+        UINT dpi = 96, dpi_y = 96;
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpi, &dpi_y);
+        float scale = dpi / 96.0f;
         int width_pixels = (int)(WINDOW_WIDTH * scale);
         int height_pixels = (int)(height * scale);
-        int x = anchor.left + (anchor.right - anchor.left - width_pixels) / 2;
-        int y = anchor.top + (anchor.bottom - anchor.top - height_pixels) / 2;
+        int x = fit_to_work_area(center.x - width_pixels / 2, info.rcWork.left, info.rcWork.right, width_pixels);
+        int y = fit_to_work_area(center.y - height_pixels / 2, info.rcWork.top, info.rcWork.bottom, height_pixels);
         ui_window_place(window, x, y, WINDOW_WIDTH, height);
     }
     else
@@ -468,5 +505,6 @@ void about_window_apply_look(void)
     if (!window) return;
     ui_window_set_backdrop(window, theme_is_cards() ? UI_BACKDROP_NONE : UI_BACKDROP_MICA);
     ui_window_set_icon(window, LoadIconW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(theme_icon_resource())));
+    reload_icon();
     ui_window_invalidate(window);
 }

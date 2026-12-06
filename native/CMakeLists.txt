@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
 # 版本号修改需同步更新 app.manifest、installer/*.iss、linux/PKGBUILD 与 metainfo.xml。
-project(DropShelf VERSION 3.2.7 LANGUAGES C CXX RC)
+project(DropShelf VERSION 3.2.8 LANGUAGES C CXX RC)
 
 if(NOT MSVC)
     message(FATAL_ERROR "DropShelf 只支持用 MSVC 编译")

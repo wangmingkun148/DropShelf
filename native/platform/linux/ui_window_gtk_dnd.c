@@ -26,7 +26,7 @@ static void release_drag_icon_label(UiWindow *window);
 
 static GdkDragAction drop_enter_motion(UiWindow *window, GdkDrop *drop, double x, double y, bool enter)
 {
-    if (!window->drop_handler) return 0;
+    if (!window->drop_handler || !drop) return 0;
     GdkDragAction action = gdk_drop_get_actions(drop);
     if (!(action & (GDK_ACTION_COPY | GDK_ACTION_MOVE))) action = GDK_ACTION_COPY | GDK_ACTION_MOVE;
     if (!window->drop_handler(window, window->drop_context, enter ? UI_DROP_ENTER : UI_DROP_MOTION, drop, NULL, x, y, &action))
@@ -71,8 +71,10 @@ static gboolean on_drop(GtkDropTarget *target, const GValue *value, double x, do
     log_info(L"GTK 拖放：在（%g, %g）松开，数据是 %hs", x, y,
         type != G_TYPE_INVALID && g_type_name(type) ? g_type_name(type) : "无");
     if (!window->drop_handler || window->destroyed) return FALSE;
-    GdkDragAction action = gdk_drop_get_actions(gtk_drop_target_get_current_drop(target));
-    bool accepted = window->drop_handler(window, window->drop_context, UI_DROP_DROP, gtk_drop_target_get_current_drop(target), value, x, y, &action);
+    GdkDrop *drop = gtk_drop_target_get_current_drop(target);
+    if (!drop) return FALSE;
+    GdkDragAction action = gdk_drop_get_actions(drop);
+    bool accepted = window->drop_handler(window, window->drop_context, UI_DROP_DROP, drop, value, x, y, &action);
     log_info(L"GTK 拖放：松开结果 %ls", accepted ? L"已接收" : L"未接收");
     return accepted;
 }

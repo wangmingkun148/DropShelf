@@ -83,6 +83,7 @@ static bool is_candidate(const wchar_t *name)
 typedef struct Watch
 {
     wchar_t *folder;
+    GHashTable *known_names;
     int watch_descriptor;       // inotify 的 wd；-1 表示还没观察（文件夹不存在）
     bool reported;
     ULONGLONG retry_at;
@@ -459,6 +460,7 @@ static void close_watch(int inotify, Watch *watch)
 {
     if (watch->watch_descriptor >= 0 && inotify >= 0) inotify_rm_watch(inotify, watch->watch_descriptor);
     watch->watch_descriptor = -1;
+    g_clear_pointer(&watch->known_names, g_hash_table_unref);
 }
 
 static void fail_watch(Watch *watch, int error)
@@ -471,6 +473,19 @@ static void fail_watch(Watch *watch, int error)
     watch->retry_at = GetTickCount64() + RETRY_INTERVAL;
 }
 
+static GHashTable *folder_names(const char *path)
+{
+    GHashTable *names = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    GDir *directory = g_dir_open(path, 0, NULL);
+    if (directory)
+    {
+        const char *name;
+        while ((name = g_dir_read_name(directory))) g_hash_table_add(names, g_strdup(name));
+        g_dir_close(directory);
+    }
+    return names;
+}
+
 static void open_watch(int inotify, Watch *watch)
 {
     char *path = utf8_from_wide(watch->folder, NULL);
@@ -480,13 +495,15 @@ static void open_watch(int inotify, Watch *watch)
         return;
     }
     int descriptor = inotify_add_watch(inotify, path,
-        IN_CREATE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE | IN_CLOSE_WRITE | IN_ONLYDIR);
-    free(path);
+        IN_CREATE | IN_MOVED_TO | IN_MOVED_FROM | IN_DELETE | IN_DELETE_SELF | IN_MOVE_SELF | IN_ONLYDIR);
     if (descriptor < 0)
     {
         fail_watch(watch, errno);
+        free(path);
         return;
     }
+    watch->known_names = folder_names(path);
+    free(path);
     if (watch->reported) log_info(L"开始观察文件夹：%ls", watch->folder);
     watch->reported = false;
     watch->watch_descriptor = descriptor;
@@ -495,19 +512,21 @@ static void open_watch(int inotify, Watch *watch)
 // 通知太多、系统没来得及记下时，把最近建的补上。
 static void rescan(WatchState *state, Watch *watch, ULONGLONG now)
 {
-    (void)now;
-    if (!path_is_directory(watch->folder)) return;
+    if (!watch->known_names || !path_is_directory(watch->folder)) return;
     char *folder = utf8_from_wide(watch->folder, NULL);
     if (!folder) return;
     struct timespec current;
     clock_gettime(CLOCK_REALTIME, &current);
     long long limit = (long long)current.tv_sec - RESCAN_WINDOW;
-    GDir *directory = g_dir_open(folder, 0, NULL);
+    GHashTable *names = folder_names(folder);
     free(folder);
-    if (!directory) return;
-    const char *name = NULL;
-    while ((name = g_dir_read_name(directory)))
+    GHashTableIter entries;
+    gpointer key;
+    g_hash_table_iter_init(&entries, names);
+    while (g_hash_table_iter_next(&entries, &key, NULL))
     {
+        const char *name = key;
+        if (g_hash_table_contains(watch->known_names, name)) continue;
         wchar_t *wide = wide_from_utf8(name, strlen(name));
         if (!wide) continue;
         wchar_t *path = path_join(watch->folder, wide);
@@ -515,11 +534,12 @@ static void rescan(WatchState *state, Watch *watch, ULONGLONG now)
         char *narrow = utf8_from_wide(path, NULL);
         struct stat data;
         if (narrow && stat(narrow, &data) == 0 && (long long)data.st_mtim.tv_sec >= limit)
-            consider(state, path, GetTickCount64());
+            consider(state, path, now);
         free(narrow);
         free(path);
     }
-    g_dir_close(directory);
+    g_hash_table_unref(watch->known_names);
+    watch->known_names = names;
 }
 
 // 界面线程改了要观察的文件夹列表。
@@ -611,7 +631,7 @@ static bool take_move(WatchState *state, int descriptor, unsigned cookie, MoveRe
     return false;
 }
 
-static void handle_event(WatchState *state, const struct inotify_event *event, ULONGLONG now)
+static void handle_event(WatchState *state, int inotify, const struct inotify_event *event, ULONGLONG now)
 {
     if (event->mask & IN_Q_OVERFLOW)
     {
@@ -621,12 +641,26 @@ static void handle_event(WatchState *state, const struct inotify_event *event, U
     }
     Watch *watch = watch_for(state, event->wd);
     if (!watch) return;
+    if (event->mask & (IN_IGNORED | IN_DELETE_SELF | IN_MOVE_SELF))
+    {
+        if (event->mask & IN_IGNORED) watch->watch_descriptor = -1;
+        close_watch(inotify, watch);
+        for (int index = state->pending_count - 1; index >= 0; index--)
+        {
+            wchar_t *folder = path_directory(state->pending[index].path);
+            if (path_equal(folder, watch->folder)) remove_pending(state, index);
+            free(folder);
+        }
+        watch->retry_at = now + CHECK_INTERVAL;
+        return;
+    }
     if (event->len == 0) return;
     size_t length = strnlen(event->name, event->len);
     wchar_t *name = wide_from_utf8(event->name, length);
     if (!name || !*name) goto done;
     if (event->mask & IN_MOVED_FROM)
     {
+        g_hash_table_remove(watch->known_names, event->name);
         MoveRecord move = { .watch_descriptor = event->wd, .cookie = event->cookie, .was_candidate = is_candidate(name) };
         // 挪走后旧路径不再检查，等同目录的 MOVED_TO 配对后再检查新路径。
         handle_removed(state, watch, name, now, &move);
@@ -635,17 +669,30 @@ static void handle_event(WatchState *state, const struct inotify_event *event, U
     }
     if (event->mask & IN_MOVED_TO)
     {
+        bool new_name = g_hash_table_add(watch->known_names, g_strdup(event->name));
         MoveRecord move;
-        if (take_move(state, event->wd, event->cookie, &move)) handle_renamed(state, watch, &move, name, now);
-        else handle_added(state, watch, name, now);
+        if (take_move(state, event->wd, event->cookie, &move))
+        {
+            // 覆盖已存在的文件时，只继续跟踪尚未通知的目标。
+            wchar_t *path = path_join(watch->folder, name);
+            bool target_pending = pending_index(state, path) >= 0;
+            free(path);
+            if (new_name || target_pending) handle_renamed(state, watch, &move, name, now);
+        }
+        else if (new_name) handle_added(state, watch, name, now);
         goto done;
     }
     if (event->mask & IN_DELETE)
     {
+        g_hash_table_remove(watch->known_names, event->name);
         handle_removed(state, watch, name, now, NULL);
         goto done;
     }
-    if (event->mask & (IN_CREATE | IN_CLOSE_WRITE)) handle_added(state, watch, name, now);
+    if (event->mask & IN_CREATE)
+    {
+        g_hash_table_add(watch->known_names, g_strdup(event->name));
+        handle_added(state, watch, name, now);
+    }
 done:
     free(name);
 }
@@ -683,7 +730,7 @@ static void *watch_thread(void *data)
             for (char *cursor = buffer; used > 0 && cursor < buffer + used;)
             {
                 const struct inotify_event *event = (const struct inotify_event *)cursor;
-                handle_event(state, event, at);
+                handle_event(state, inotify, event, at);
                 cursor += sizeof(struct inotify_event) + event->len;
             }
         }

@@ -148,14 +148,16 @@ static bool test_bit(const unsigned long *bits, int bit)
     return (bits[bit / (int)(8 * sizeof(unsigned long))] >> (bit % (int)(8 * sizeof(unsigned long)))) & 1ul;
 }
 
-// 是不是能用的鼠标：有按键、有相对移动。触摸板也算（同样有 BTN_LEFT 和 REL_X/REL_Y）。
+// 鼠标通常报告相对位移，现代触摸板可能只报告绝对坐标。
 static bool usable_mouse(int fd)
 {
     unsigned long types[(EV_MAX / (int)(8 * sizeof(unsigned long))) + 1] = {0};
     if (ioctl(fd, EVIOCGBIT(0, sizeof types), types) < 0) return false;
-    if (!test_bit(types, EV_KEY) || !test_bit(types, EV_REL) || !test_bit(types, EV_SYN)) return false;
+    if (!test_bit(types, EV_KEY) || !test_bit(types, EV_SYN)) return false;
     unsigned long keys[(KEY_MAX / (int)(8 * sizeof(unsigned long))) + 1] = {0};
     if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof keys), keys) < 0 || !test_bit(keys, BTN_LEFT)) return false;
+    if (test_bit(types, EV_ABS)) return true;
+    if (!test_bit(types, EV_REL)) return false;
     unsigned long relative[(REL_MAX / (int)(8 * sizeof(unsigned long))) + 1] = {0};
     if (ioctl(fd, EVIOCGBIT(EV_REL, sizeof relative), relative) < 0) return false;
     return test_bit(relative, REL_X) && test_bit(relative, REL_Y);

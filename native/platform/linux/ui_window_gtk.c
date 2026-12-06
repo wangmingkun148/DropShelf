@@ -197,25 +197,22 @@ BOOL ClientToScreen(HWND handle, POINT *point)
     return TRUE;
 }
 
-// 客户区的大小（物理像素）：我们的窗口没有标题栏，客户区就是整个窗口。
+// 客户区大小与 GTK 布局一样，使用逻辑像素。
 BOOL GetClientRect(HWND handle, RECT *rect)
 {
     UiWindow *window = window_of(handle);
     if (!window || !rect) return FALSE;
-    float scale = ui_window_scale(window);
     rect->left = 0;
     rect->top = 0;
-    rect->right = (LONG)lroundf(window->width * scale);
-    rect->bottom = (LONG)lroundf(window->height * scale);
+    rect->right = (LONG)lroundf(window->width);
+    rect->bottom = (LONG)lroundf(window->height);
     return TRUE;
 }
 
 UINT GetDpiForWindow(HWND handle)
 {
-    UiWindow *window = window_of(handle);
-    float scale = window ? ui_window_scale(window) : 1;
-    if (scale <= 0) scale = 1;
-    return (UINT)lroundf(scale * 96.0f);
+    (void)handle;
+    return 96;
 }
 
 BOOL SetWindowTextW(HWND handle, LPCWSTR text)
@@ -449,6 +446,11 @@ static void end_move(UiWindow *window, const wchar_t *reason)
     window->move_by_cursor = false;
     window->move_button_seen = false;
     window->move_blind_ticks = 0;
+    if (!window->destroyed && window->options.message)
+    {
+        LRESULT result = 0;
+        window->options.message(window, window->options.context, WM_EXITSIZEMOVE, 0, 0, &result);
+    }
     // 拖动期间指针跑到窗口外面去了，收尾时补一次“离开”，界面上的悬停状态才不会停住。
     if (!window->pointer_inside && !window->destroyed) send_leave_event(window);
 }
@@ -476,6 +478,19 @@ static bool move_should_release(UiWindow *window)
     return ++window->move_blind_ticks * MOVE_FOLLOW_MILLISECONDS >= MOVE_BLIND_MILLISECONDS;
 }
 
+static void move_layer_window(UiWindow *window, int x, int y)
+{
+    if (window->x == x && window->y == y) return;
+    ui_window_place(window, x, y, 0, 0);
+    if (window->options.message)
+    {
+        RECT rect;
+        LRESULT result = 0;
+        if (GetWindowRect((HWND)window, &rect))
+            window->options.message(window, window->options.context, WM_MOVING, 0, (LPARAM)&rect, &result);
+    }
+}
+
 static gboolean move_follow_tick(gpointer data)
 {
     UiWindow *window = data;
@@ -498,7 +513,7 @@ static gboolean move_follow_tick(gpointer data)
     }
     POINT cursor;
     if (GetCursorPos(&cursor))
-        ui_window_place(window, cursor.x - window->move_offset_x, cursor.y - window->move_offset_y, 0, 0);
+        move_layer_window(window, cursor.x - window->move_offset_x, cursor.y - window->move_offset_y);
     return G_SOURCE_CONTINUE;
 }
 
@@ -512,12 +527,12 @@ static void move_window_to_pointer(UiWindow *window, float local_x, float local_
     if (log_trace_enabled() && g_get_monotonic_time() - query_started > 2000)
         log_trace(L"窗口拖动：向 Hyprland 询问光标用了 %.1f 毫秒", (g_get_monotonic_time() - query_started) / 1000.0);
     if (have_cursor)
-        ui_window_place(window, cursor.x - window->move_offset_x, cursor.y - window->move_offset_y, 0, 0);
+        move_layer_window(window, cursor.x - window->move_offset_x, cursor.y - window->move_offset_y);
     else
     {
         float delta_x = local_x - window->move_last_x;
         float delta_y = local_y - window->move_last_y;
-        ui_window_place(window, old_x + (int)lroundf(delta_x), old_y + (int)lroundf(delta_y), 0, 0);
+        move_layer_window(window, old_x + (int)lroundf(delta_x), old_y + (int)lroundf(delta_y));
     }
     // 本地坐标扣掉窗口这次移动的量，下一帧的增量才是光标真正走的路程。
     window->move_last_x = local_x - (float)(window->x - old_x);
@@ -585,7 +600,7 @@ static void on_leave(GtkEventControllerMotion *controller, gpointer data)
     UiWindow *window = data;
     if (window->destroyed) return;
     window->pointer_inside = false;
-    if (window->moving && window->move_by_cursor)
+    if (window->moving && window->move_by_cursor && window->move_source)
     {
         // 窗口正跟着全局光标走，指针暂时跑到窗口外面是正常的，定时器会把它追回来。
         // 这时不结束拖动，也不把“离开”送给界面，免得置物架自己收起来。
@@ -622,6 +637,12 @@ static void on_pressed(GtkGestureClick *gesture, int press_count, double x, doub
     if (right) right_button_down = true;
     else left_button_down = true;
     capture_window = (HWND)window;
+    if (!right && press_count >= 2 && window->options.message)
+    {
+        LRESULT result = 0;
+        window->options.message(window, window->options.context, WM_LBUTTONDBLCLK, 0, 0, &result);
+        if (window->destroyed) return;
+    }
     UiMouseEvent event = { .kind = UI_MOUSE_DOWN, .x = (float)x, .y = (float)y, .right_button = right };
     if (window->options.mouse && window->options.mouse(window, window->options.context, &event)) return;
     UiElement *under = element_at(window, event.x, event.y);
@@ -666,7 +687,8 @@ static void on_released(GtkGestureClick *gesture, int press_count, double x, dou
     else left_button_down = false;
     if (capture_window == (HWND)window) capture_window = NULL;
     UiMouseEvent event = { .kind = UI_MOUSE_UP, .x = (float)x, .y = (float)y, .right_button = right };
-    if (window->options.mouse && window->options.mouse(window, window->options.context, &event)) return;
+    if (!right) end_move(window, L"松开左键");
+    if (window->destroyed || (window->options.mouse && window->options.mouse(window, window->options.context, &event))) return;
     UiElement *under = element_at(window, event.x, event.y);
     if (right)
     {
@@ -676,7 +698,6 @@ static void on_released(GtkGestureClick *gesture, int press_count, double x, dou
     }
     UiElement *captured = window->captured;
     window->captured = NULL;
-    end_move(window, L"松开左键");
     if (!captured) return;
     captured->pressed = false;
     event.inside = under == captured;
@@ -858,6 +879,13 @@ static void on_focus_leave(GtkEventControllerFocus *controller, gpointer data)
 
 /* 生命周期 */
 
+static void on_window_active(GObject *object, GParamSpec *property, gpointer data)
+{
+    (void)property;
+    UiWindow *window = data;
+    if (!window->destroyed && !gtk_window_is_active(GTK_WINDOW(object))) ui_window_set_focus(window, NULL);
+}
+
 static gboolean free_window(gpointer data)
 {
     free(data);
@@ -877,6 +905,7 @@ static void on_window_destroy(GtkWidget *widget, gpointer data)
         g_source_remove(window->move_source);
         window->move_source = 0;
     }
+    ui_window_set_caret_blink(window, 0);
     drop_timers((HWND)window);
     if (capture_window == (HWND)window) capture_window = NULL;
     for (UiWindow **link = &ui_gtk_windows; *link; link = &(*link)->next)
@@ -915,7 +944,10 @@ static GdkMonitor *monitor_at_point(int x, int y)
         GdkRectangle geometry;
         gdk_monitor_get_geometry(monitor, &geometry);
         if (x >= geometry.x && x < geometry.x + geometry.width && y >= geometry.y && y < geometry.y + geometry.height)
+        {
+            g_clear_object(&fallback);
             return monitor;
+        }
         if (!fallback) fallback = monitor;
         else g_object_unref(monitor);
     }
@@ -1061,6 +1093,7 @@ UiWindow *ui_window_create(const UiWindowOptions *options)
     ui_gtk_attach_dnd(window);
 
     g_signal_connect(window->window, "destroy", G_CALLBACK(on_window_destroy), window);
+    g_signal_connect(window->window, "notify::is-active", G_CALLBACK(on_window_active), window);
 
     window->next = ui_gtk_windows;
     ui_gtk_windows = window;
@@ -1072,16 +1105,15 @@ HWND ui_window_handle(UiWindow *window)
     return window ? (HWND)window : NULL;
 }
 
-// Win32 形状的窗口位置接口。位置是屏幕像素，大小换算回 DIP 再交给窗口后端。
+// 位置、尺寸和客户区都用合成器的逻辑像素。
 BOOL GetWindowRect(HWND handle, RECT *rect)
 {
     UiWindow *window = (UiWindow *)handle;
     if (!window || window->destroyed || !rect) return FALSE;
-    float scale = ui_window_scale(window);
     rect->left = window->x;
     rect->top = window->y;
-    rect->right = window->x + (LONG)lroundf(window->width * scale);
-    rect->bottom = window->y + (LONG)lroundf(window->height * scale);
+    rect->right = window->x + (LONG)lroundf(window->width);
+    rect->bottom = window->y + (LONG)lroundf(window->height);
     return TRUE;
 }
 
@@ -1092,15 +1124,8 @@ BOOL SetWindowPos(HWND handle, HWND insert_after, int x, int y, int width, int h
     if (!window || window->destroyed) return FALSE;
     int left = (flags & SWP_NOMOVE) ? window->x : x;
     int top = (flags & SWP_NOMOVE) ? window->y : y;
-    float logical_width = 0, logical_height = 0;
-    if (!(flags & SWP_NOSIZE) && width > 0 && height > 0)
-    {
-        float scale = ui_window_scale(window);
-        if (scale <= 0) scale = 1;
-        logical_width = width / scale;
-        logical_height = height / scale;
-    }
-    ui_window_place(window, left, top, logical_width, logical_height);
+    bool resize = !(flags & SWP_NOSIZE) && width > 0 && height > 0;
+    ui_window_place(window, left, top, resize ? width : 0, resize ? height : 0);
     return TRUE;
 }
 
@@ -1425,7 +1450,7 @@ void ui_window_set_tooltip(UiWindow *window, const wchar_t *text)
 bool ui_window_snapshot(UiWindow *window, const wchar_t *path)
 {
     if (!window || window->destroyed || !path) return false;
-    int scale = (int)lroundf(ui_window_scale(window));
+    int scale = (int)lroundf(ui_window_pixel_scale(window));
     if (scale < 1) scale = 1;
     int width = (int)lroundf(window->width) * scale;
     int height = (int)lroundf(window->height) * scale;
@@ -1446,7 +1471,7 @@ bool ui_window_snapshot(UiWindow *window, const wchar_t *path)
 GfxImage *ui_window_capture(UiWindow *window)
 {
     if (!window || window->destroyed) return NULL;
-    int scale = (int)lroundf(ui_window_scale(window));
+    int scale = (int)lroundf(ui_window_pixel_scale(window));
     if (scale < 1) scale = 1;
     int width = (int)lroundf(window->width) * scale;
     int height = (int)lroundf(window->height) * scale;
@@ -1544,11 +1569,31 @@ void ui_window_from_screen(UiWindow *window, POINT point, float *x, float *y)
     if (y) *y = (float)(point.y - window->y);
 }
 
+static gboolean repaint_caret(gpointer data)
+{
+    UiWindow *window = data;
+    ui_window_repaint(window);
+    return G_SOURCE_CONTINUE;
+}
+
+void ui_window_set_caret_blink(UiWindow *window, unsigned milliseconds)
+{
+    if (!window) return;
+    if (window->caret_source) g_source_remove(window->caret_source);
+    window->caret_source = milliseconds ? g_timeout_add(milliseconds, repaint_caret, window) : 0;
+}
+
 float ui_window_scale(UiWindow *window)
+{
+    (void)window;
+    return 1;
+}
+
+float ui_window_pixel_scale(UiWindow *window)
 {
     if (!window || window->destroyed) return 1;
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window->window));
-    if (surface)
+    if (surface && gdk_surface_get_mapped(surface))
     {
         GdkDisplay *display = gdk_surface_get_display(surface);
         GdkMonitor *monitor = gdk_display_get_monitor_at_surface(display, surface);
@@ -1558,7 +1603,10 @@ float ui_window_scale(UiWindow *window)
             if (scale > 0) return (float)scale;
         }
     }
-    return 1;
+    GdkMonitor *monitor = monitor_at_point(window->x, window->y);
+    int scale = monitor ? gdk_monitor_get_scale_factor(monitor) : 1;
+    g_clear_object(&monitor);
+    return scale > 0 ? (float)scale : 1;
 }
 
 GfxSize ui_window_size(UiWindow *window)

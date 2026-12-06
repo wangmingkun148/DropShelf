@@ -533,8 +533,14 @@ static GVariant *on_sni_property(GDBusConnection *bus, const char *sender, const
     return NULL;
 }
 
-static void tray_register(void)
+static guint watcher_id;
+
+static void tray_register(GDBusConnection *bus, const char *name, const char *owner, gpointer data)
 {
+    (void)bus;
+    (void)name;
+    (void)owner;
+    (void)data;
     if (!connection) return;
     GError *error = NULL;
     GVariant *reply = g_dbus_connection_call_sync(connection, WATCHER_BUS, WATCHER_PATH, WATCHER_BUS,
@@ -615,7 +621,8 @@ void tray_create(HWND window, const TrayActions *tray_actions)
         return;
     }
     created = true;
-    tray_register();
+    watcher_id = g_bus_watch_name_on_connection(connection, WATCHER_BUS, G_BUS_NAME_WATCHER_FLAGS_NONE,
+        tray_register, NULL, NULL, NULL);
 }
 
 bool tray_handle_message(UINT message, WPARAM wparam, LPARAM lparam)
@@ -626,6 +633,12 @@ bool tray_handle_message(UINT message, WPARAM wparam, LPARAM lparam)
     return false;
 }
 
+void tray_refresh_icon(void)
+{
+    if (created && connection)
+        g_dbus_connection_emit_signal(connection, NULL, SNI_PATH, SNI_INTERFACE, "NewIcon", NULL, NULL);
+}
+
 void tray_refresh_text(void)
 {
     free(hotkey_text_cache);
@@ -634,7 +647,7 @@ void tray_refresh_text(void)
     // 菜单标签是现算的，通知宿主刷新一下就行。
     GError *error = NULL;
     g_dbus_connection_emit_signal(connection, NULL, MENU_PATH, MENU_INTERFACE, "LayoutUpdated",
-        g_variant_new("(ui)", menu_revision++, 0), &error);
+        g_variant_new("(ui)", ++menu_revision, 0), &error);
     if (error) g_error_free(error);
 }
 
@@ -650,6 +663,11 @@ void tray_show_notice(const wchar_t *title, const wchar_t *body)
 
 void tray_destroy(void)
 {
+    if (watcher_id)
+    {
+        g_bus_unwatch_name(watcher_id);
+        watcher_id = 0;
+    }
     if (connection)
     {
         if (sni_id) g_dbus_connection_unregister_object(connection, sni_id);

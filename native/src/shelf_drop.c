@@ -607,6 +607,7 @@ static void drag_out_finished(UiWindow *window, void *context, void *data, GdkDr
 
 static DropContentKind classify_drop(GdkDrop *drop)
 {
+    if (!drop) return DROP_NONE;
     GdkContentFormats *formats = gdk_drop_get_formats(drop);
     // 和 ui_window 里 drop target 的类型顺序保持一致：有图片就按图片接。
     if (gdk_content_formats_contain_gtype(formats, GDK_TYPE_TEXTURE)) return DROP_IMAGE;
@@ -861,6 +862,7 @@ static void receive_cached_file(ShelfWindow *shelf, const wchar_t *directory, wc
     result->with_facts = true;
     result->entries = xcalloc(1, sizeof(DroppedEntry));
     result->entries[0].kind = ITEM_FILE;
+    result->entries[0].temporary = true;
     result->entries[0].value = path;
     result->entries[0].has_facts = file_facts_read(path, &result->entries[0].facts);
     result->entries[0].type_name = file_type_name(path);
@@ -931,9 +933,10 @@ static bool is_image_extension(const char *name)
 static char *remote_name_from_url(const char *url)
 {
     if (!url) return NULL;
-    const char *start = strrchr(url, '/');
-    start = start ? start + 1 : url;
-    size_t length = strcspn(start, "?#");
+    const char *end = url + strcspn(url, "?#");
+    const char *slash = memrchr(url, '/', (size_t)(end - url));
+    const char *start = slash ? slash + 1 : url;
+    size_t length = (size_t)(end - start);
     if (length == 0) return NULL;
     char *encoded = g_strndup(start, length);
     char *decoded = g_uri_unescape_string(encoded, NULL);
@@ -943,7 +946,14 @@ static char *remote_name_from_url(const char *url)
 
 static wchar_t *remote_image_name(const char *url, const char *content_type)
 {
-    bool image_type = content_type && g_str_has_prefix(content_type, "image/");
+    bool image_type = content_type && g_ascii_strncasecmp(content_type, "image/", 6) == 0;
+    if (content_type && *content_type && !image_type)
+    {
+        size_t length = strcspn(content_type, "; 	");
+        const char generic[] = "application/octet-stream";
+        if (length != sizeof(generic) - 1 || g_ascii_strncasecmp(content_type, generic, length) != 0)
+            return NULL;
+    }
     char *name = remote_name_from_url(url);
     bool image_extension = name && is_image_extension(name);
     if (!image_type && !image_extension)
@@ -966,7 +976,9 @@ static wchar_t *remote_image_name(const char *url, const char *content_type)
     // 网址里的文件名没有图片扩展名（比如 foo.php、download）时补一个，方便以后认。
     if (!image_extension)
     {
-        const wchar_t *extension = image_extension_for_type(content_type);
+        char *lower_type = content_type ? g_ascii_strdown(content_type, -1) : NULL;
+        const wchar_t *extension = image_extension_for_type(lower_type);
+        g_free(lower_type);
         if (extension) wstr_append(&built, extension);
     }
     StrList used = {0};
@@ -1053,11 +1065,11 @@ static void remote_image_finished(void *data)
     RemoteImage *job = data;
     ShelfWindow *shelf = job->shelf;
     job->shelf = NULL;
+    if (shelf) shelf->receiving--;
     if (shelf && !shelf->closed && !shelf->closing && job->path)
     {
         log_info(L"拖入：已下载网页图片 %ls", job->path);
         // 开始下载时已经记过一次“正在接收”，这里交还，receive_cached_file 会重新记。
-        shelf->receiving--;
         receive_cached_file(shelf, job->directory, job->path, job->x, job->y);
         job->path = NULL;
         free(job->directory);
@@ -1066,12 +1078,12 @@ static void remote_image_finished(void *data)
     else if (shelf && !shelf->closed && !shelf->closing)
     {
         // 下载不成，照旧把纹理存成 PNG。
-        shelf->receiving--;
-        shelf_show_receiving(shelf, NULL);
+        if (shelf->receiving == 0) shelf_show_receiving(shelf, NULL);
         if (job->fallback) shelf_receive_texture_at(shelf, job->fallback, job->x, job->y);
     }
     if (shelf) shelf_window_release(shelf);
     if (job->directory) attachment_cache_release(job->directory);
+    free(job->directory);
     free(job->path);
     if (job->fallback) g_object_unref(job->fallback);
     free(job->uri);
@@ -1435,8 +1447,8 @@ static bool shelf_drop_phase(ShelfWindow *shelf, UiDropPhase phase, DropContentK
             return true;
         case UI_DROP_DROP:
         {
-            DropContentKind kind = shelf->drag_kind;
-            bool self = shelf->drag_from_self;
+            DropContentKind kind = incoming_kind;
+            bool self = from_self;
             GType value_type = value ? G_VALUE_TYPE(value) : G_TYPE_INVALID;
             const char *type_name = (value_type != G_TYPE_INVALID && g_type_name(value_type))
                 ? g_type_name(value_type) : "无";
@@ -1477,17 +1489,24 @@ static bool linux_drop(UiWindow *window, void *context, UiDropPhase phase, GdkDr
         if (!from_self)
         {
             kind = classify_drop(drop);
-            drop_prefetch_start(shelf, drop);
+            if (drop) drop_prefetch_start(shelf, drop);
         }
     }
     else if (phase == UI_DROP_LEAVE) drop_prefetch_clear_later();
     else if (phase == UI_DROP_DROP)
     {
+        if (!from_self) kind = classify_drop(drop);
         drop_prefetch_cancel_timer();
         // 放下的是文件，用不上这次读来的来源信息；图片和文字（Chrome 拖图时给的网址）还要用。
         if (!value || (G_VALUE_TYPE(value) != GDK_TYPE_TEXTURE && G_VALUE_TYPE(value) != G_TYPE_STRING)) drop_prefetch_clear();
     }
-    return shelf_drop_phase(shelf, phase, kind, from_self, value, x, y, action);
+    bool accepted = shelf_drop_phase(shelf, phase, kind, from_self, value, x, y, action);
+    if (!accepted || (phase == UI_DROP_DROP && from_self))
+    {
+        drop_prefetch_cancel_timer();
+        drop_prefetch_clear();
+    }
+    return accepted;
 }
 
 /* X11 应用的拖放 */
@@ -1552,6 +1571,8 @@ static void x11_drag_enter(void *context, XdndKind kind, double x, double y)
 {
     ShelfWindow *shelf = context;
     GdkDragAction action = GDK_ACTION_COPY;
+    drop_prefetch_cancel_timer();
+    drop_prefetch_clear();
     log_info(L"X11 拖入：进入置物架（%g, %g），%ls", x, y, xdnd_kind_name(kind));
     shelf_drop_phase(shelf, UI_DROP_ENTER, xdnd_kind(kind), false, NULL, x, y, &action);
 }
@@ -1689,6 +1710,7 @@ static void drag_out_finished(UiWindow *window, void *context, void *data, GdkDr
     (void)context;
     LinuxDragOut *out = data;
     if (!out) return;
+    folder_watch_drag_end();
     ShelfWindow *shelf = out->shelf;
     SplitPlace place;
     bool had_place = split_pad_dismiss(&place);
@@ -2024,6 +2046,7 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
         free(dragged_indices);
         shelf->dragging_out = false;
         model->dragging_out = false;
+        for (int index = 0; index < count; index++) shelf_item_release(items[index]);
         free(items);
         return NULL;
     }
@@ -2047,8 +2070,14 @@ static GdkContentProvider *linux_drag_prepare(UiWindow *window, void *context, d
     free(dragged_indices);
     *data = out;
     current_drag_out = out;
+    StrList paths = {0};
+    for (int index = 0; index < dragged_count; index++)
+        if (shelf_item_is_file_system(dragged[index])) strlist_add(&paths, dragged[index]->value);
+    folder_watch_drag_begin(&paths);
+    strlist_clear(&paths);
     shelf_dim_dragged(shelf, items, count);
     if (model->expanded && count < model->count) split_pad_show_for(shelf);
+    for (int index = 0; index < count; index++) shelf_item_release(items[index]);
     free(items);
     return provider;
 }

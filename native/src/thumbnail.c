@@ -48,8 +48,13 @@ static GfxImage *from_bitmap(HBITMAP bitmap)
     bool empty_alpha = true;
     size_t count = (size_t)width * height;
     for (size_t index = 0; index < count && empty_alpha; index++) empty_alpha = pixels[index * 4 + 3] == 0;
-    if (empty_alpha)
-        for (size_t index = 0; index < count; index++) pixels[index * 4 + 3] = 255;
+    for (size_t index = 0; index < count; index++)
+    {
+        unsigned char *pixel = pixels + index * 4;
+        if (empty_alpha) pixel[3] = 255;
+        for (int channel = 0; channel < 3; channel++)
+            pixel[channel] = (unsigned char)((pixel[channel] * pixel[3] + 127) / 255);
+    }
     GfxImage *image = gfx_image_create(pixels, width, height, width * 4);
     free(pixels);
     return image;

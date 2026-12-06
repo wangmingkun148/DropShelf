@@ -465,7 +465,7 @@ static void record_watched_paths(const StrList *paths)
     for (int index = 0; index < paths->count; index++)
     {
         const wchar_t *name = path_file_name(paths->items[index]);
-        if (wcs_is(name, L"probe.txt")) watch_probe_seen = true;
+        if (wcsncmp(name, L"probe-", 6) == 0) watch_probe_seen = true;
         else strlist_add(&watched_paths, name);
     }
 }
@@ -476,14 +476,12 @@ static void test_folder_watch_rename(void)
     CHECK(root != NULL);
     if (!root) return;
 
-    char *probe = g_build_filename(root, "probe.txt", NULL);
     char *existing = g_build_filename(root, "existing.txt", NULL);
     char *existing_renamed = g_build_filename(root, "existing-renamed.txt", NULL);
     char *fresh = g_build_filename(root, "fresh.txt", NULL);
     char *renamed = g_build_filename(root, "renamed.txt", NULL);
     char *partial = g_build_filename(root, "download.txt.part", NULL);
     char *download = g_build_filename(root, "download.txt", NULL);
-    CHECK(g_file_set_contents(probe, "", 0, NULL));
     CHECK(g_file_set_contents(existing, "", 0, NULL));
 
     wchar_t *folder = wide_from_utf8(root, strlen(root));
@@ -492,18 +490,24 @@ static void test_folder_watch_rename(void)
     folder_watch_set(&folders, record_watched_paths);
     strlist_clear(&folders);
 
-    // 反复打开并关闭探针文件，等观察线程开始接收 IN_CLOSE_WRITE，且不改动文件的写入时间。
+    // 观察线程启用后会报告新建的探针文件。每次换个名字，确保普通写入不会被当成新文件。
     gint64 deadline = g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
-    while (!watch_probe_seen && g_get_monotonic_time() < deadline)
+    for (int attempt = 0; !watch_probe_seen && g_get_monotonic_time() < deadline; attempt++)
     {
-        FILE *file = fopen(probe, "ab");
-        if (file) fclose(file);
+        if (attempt % 10 == 0)
+        {
+            char *probe = g_strdup_printf("%s/probe-%d.txt", root, attempt);
+            CHECK(g_file_set_contents_full(probe, "", 0, G_FILE_SET_CONTENTS_NONE, 0600, NULL));
+            g_free(probe);
+        }
         while (g_main_context_iteration(NULL, FALSE)) {}
         g_usleep(20000);
     }
     CHECK(watch_probe_seen);
     strlist_clear(&watched_paths);
 
+    CHECK(g_file_set_contents_full(existing, "in-place", -1, G_FILE_SET_CONTENTS_NONE, 0600, NULL));
+    CHECK(g_file_set_contents_full(existing, "atomic", -1, G_FILE_SET_CONTENTS_CONSISTENT, 0600, NULL));
     CHECK(g_file_set_contents_full(fresh, "fresh", -1, G_FILE_SET_CONTENTS_NONE, 0600, NULL));
     CHECK(rename(fresh, renamed) == 0);
     CHECK(rename(existing, existing_renamed) == 0);
@@ -534,7 +538,6 @@ static void test_folder_watch_rename(void)
     g_free(fresh);
     g_free(existing_renamed);
     g_free(existing);
-    g_free(probe);
     g_free(root);
 }
 
@@ -851,14 +854,23 @@ static void test_foreground_parsing(void)
     strlist_clear(&apps);
 
     StrList classes = {0};
-    foreground_clients_at(clients, 900, 100, &classes);
+    foreground_clients_at(clients, NULL, 900, 100, &classes);
     CHECK(classes.count == 1 && wcs_is(classes.items[0], L"steam_app_123"));
     strlist_clear(&classes);
-    foreground_clients_at(clients, 5, 5, &classes);
+    foreground_clients_at(clients, NULL, 5, 5, &classes);
     CHECK(classes.count == 2);   // firefox 和 dropshelf 叠在一起
     strlist_clear(&classes);
-    foreground_clients_at(clients, 1500, 100, &classes);
+    foreground_clients_at(clients, NULL, 1500, 100, &classes);
     CHECK(classes.count == 0);
+
+    const wchar_t *multi_monitor_clients =
+        L"[{\"class\":\"background\",\"workspace\":{\"id\":3},\"at\":[800,0],\"size\":[600,600]},"
+        L"{\"class\":\"visible\",\"workspace\":{\"id\":2},\"at\":[800,0],\"size\":[600,600]}]";
+    JsonValue *monitors = json_parse(L"[{\"activeWorkspace\":{\"id\":1}},{\"activeWorkspace\":{\"id\":2}}]", 0);
+    foreground_clients_at(multi_monitor_clients, monitors, 900, 100, &classes);
+    CHECK(classes.count == 1 && wcs_is(classes.items[0], L"visible"));
+    strlist_clear(&classes);
+    json_free(monitors);
 }
 
 static void test_drag_image_read(void)

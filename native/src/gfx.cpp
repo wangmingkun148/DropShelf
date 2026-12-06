@@ -971,24 +971,21 @@ static ShadowTemplate *shadow_template(float radius, float blur, float scale, Co
 // 每次现算阴影：模板用不了时（太小、拼不开或者模板画不出来）。
 static void draw_shadow_effect(GfxRect rect, float radius, float blur, float offset_x, float offset_y, Color color)
 {
+    if (!template_context) return;
     if (!shadow_effect && FAILED(context->CreateEffect(CLSID_D2D1Shadow, &shadow_effect))) return;
 
     // 先把圆角矩形画进一份“命令列表”，再让阴影效果按它的形状算出模糊的影子。
     ID2D1CommandList *shape = nullptr;
-    if (FAILED(context->CreateCommandList(&shape))) return;
-    ID2D1Image *previous = nullptr;
-    D2D1_MATRIX_3X2_F transform;
-    context->GetTarget(&previous);
-    context->GetTransform(&transform);
-    context->SetTarget(shape);
-    context->SetTransform(D2D1::Matrix3x2F::Identity());
-    Color opaque = { 255, 0, 0, 0 };
-    context->FillRoundedRectangle(D2D1::RoundedRect(to_rect(rect), radius, radius), use_color(opaque));
-    context->SetTarget(previous);
-    context->SetTransform(transform);
-    release(previous);
+    if (FAILED(template_context->CreateCommandList(&shape))) return;
+    template_context->SetTarget(shape);
+    template_context->BeginDraw();
+    template_context->SetTransform(D2D1::Matrix3x2F::Identity());
+    template_brush->SetColor(D2D1::ColorF(0, 0, 0, 1));
+    template_context->FillRoundedRectangle(D2D1::RoundedRect(to_rect(rect), radius, radius), template_brush);
+    HRESULT result = template_context->EndDraw();
+    template_context->SetTarget(nullptr);
 
-    if (SUCCEEDED(shape->Close()))
+    if (SUCCEEDED(result) && SUCCEEDED(shape->Close()))
     {
         shadow_effect->SetInput(0, shape);
         // 模糊半径约为标准差的三倍。

@@ -358,7 +358,7 @@ static void load_icon(Peek *peek)
 {
     forget_icon(peek);
     if (peek->paths.count == 0 || !peek->window) return;
-    int size = (int)ceilf(ICON_LOAD_SIZE * ui_window_scale(peek->window));
+    int size = (int)ceilf(ICON_LOAD_SIZE * ui_window_pixel_scale(peek->window));
     uintptr_t context = ((uintptr_t)(peek->icon_generation & 0x1FFFFFFF) << 3) | (uintptr_t)(peek - peeks);
     thumbnail_load(peek->paths.items[peek->paths.count - 1], size, icon_loaded, (void *)context);
 }

@@ -240,7 +240,7 @@ static void split_file_name(const wchar_t *name, wchar_t **stem, wchar_t **exten
     *extension = wcs_dup(dot);
 }
 
-static bool copy_directory_contents(GFile *source, GFile *target, unsigned depth, GError **error)
+static bool copy_directory_contents(GFile *source, GFile *target, bool moving, unsigned depth, GError **error)
 {
     if (depth > 128)
     {
@@ -261,9 +261,18 @@ static bool copy_directory_contents(GFile *source, GFile *target, unsigned depth
         ok = g_file_enumerator_iterate(children, &info, &child, NULL, error);
         if (!ok || !info) break;
         GFileType type = g_file_info_get_file_type(info);
-        if (type != G_FILE_TYPE_DIRECTORY && type != G_FILE_TYPE_REGULAR) continue;
+        if (type != G_FILE_TYPE_DIRECTORY && type != G_FILE_TYPE_REGULAR)
+        {
+            if (!moving) continue;
+            if (type != G_FILE_TYPE_SYMBOLIC_LINK)
+            {
+                g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED, "Cannot move a special file across filesystems");
+                ok = false;
+                break;
+            }
+        }
         GFile *destination = g_file_get_child(target, g_file_info_get_name(info));
-        ok = type == G_FILE_TYPE_DIRECTORY ? copy_directory_contents(child, destination, depth + 1, error)
+        ok = type == G_FILE_TYPE_DIRECTORY ? copy_directory_contents(child, destination, moving, depth + 1, error)
             : g_file_copy(child, destination, G_FILE_COPY_NOFOLLOW_SYMLINKS, NULL, NULL, NULL, error);
         g_object_unref(destination);
         if (!ok) break;
@@ -272,7 +281,7 @@ static bool copy_directory_contents(GFile *source, GFile *target, unsigned depth
     return ok;
 }
 
-static bool copy_directory_to(GFile *source, GFile *target, GError **error)
+static bool copy_directory_to(GFile *source, GFile *target, bool moving, GError **error)
 {
     char *source_path = g_file_get_path(source);
     GFile *parent = g_file_get_parent(target);
@@ -292,7 +301,7 @@ static bool copy_directory_to(GFile *source, GFile *target, GError **error)
             {
                 char *payload_path = g_build_filename(temporary, "payload", NULL);
                 GFile *payload = g_file_new_for_path(payload_path);
-                ok = copy_directory_contents(source, payload, 0, error) &&
+                ok = copy_directory_contents(source, payload, moving, 0, error) &&
                     g_file_move(payload, target, G_FILE_COPY_NO_FALLBACK_FOR_MOVE, NULL, NULL, NULL, error);
                 g_object_unref(payload);
                 g_free(payload_path);
@@ -340,9 +349,17 @@ static bool transfer_one(const wchar_t *source, const wchar_t *destination, bool
         GFile *from = g_file_new_for_path(source_utf8);
         GFile *to = g_file_new_for_path(candidate_utf8);
         GError *error = NULL;
-        // Linux 上跨文件系统的移动由 GIO 自己退回“复制再删除”，和 Windows 版行为一致。
-        if (move) ok = g_file_move(from, to, 0, NULL, NULL, NULL, &error);
-        else if (is_directory) ok = copy_directory_to(from, to, &error);
+        if (move)
+        {
+            ok = g_file_move(from, to, 0, NULL, NULL, NULL, &error);
+            if (!ok && is_directory && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_WOULD_RECURSE))
+            {
+                g_clear_error(&error);
+                // 先完整发布目标，再移除源。如果删除失败，保留已经复制好的目标。
+                ok = copy_directory_to(from, to, true, &error) && directory_delete_tree(source);
+            }
+        }
+        else if (is_directory) ok = copy_directory_to(from, to, false, &error);
         else ok = g_file_copy(from, to, 0, NULL, NULL, NULL, &error);
         if (!ok)
         {

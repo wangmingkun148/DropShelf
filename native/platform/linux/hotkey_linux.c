@@ -27,6 +27,8 @@
 static GDBusConnection *connection;
 static void (*pressed_callback)(void);
 static bool paused;
+static bool blocked;
+static bool recording;
 static HotkeyGesture current_gesture;
 static char *session_handle;
 static guint activation_subscription;
@@ -38,6 +40,7 @@ static char *bound_modifiers, *bound_key;
 typedef struct SessionRequest
 {
     unsigned generation;
+    GDBusConnection *connection;
 } SessionRequest;
 
 typedef void (*PortalResponse)(GVariant *results, bool ok, void *context);
@@ -59,12 +62,12 @@ static void request_unref(Request *request)
 }
 
 // 退订并把订阅那份引用放掉；重复调用安全。
-static void request_drop_subscription(Request *request)
+static void request_drop_subscription(GDBusConnection *bus, Request *request)
 {
     if (!request || !request->subscription) return;
     guint subscription = request->subscription;
     request->subscription = 0;
-    if (connection) g_dbus_connection_signal_unsubscribe(connection, subscription);
+    g_dbus_connection_signal_unsubscribe(bus, subscription);
     request_unref(request);
 }
 
@@ -91,7 +94,6 @@ static char *request_path(const char *token)
 static void on_response(GDBusConnection *bus, const char *sender, const char *path, const char *interface, const char *signal,
     GVariant *parameters, gpointer data)
 {
-    (void)bus;
     (void)sender;
     (void)path;
     (void)interface;
@@ -105,7 +107,7 @@ static void on_response(GDBusConnection *bus, const char *sender, const char *pa
     request->callback = NULL;
     // 调用方可能还在 g_dbus_connection_call_sync 里等返回；这里先只放掉订阅那份，
     // 由调用方放掉自己那份，避免释放了它随后还要用的 request。
-    request_drop_subscription(request);
+    request_drop_subscription(bus, request);
     if (callback) callback(results, response == 0, context);
     g_variant_unref(results);
 }
@@ -137,7 +139,7 @@ static void call_with_response(const char *method, const char *token, GVariant *
     {
         log_info(L"快捷键 portal 调用 %hs 失败：%hs", method, error->message);
         g_error_free(error);
-        request_drop_subscription(request);
+        request_drop_subscription(connection, request);
         if (callback) callback(NULL, false, context);
     }
     else
@@ -195,6 +197,17 @@ static const char *key_name(unsigned key)
         case VK_UP: return "Up";
         case VK_RIGHT: return "Right";
         case VK_DOWN: return "Down";
+        case VK_OEM_1: return "semicolon";
+        case VK_OEM_PLUS: return "equal";
+        case VK_OEM_COMMA: return "comma";
+        case VK_OEM_MINUS: return "minus";
+        case VK_OEM_PERIOD: return "period";
+        case VK_OEM_2: return "slash";
+        case VK_OEM_3: return "grave";
+        case VK_OEM_4: return "bracketleft";
+        case VK_OEM_5: return "backslash";
+        case VK_OEM_6: return "bracketright";
+        case VK_OEM_7: return "apostrophe";
         default: return NULL;
     }
 }
@@ -291,7 +304,7 @@ static void on_activated(GDBusConnection *bus, const char *sender, const char *p
     GVariant *options = NULL;
     g_variant_get(parameters, "(&o&st@a{sv})", &session, &shortcut, &timestamp, &options);
     g_variant_unref(options);
-    if (paused) return;
+    if (paused || g_strcmp0(session, session_handle) != 0 || strcmp(shortcut, SHORTCUT_ID) != 0) return;
     if (pressed_callback) pressed_callback();
 }
 
@@ -348,14 +361,22 @@ static void bind_shortcuts(void)
     g_free(token);
     // 绑定结果从绑定的响应里看；之后按下时是 Activated 信号。
     activation_subscription = g_dbus_connection_signal_subscribe(connection, PORTAL_BUS, PORTAL_INTERFACE, "Activated",
-        session_handle, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_activated, NULL, NULL);
+        PORTAL_PATH, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_activated, NULL, NULL);
 }
 
 static void session_created(GVariant *results, bool ok, void *context)
 {
     SessionRequest *request = context;
-    bool current = request && request->generation == session_generation;
-    free(request);
+    bool current = request->generation == session_generation;
+    const char *handle = NULL;
+    // 旧门户以字符串返回句柄，新实现也可能返回对象路径。
+    if (ok && !g_variant_lookup(results, "session_handle", "&o", &handle))
+        g_variant_lookup(results, "session_handle", "&s", &handle);
+    if (!current && handle && g_variant_is_object_path(handle))
+        g_dbus_connection_call(request->connection, PORTAL_BUS, handle, SESSION_INTERFACE, "Close",
+            NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
+    g_object_unref(request->connection);
+    g_free(request);
     if (!current) return;
     log_trace(L"门户的快捷键会话回复：%ls", ok ? L"成功" : L"被拒绝");
     if (!ok)
@@ -363,8 +384,7 @@ static void session_created(GVariant *results, bool ok, void *context)
         log_info(L"快捷键会话没有建立，可能被系统拒绝");
         return;
     }
-    const char *handle = NULL;
-    if (!g_variant_lookup(results, "session_handle", "&s", &handle) || !handle)
+    if (!handle || !g_variant_is_object_path(handle))
     {
         log_info(L"快捷键会话的回复里没有句柄");
         return;
@@ -376,7 +396,7 @@ static void session_created(GVariant *results, bool ok, void *context)
 static void create_session(void)
 {
     char *token = new_token();
-    char *session_token = g_strdup_printf("dropshelf_%u", (unsigned)getpid());
+    char *session_token = new_token();
     GVariantBuilder options;
     g_variant_builder_init(&options, G_VARIANT_TYPE_VARDICT);
     g_variant_builder_add(&options, "{sv}", "handle_token", g_variant_new_string(token));
@@ -384,6 +404,7 @@ static void create_session(void)
     g_free(session_token);
     SessionRequest *request = g_new0(SessionRequest, 1);
     request->generation = session_generation;
+    request->connection = g_object_ref(connection);
     log_trace(L"向门户请求快捷键会话");
     call_with_response("CreateSession", token, g_variant_new("(a{sv})", &options), session_created, request);
     g_free(token);
@@ -457,7 +478,6 @@ bool hotkey_service_register(HotkeyGesture gesture)
             log_info(L"全局快捷键已经绑好，直接沿用");
             g_free(key);
             g_free(command);
-            paused = false;
             return true;
         }
         if (state == HYPR_BIND_OTHER)
@@ -475,8 +495,8 @@ bool hotkey_service_register(HotkeyGesture gesture)
         {
             bound_modifiers = modifiers;
             bound_key = hyprland_key_text(gesture);
+            if (paused) hyprland_unbind_hotkey(bound_modifiers, bound_key);
             log_info(L"全局快捷键已在 Hyprland 里绑定");
-            paused = false;
             return true;
         }
         g_free(modifiers);
@@ -484,12 +504,12 @@ bool hotkey_service_register(HotkeyGesture gesture)
     // 别的合成器（或者 Hyprland 绑定失败）走门户；Hyprland 上门户只登记名字，按键仍要用户自己绑。
     if (!ensure_connection()) return false;
     create_session();
-    paused = false;
     return true;
 }
 
-void hotkey_service_set_paused(bool value)
+static void update_pause(void)
 {
+    bool value = blocked || recording;
     if (value == paused) return;
     paused = value;
     // 暂停时撤掉运行时绑定，把按键让给前台的游戏；恢复时再绑回去。
@@ -504,6 +524,18 @@ void hotkey_service_set_paused(bool value)
             g_free(command);
         }
     }
+}
+
+void hotkey_service_set_paused(bool value)
+{
+    blocked = value;
+    update_pause();
+}
+
+void hotkey_service_set_recording(bool value)
+{
+    recording = value;
+    update_pause();
 }
 
 bool hotkey_service_handle_message(UINT message, WPARAM wparam)

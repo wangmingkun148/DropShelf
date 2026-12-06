@@ -395,8 +395,7 @@ void shelf_received(DropReadResult *result, void *context)
     ShelfWindow *shelf = receive->shelf;
     if (!receive->paths)
     {
-        shelf->receiving--;
-        shelf_show_receiving(shelf, NULL);
+        if (--shelf->receiving == 0) shelf_show_receiving(shelf, NULL);
     }
     if (shelf->closing || shelf->closed)
     {
@@ -561,6 +560,11 @@ static char *html_image_url(const char *html)
     const char *cursor = html;
     while ((cursor = find_ignore_case(cursor, "<img")) != NULL)
     {
+        if (cursor[4] != '>' && !g_ascii_isspace(cursor[4]))
+        {
+            cursor += 4;
+            continue;
+        }
         const char *end = strchr(cursor, '>');
         if (!end) return NULL;
         const char *src = NULL, *src_end = NULL;
@@ -574,7 +578,7 @@ static char *html_image_url(const char *html)
             while (at < end && g_ascii_isspace(*at)) at++;
             if (at >= end || *at != '=')
             {
-                while (at < end && !g_ascii_isspace(*at)) at++;
+                if (at < end && at == name) at++;
                 continue;
             }
             at++;
@@ -726,7 +730,7 @@ static void paste_ready(GObject *source, GAsyncResult *result, gpointer data)
     }
     // 这个 GValue 归 GdkClipboard 所有（transfer none），不能 unset/free；以前在这里释放会让
     // 类型系统在之后某次 g_value_unset 时读到坏掉的类型指针，按 Ctrl+V 后程序会崩。
-    if (!shelf || shelf->closed)
+    if (!shelf || shelf->closing || shelf->closed)
     {
         log_trace(L"粘贴：置物架已经关闭，忽略剪贴板内容");
         shelf_window_release(shelf);
@@ -1281,6 +1285,7 @@ static void mouse_move(ShelfWindow *shelf, const UiMouseEvent *event, ShelfTarge
         shelf->list_pressed = false;
         shelf->defer_selection = false;
         shelf->pressed = TARGET_NONE;
+        if (!shelf_model_contains(model, shelf->pressed_item)) return;
         if (!shelf->pressed_item->selected)
         {
             shelf_clear_selection(shelf);
@@ -1515,6 +1520,7 @@ bool shelf_on_key(UiWindow *window, void *context, unsigned key)
     (void)window;
     ShelfWindow *shelf = context;
     ShelfModel *model = shelf->model;
+    if (shelf->closing || shelf->closed || model->busy) return false;
     bool control = GetKeyState(VK_CONTROL) < 0;
     log_trace(L"置物架按键：键码 %u，Ctrl %ls，展开 %ls，项目 %d", key, control ? L"按住" : L"松开",
         model->expanded ? L"是" : L"否", model->count);
@@ -1574,6 +1580,9 @@ bool shelf_on_message(UiWindow *window, void *context, UINT message, WPARAM wpar
     if (message == WM_LBUTTONDBLCLK) shelf->double_click = true;
     // 拖着标题栏移动的途中：光标到了另一个置物架上先蓄力，停够了才可以合并。
     if (message == WM_MOVING && shelf->merge_watch) shelf_merge_on_moved(shelf);
+#ifndef _WIN32
+    if (message == WM_EXITSIZEMOVE) shelf_merge_finish_move(shelf);
+#endif
     if (message != WM_TIMER) return false;
     *result = 0;
     switch (wparam)

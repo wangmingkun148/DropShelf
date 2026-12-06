@@ -7,6 +7,7 @@
 #include "anim.h"
 #include "attachment_cache.h"
 #include "folder_watch.h"
+#include "file_dialog.h"
 #include "foreground.h"
 #include "foreground_linux.h"
 #include "gesture_service.h"
@@ -14,6 +15,7 @@
 #include "hyprland_linux.h"
 #include "lang.h"
 #include "log.h"
+#include "look_switch.h"
 #include "main_window.h"
 #include "onboarding_window.h"
 #include "probe.h"
@@ -37,6 +39,7 @@ static bool settings_ready;
 static bool hotkey_registered;
 
 static void on_watched_files(const StrList *paths);
+static void pause_if_blocked(void);
 
 // 手势识别的消息窗口等状态，见文件后面的 app_start。
 static UiWindow *message_window;
@@ -47,7 +50,6 @@ const AppSettings *app_settings(void)
 {
     if (!settings_ready)
     {
-        settings_init(&current_settings);
         settings_load(&current_settings);
         settings_ready = true;
     }
@@ -58,19 +60,37 @@ void app_update_settings(void (*change)(AppSettings *settings, void *context), v
 {
     app_settings();
     AppSettings updated;
-    settings_init(&updated);
     settings_clone(&updated, &current_settings);
     change(&updated, context);
     settings_normalize(&updated);
-    settings_free(&current_settings);
+    AppSettings previous = current_settings;
     current_settings = updated;
     settings_save_in_background(&current_settings);
     theme_set_mode(current_settings.theme, current_settings.accent_color);
     low_performance_set_mode(current_settings.performance_mode);
-    language_set_mode(current_settings.language);
+    if (previous.look != current_settings.look) look_switch_to((Look)current_settings.look);
+    if (previous.language != current_settings.language || !wcs_equal(previous.language_pack, current_settings.language_pack))
+    {
+        language_set_mode(current_settings.language);
+        language_set_pack(language_packs_find(current_settings.language_pack));
+        tray_refresh_text();
+    }
+    gesture_service_set_sensitivity(current_settings.shake_sensitivity);
+    gesture_service_set_trigger(current_settings.auto_open_trigger);
+    gesture_service_set_edge_dwell(current_settings.edge_dwell);
+    if (!wcs_equal(previous.hotkey, current_settings.hotkey))
+    {
+        hotkey_registered = hotkey_service_register(settings_hotkey(&current_settings));
+        tray_refresh_text();
+    }
+    if (!strlist_equal(&previous.blocked_apps, &current_settings.blocked_apps, true))
+        foreground_watcher_set_blocked_apps(&current_settings.blocked_apps);
+    if (!strlist_equal(&previous.watched_folders, &current_settings.watched_folders, true))
+        folder_watch_set(&current_settings.watched_folders, on_watched_files);
+    settings_free(&previous);
+    if (message_window) pause_if_blocked();
     shelves_apply_settings();
-    folder_watch_set(&current_settings.watched_folders, on_watched_files);
-    tray_refresh_text();
+    main_window_refresh();
     ui_refresh_window_appearance();
 }
 
@@ -117,7 +137,6 @@ void app_watch_folder(const wchar_t *folder)
         strlist_add(&updated, current_settings.watched_folders.items[index]);
     strlist_add(&updated, folder);
     AppSettings copy;
-    settings_init(&copy);
     settings_clone(&copy, &current_settings);
     strlist_clear(&copy.watched_folders);
     copy.watched_folders = updated;
@@ -126,6 +145,7 @@ void app_watch_folder(const wchar_t *folder)
     current_settings = copy;
     settings_save_in_background(&current_settings);
     folder_watch_set(&current_settings.watched_folders, on_watched_files);
+    main_window_refresh();
 }
 
 void app_unwatch_folder(const wchar_t *folder)
@@ -133,7 +153,6 @@ void app_unwatch_folder(const wchar_t *folder)
     if (!folder) return;
     app_settings();
     AppSettings copy;
-    settings_init(&copy);
     settings_clone(&copy, &current_settings);
     StrList kept = {0};
     for (int index = 0; index < copy.watched_folders.count; index++)
@@ -147,6 +166,7 @@ void app_unwatch_folder(const wchar_t *folder)
     current_settings = copy;
     settings_save_in_background(&current_settings);
     folder_watch_set(&current_settings.watched_folders, on_watched_files);
+    main_window_refresh();
 }
 
 bool app_choose_watch_folder(HWND owner)
@@ -163,7 +183,6 @@ void app_mark_folder_watch_asked(void)
     app_settings();
     if (current_settings.has_asked_folder_watch) return;
     AppSettings copy;
-    settings_init(&copy);
     settings_clone(&copy, &current_settings);
     copy.has_asked_folder_watch = true;
     settings_free(&current_settings);
@@ -176,7 +195,6 @@ void app_mark_look_asked(void)
     app_settings();
     if (current_settings.has_asked_look) return;
     AppSettings copy;
-    settings_init(&copy);
     settings_clone(&copy, &current_settings);
     copy.has_asked_look = true;
     settings_free(&current_settings);
@@ -213,6 +231,7 @@ void app_new_shelf(void)
 void app_exit(void)
 {
     GApplication *application = g_application_get_default();
+    file_dialog_cancel_all();
     if (application) g_application_quit(application);
 }
 

@@ -10,3 +10,7 @@ wchar_t *file_dialog_folder(HWND owner, const wchar_t *title, const wchar_t *ini
 // default_extension 不带点，例如 json。
 wchar_t *file_dialog_save(HWND owner, const wchar_t *title, const wchar_t *filter, const wchar_t *file_name, const wchar_t *initial_directory,
     const wchar_t *default_extension);
+
+#ifndef _WIN32
+void file_dialog_cancel_all(void);
+#endif

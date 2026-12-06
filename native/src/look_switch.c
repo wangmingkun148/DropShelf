@@ -135,14 +135,14 @@ static void apply_under_cards(void)
 static void on_card_shown(void *context)
 {
     Flip *flip = context;
-    window_set_cloaked(flip->handle, true);
+    if (still_open(flip)) window_set_cloaked(flip->handle, true);
     if (++shown_count == flip_count) apply_under_cards();
 }
 
 static void on_card_finished(void *context)
 {
     Flip *flip = context;
-    window_set_cloaked(flip->handle, false);
+    if (still_open(flip)) window_set_cloaked(flip->handle, false);
     if (++finished_count == flip_count) finish_switch();
 }
 

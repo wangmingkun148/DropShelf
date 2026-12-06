@@ -6,6 +6,7 @@
 
 #include "file_dialog.h"
 #include "strings.h"
+#include "ui_window_gtk_internal.h"
 
 #include <gtk/gtk.h>
 #include <stdlib.h>
@@ -15,11 +16,36 @@ typedef struct DialogWait
 {
     GMainLoop *loop;
     GFile *file;
+    GtkNativeDialog *dialog;
+    struct DialogWait *previous;
+    bool done;
 } DialogWait;
+
+static DialogWait *active_dialog;
+
+void file_dialog_cancel_all(void)
+{
+    for (DialogWait *wait = active_dialog; wait; wait = wait->previous)
+    {
+        wait->done = true;
+        g_clear_object(&wait->file);
+        gtk_native_dialog_hide(wait->dialog);
+        g_main_loop_quit(wait->loop);
+    }
+}
+
+static GtkWindow *dialog_parent(HWND owner)
+{
+    for (UiWindow *window = ui_gtk_windows; window; window = window->next)
+        if (window == owner && !window->destroyed) return GTK_WINDOW(window->window);
+    return NULL;
+}
 
 static void on_response(GtkNativeDialog *dialog, int response, gpointer data)
 {
     DialogWait *wait = data;
+    if (wait->done) return;
+    wait->done = true;
     if (response == GTK_RESPONSE_ACCEPT)
     {
         GFile *file = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
@@ -31,10 +57,15 @@ static void on_response(GtkNativeDialog *dialog, int response, gpointer data)
 // 跑一次对话框，拿到选中的文件；取消时返回 NULL。
 static wchar_t *run_dialog(GtkFileChooserNative *dialog)
 {
-    DialogWait wait = { .loop = g_main_loop_new(NULL, FALSE) };
-    g_signal_connect(dialog, "response", G_CALLBACK(on_response), &wait);
-    gtk_native_dialog_show(GTK_NATIVE_DIALOG(dialog));
-    g_main_loop_run(wait.loop);
+    DialogWait wait = { .loop = g_main_loop_new(NULL, FALSE), .dialog = GTK_NATIVE_DIALOG(dialog),
+        .previous = active_dialog };
+    active_dialog = &wait;
+    gtk_native_dialog_set_modal(wait.dialog, TRUE);
+    gulong response = g_signal_connect(dialog, "response", G_CALLBACK(on_response), &wait);
+    gtk_native_dialog_show(wait.dialog);
+    if (!wait.done) g_main_loop_run(wait.loop);
+    g_signal_handler_disconnect(dialog, response);
+    active_dialog = wait.previous;
     g_main_loop_unref(wait.loop);
     if (!wait.file) return NULL;
     char *path = g_file_get_path(wait.file);
@@ -118,10 +149,9 @@ static char *utf8_string(StringId id)
 
 wchar_t *file_dialog_open(HWND owner, const wchar_t *title, const wchar_t *filter, const wchar_t *initial_directory)
 {
-    (void)owner;
     char *open = utf8_string(STR_MenuOpen);
     char *cancel = utf8_string(STR_Cancel);
-    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(open, NULL, GTK_FILE_CHOOSER_ACTION_OPEN, open, cancel);
+    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(open, dialog_parent(owner), GTK_FILE_CHOOSER_ACTION_OPEN, open, cancel);
     free(open);
     free(cancel);
     apply_title(GTK_NATIVE_DIALOG(dialog), title);
@@ -134,11 +164,10 @@ wchar_t *file_dialog_open(HWND owner, const wchar_t *title, const wchar_t *filte
 
 wchar_t *file_dialog_folder(HWND owner, const wchar_t *title, const wchar_t *initial_directory)
 {
-    (void)owner;
     char *choose = utf8_string(STR_ChooseTargetFolder);
     char *select = utf8_string(STR_Select);
     char *cancel = utf8_string(STR_Cancel);
-    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(choose, NULL, GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, select, cancel);
+    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(choose, dialog_parent(owner), GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, select, cancel);
     free(choose);
     free(select);
     free(cancel);
@@ -152,10 +181,9 @@ wchar_t *file_dialog_folder(HWND owner, const wchar_t *title, const wchar_t *ini
 wchar_t *file_dialog_save(HWND owner, const wchar_t *title, const wchar_t *filter, const wchar_t *file_name,
     const wchar_t *initial_directory, const wchar_t *default_extension)
 {
-    (void)owner;
     char *save = utf8_string(STR_Save);
     char *cancel = utf8_string(STR_Cancel);
-    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(save, NULL, GTK_FILE_CHOOSER_ACTION_SAVE, save, cancel);
+    GtkFileChooserNative *dialog = gtk_file_chooser_native_new(save, dialog_parent(owner), GTK_FILE_CHOOSER_ACTION_SAVE, save, cancel);
     free(save);
     free(cancel);
     apply_title(GTK_NATIVE_DIALOG(dialog), title);

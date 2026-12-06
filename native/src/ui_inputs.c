@@ -580,7 +580,8 @@ void ui_slider_set_read_only(UiElement *element, bool read_only)
 
 #define TEXTBOX_PADDING_LEFT 12.0f   // 10 加上文字自己的 2
 #define TEXTBOX_PADDING_RIGHT 10.0f
-#define CARET_BLINK 0.53
+#define CARET_BLINK_MS 530
+#define CARET_BLINK (CARET_BLINK_MS / 1000.0)
 
 typedef struct UiTextbox
 {
@@ -700,8 +701,6 @@ static void textbox_paint(UiElement *element, double time)
             float middle = (area.top + area.bottom) / 2;
             gfx_line(x, middle - 9, x, middle + 9, theme_color(THEME_TEXT_PRIMARY), 1);
         }
-        // 光标闪烁：到下一次亮灭时再画一帧。
-        ui_window_request_frame(element->window);
     }
     gfx_pop_clip();
 }
@@ -709,6 +708,7 @@ static void textbox_paint(UiElement *element, double time)
 static void textbox_restart_blink(UiTextbox *box)
 {
     box->blink_start = frames_time();
+    if (box->base.focused) ui_window_set_caret_blink(box->base.window, CARET_BLINK_MS);
     ui_window_repaint(box->base.window);
 }
 
@@ -882,6 +882,7 @@ static void textbox_focus(UiElement *element, bool focused)
     else
     {
         box->anchor = box->caret;
+        ui_window_set_caret_blink(element->window, 0);
         ui_window_repaint(element->window);
     }
 }
@@ -921,6 +922,7 @@ static void textbox_mouse(UiElement *element, const UiMouseEvent *event)
 static void textbox_destroy(UiElement *element)
 {
     UiTextbox *box = (UiTextbox *)element;
+    if (element->focused) ui_window_set_caret_blink(element->window, 0);
     wstr_free(&box->text);
     ui_text_free(&box->placeholder);
 }
@@ -1039,6 +1041,7 @@ static void hotkey_box_paint(UiElement *element, double time)
 static void hotkey_box_start(UiHotkeyBox *box)
 {
     box->recording = true;
+    hotkey_service_set_recording(true);
     box->message = STR_HotkeyPrompt;
     ui_invalidate(&box->base);
 }
@@ -1047,6 +1050,7 @@ static void hotkey_box_stop(UiHotkeyBox *box)
 {
     if (!box->recording) return;
     box->recording = false;
+    hotkey_service_set_recording(false);
     free(box->display);
     box->display = NULL;
     ui_invalidate(&box->base);
@@ -1142,6 +1146,7 @@ static void hotkey_box_focus(UiElement *element, bool focused)
 static void hotkey_box_destroy(UiElement *element)
 {
     UiHotkeyBox *box = (UiHotkeyBox *)element;
+    if (box->recording) hotkey_service_set_recording(false);
     free(box->gesture);
     free(box->display);
 }

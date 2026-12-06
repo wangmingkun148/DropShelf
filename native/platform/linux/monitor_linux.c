@@ -96,11 +96,10 @@ HRESULT GetDpiForMonitor(HMONITOR handle, int dpi_type, UINT *dpi_x, UINT *dpi_y
     int index = handle ? (int)(intptr_t)handle - 1 : 0;
     GdkMonitor *monitor = monitor_at_index(index);
     if (!monitor) return E_INVALIDARG;
-    int scale = gdk_monitor_get_scale_factor(monitor);
     g_object_unref(monitor);
-    if (scale < 1) scale = 1;
-    if (dpi_x) *dpi_x = (UINT)(96 * scale);
-    if (dpi_y) *dpi_y = (UINT)(96 * scale);
+    // 桌面几何与 GTK 布局都用逻辑像素，像素密度只影响位图。
+    if (dpi_x) *dpi_x = 96;
+    if (dpi_y) *dpi_y = 96;
     return S_OK;
 }
 

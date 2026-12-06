@@ -3,6 +3,7 @@
 #pragma once
 
 #include "base.h"
+#include "json.h"
 
 typedef struct HyprMonitor
 {
@@ -43,6 +44,8 @@ typedef struct HyprClientAt
 // 光标（逻辑坐标）底下最上面的窗口：只算当前工作区里可见的窗口。
 // 光标下面是 Wayland 原生窗口时 xwayland 为 false——这种时候拖动归合成器和 GTK 管。
 bool hyprland_client_at(int x, int y, HyprClientAt *out);
+JsonValue *hyprland_read_monitor_state(void);
+bool hyprland_workspace_visible(const JsonValue *client, const JsonValue *monitors);
 
 /* 快捷键 */
 // Hyprland 的全局快捷键协议只让程序“登记”快捷键，按键仍要用户在配置里绑；

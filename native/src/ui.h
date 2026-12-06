@@ -103,6 +103,8 @@ bool ui_window_is_animating(UiWindow *window);
 
 // 窗口所在显示器的缩放比例（DPI / 96）。
 float ui_window_scale(UiWindow *window);
+float ui_window_pixel_scale(UiWindow *window);
+void ui_window_set_caret_blink(UiWindow *window, unsigned milliseconds);
 
 // 客户区的大小（DIP）。
 GfxSize ui_window_size(UiWindow *window);

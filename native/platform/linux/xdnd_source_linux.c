@@ -1140,7 +1140,7 @@ void xdnd_source_serve_selection(xcb_selection_request_event_t *request)
 
 void xdnd_source_handle_selection_clear(xcb_selection_clear_event_t *event)
 {
-    if (event->selection != xdnd_bridge.atoms.selection || event->owner == source.window) return;
+    if (event->selection != xdnd_bridge.atoms.selection || event->owner != source.window) return;
     if (source.assisting && !source.assist_clear_source)
     {
         // 拖到一半 selection 又被别人（多半是 Hyprland 原来那次拖动）抢回去：
@@ -1179,6 +1179,7 @@ void xdnd_source_tick(gint64 now)
     if (source.batching)
     {
         // 自动分批不跟着鼠标走，也不看按键。
+        if (!source.have_point) source_send_position();
         if (source.accepted) source_send_drop();
         else if (now - source.started_at >= BATCH_ACCEPT_TIMEOUT_MICROSECONDS)
         {

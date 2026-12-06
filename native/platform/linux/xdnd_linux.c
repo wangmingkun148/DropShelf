@@ -278,26 +278,10 @@ static void set_target(XdndSink *sink)
 static void update_hover(void)
 {
     if (!drag_active || !target || drag_kind == XDND_KIND_NONE) return;
-    int point_x = 0, point_y = 0;
-    bool have_point = false;
-    if (drag_has_position)
-    {
-        point_x = drag_point_x;
-        point_y = drag_point_y;
-        have_point = true;
-    }
-    else
-    {
-        POINT cursor;
-        if (GetCursorPos(&cursor))
-        {
-            point_x = cursor.x;
-            point_y = cursor.y;
-            have_point = true;
-        }
-    }
+    POINT cursor = { drag_point_x, drag_point_y };
+    bool have_point = GetCursorPos(&cursor) || drag_has_position;
     int local_x = 0, local_y = 0;
-    bool inside = have_point && sink_contains(target, point_x, point_y, &local_x, &local_y);
+    bool inside = have_point && sink_contains(target, cursor.x, cursor.y, &local_x, &local_y);
     if (inside && !target->entered)
     {
         target->entered = true;
@@ -478,21 +462,13 @@ static void deliver_data(void)
         (size_t)(incoming ? incoming->len : 0));
     // 只有置物架真的收下了才告诉来源成功：松手时已经离开置物架、数据解不开都算没收下。
     bool accepted = false;
+    POINT cursor = { drag_point_x, drag_point_y };
+    bool have_point = GetCursorPos(&cursor) || drag_has_position;
+    if (have_point) set_target(sink_at(cursor.x, cursor.y));
     if (target && target->drop)
     {
-        int point_x = drag_has_position ? drag_point_x : 0;
-        int point_y = drag_has_position ? drag_point_y : 0;
-        if (!drag_has_position)
-        {
-            POINT cursor;
-            if (GetCursorPos(&cursor))
-            {
-                point_x = cursor.x;
-                point_y = cursor.y;
-            }
-        }
         int local_x = 0, local_y = 0;
-        if (sink_contains(target, point_x, point_y, &local_x, &local_y))
+        if (have_point && sink_contains(target, cursor.x, cursor.y, &local_x, &local_y))
             accepted = target->drop(target->context, &payload, local_x, local_y);
         else log_info(L"X11 拖放：松手时已经不在置物架上，丢弃");
     }
@@ -818,10 +794,9 @@ static gboolean poll_tick(gpointer data)
     }
 
     XdndSink *under = NULL;
-    if (drag_active && target) under = target;
-    else if (have_cursor) under = sink_at(cursor.x, cursor.y);
-    if (under) set_target(under);
-    else if (!drag_active && !probe_active) set_target(NULL);
+    if (have_cursor) under = sink_at(cursor.x, cursor.y);
+    else if (drag_active) under = target;
+    if (!reading && (under || drag_active || !probe_active)) set_target(under);
 
     // 桌面上有没有 X11 应用在拖东西：拖动源在拖动期间拥有 XdndSelection，不用等它把拖动送到我们窗口上。
     bool dragging = x_drag_owner_exists();

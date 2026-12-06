@@ -145,7 +145,7 @@ void foreground_clients_apps(const wchar_t *text, StrList *names)
     if (names->count > 1) qsort(names->items, (size_t)names->count, sizeof(wchar_t *), compare_names);
 }
 
-void foreground_clients_at(const wchar_t *text, int x, int y, StrList *classes)
+void foreground_clients_at(const wchar_t *text, const JsonValue *monitors, int x, int y, StrList *classes)
 {
     *classes = (StrList){0};
     JsonValue *value = json_parse(text, 0);
@@ -155,7 +155,8 @@ void foreground_clients_at(const wchar_t *text, int x, int y, StrList *classes)
         for (int index = 0; index < value->count; index++)
         {
             const JsonValue *client = value->items[index];
-            if (client->type != JSON_OBJECT || !client_visible(client) || !client_at(client, x, y)) continue;
+            if (client->type != JSON_OBJECT || !client_visible(client) || !client_at(client, x, y) ||
+                !hyprland_workspace_visible(client, monitors)) continue;
             const wchar_t *name = client_class(client);
             if (!name || strlist_index_of(classes, name, true) >= 0) continue;
             strlist_add(classes, name);
@@ -351,7 +352,9 @@ bool foreground_watcher_is_blocked_at(POINT point)
     free(reply);
     if (!text) return false;
     StrList classes = {0};
-    foreground_clients_at(text, point.x, point.y, &classes);
+    JsonValue *monitors = hyprland_read_monitor_state();
+    foreground_clients_at(text, monitors, point.x, point.y, &classes);
+    json_free(monitors);
     free(text);
     bool result = false;
     for (int index = 0; index < classes.count && !result; index++)
