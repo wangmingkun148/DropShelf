@@ -863,8 +863,8 @@ static DropPrefetch *drop_prefetch_take(void)
 /* 网页图片：放下后下载原图 */
 // 网页里的图片拖出来时文件列表里只有网址。纹理只剩一帧，下载原文件才保得住 webp/gif 的动画。
 
-// 临时附件文件夹里的一个文件交给置物架：文件夹由置物架持有，项目移除后连同文件一起清理。拿走 path。
-static void receive_cached_file(ShelfWindow *shelf, const wchar_t *directory, wchar_t *path, float x, float y)
+// 临时附件文件夹里的一个文件交给置物架：文件夹由置物架持有，接管 directory 和 path。
+static void receive_cached_file(ShelfWindow *shelf, wchar_t *directory, wchar_t *path, float x, float y)
 {
     DropReadResult *result = drop_read_cached_file(directory, path);
     Receive *receive = xcalloc(1, sizeof(Receive));
@@ -903,7 +903,6 @@ static void remote_image_finished(void *data)
         shelf->receiving--;
         receive_cached_file(shelf, job->directory, job->path, job->x, job->y);
         job->path = NULL;
-        free(job->directory);
         job->directory = NULL;
     }
     else if (shelf && !shelf->closed && !shelf->closing)
@@ -915,9 +914,10 @@ static void remote_image_finished(void *data)
     }
     if (shelf) shelf_window_release(shelf);
     if (job->directory) attachment_cache_release(job->directory);
+    free(job->directory);
     free(job->path);
     if (job->fallback) g_object_unref(job->fallback);
-    free(job->uri);
+    g_free(job->uri);
     free(job);
 }
 
@@ -967,7 +967,6 @@ static bool drop_use_source_info(ShelfWindow *shelf, GdkTexture *texture, float 
     {
         receive_cached_file(shelf, prefetch->directory, prefetch->image_path, x, y);
         prefetch->image_path = NULL;
-        free(prefetch->directory);
         prefetch->directory = NULL;
         used = true;
     }
@@ -1091,7 +1090,6 @@ void shelf_receive_texture_at(ShelfWindow *shelf, GdkTexture *texture, float x, 
         return;
     }
     receive_cached_file(shelf, directory, path, x, y);
-    free(directory);
 }
 
 struct LinuxDragOut

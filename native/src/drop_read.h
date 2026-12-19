@@ -46,8 +46,8 @@ int drop_read(IDataObject *data, bool files_only, bool with_facts, volatile LONG
 void drop_read_paths(const StrList *paths, DropReadDone done, void *context);
 
 #ifndef _WIN32
-// 接管 path 和临时附件目录的一次引用。directory 字符串仍由调用方释放。
-DropReadResult *drop_read_cached_file(const wchar_t *directory, wchar_t *path);
+// 接管 directory、path 两个字符串和临时附件目录的一次引用。
+DropReadResult *drop_read_cached_file(wchar_t *directory, wchar_t *path);
 #endif
 
 /* 聊天软件 */

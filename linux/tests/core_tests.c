@@ -452,7 +452,7 @@ static void test_attachment_cache(void)
 
     ShelfModel *source = shelf_model_new(NULL);
     ShelfModel *target = shelf_model_new(NULL);
-    DropReadResult *result = drop_read_cached_file(directory, file);
+    DropReadResult *result = drop_read_cached_file(wcs_dup(directory), file);
     CHECK(drop_result_has_temporary(result));
     CHECK(shelf_model_add(source, result).added == 1);
     drop_result_free(result);

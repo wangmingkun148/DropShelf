@@ -76,14 +76,14 @@ static void read_one(DropReadResult *result, wchar_t *path)
     result->entries[result->count++] = entry;
 }
 
-DropReadResult *drop_read_cached_file(const wchar_t *directory, wchar_t *path)
+DropReadResult *drop_read_cached_file(wchar_t *directory, wchar_t *path)
 {
     DropReadResult *result = xcalloc(1, sizeof(*result));
     result->with_facts = true;
     result->entries = xcalloc(1, sizeof(DroppedEntry));
     read_one(result, path);
     result->entries[0].temporary = true;
-    strlist_add(&result->caches, directory);
+    strlist_add_owned(&result->caches, directory);
     return result;
 }
 
