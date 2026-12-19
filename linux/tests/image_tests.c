@@ -1,6 +1,7 @@
 // 图片压缩和转换的冒烟测试：生成一张噪点图，压缩到上限以内，再转成 JPEG 和 PNG。
 #include "base.h"
 #include "image_tools.h"
+#include "drop_image_linux.h"
 #include "settings.h"
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
@@ -73,6 +74,40 @@ static long long file_size(const char *path)
     return stat(path, &info) == 0 ? (long long)info.st_size : -1;
 }
 
+static void test_drop_image(const wchar_t *directory, const char *source)
+{
+    GFile *file = g_file_new_for_path(source);
+    GFileInputStream *input = g_file_read(file, NULL, NULL);
+    g_object_unref(file);
+    check(input != NULL, "无法打开测试图片");
+    if (!input) return;
+    wchar_t *path = drop_image_save(directory, "photo.jpg", G_INPUT_STREAM(input), NULL);
+    g_object_unref(input);
+    check(path && wcs_equal(path_file_name(path), L"photo.png"), "应该按文件头修正图片扩展名");
+    if (path)
+    {
+        char *native = utf8_from_wide(path, NULL);
+        check(file_size(native) == file_size(source), "多块读取没有保留完整原图");
+        free(native);
+        free(path);
+    }
+
+    GInputStream *html = g_memory_input_stream_new_from_data("<html>login</html>", -1, NULL);
+    check(!drop_image_save(directory, "error.jpg", html, NULL), "不能把网页当成图片");
+    g_object_unref(html);
+
+    GCancellable *cancel = g_cancellable_new();
+    g_cancellable_cancel(cancel);
+    GInputStream *stream = g_memory_input_stream_new_from_data("GIF89a", -1, NULL);
+    check(!drop_image_save(directory, "cancel.gif", stream, cancel), "取消后不应保存图片");
+    check(g_seekable_tell(G_SEEKABLE(stream)) == 0, "取消后不应继续读取");
+    g_object_unref(stream);
+    g_object_unref(cancel);
+    wchar_t *temporary = path_join(directory, L"download.tmp");
+    check(!path_exists(temporary), "失败或取消后应清理临时文件");
+    free(temporary);
+}
+
 int main(void)
 {
     char *directory = g_dir_make_tmp("dropshelf-image-XXXXXX", NULL);
@@ -90,6 +125,8 @@ int main(void)
 
     wchar_t *wide_source = wide_from_utf8(source, strlen(source));
     wchar_t *wide_output = wide_from_utf8(output_directory, strlen(output_directory));
+
+    test_drop_image(wide_output, source);
 
     /* 压缩到 16KB 以内 */
     wchar_t *compressed = NULL;
