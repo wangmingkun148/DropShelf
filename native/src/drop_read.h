@@ -45,6 +45,11 @@ int drop_read(IDataObject *data, bool files_only, bool with_facts, volatile LONG
 // 把这些路径当作放进来的文件，在后台读好文件信息后交给 done（命令行、恢复最近关闭的置物架用）。
 void drop_read_paths(const StrList *paths, DropReadDone done, void *context);
 
+#ifndef _WIN32
+// 接管 path 和临时附件目录的一次引用。directory 字符串仍由调用方释放。
+DropReadResult *drop_read_cached_file(const wchar_t *directory, wchar_t *path);
+#endif
+
 /* 聊天软件 */
 
 // 文件是否位于来源程序随时可能删除的临时位置（系统临时文件夹、聊天软件的缓存）。DropShelf 自己的缓存不算。

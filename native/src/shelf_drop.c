@@ -733,7 +733,7 @@ static void drop_prefetch_done(GObject *source, GAsyncResult *result, gpointer d
         if (prefetch->paths.count > 0)
             log_info(L"拖入：来源同时给了 %d 个本地文件，放下时用文件", prefetch->paths.count);
         else if (prefetch->uri)
-            log_info(L"拖入：来源的文件列表里只有网址 %hs，放下时下载原图", prefetch->uri);
+            log_info(L"拖入：来源的文件列表里只有网址，放下时下载原图");
         else
             log_info(L"拖入：来源的文件列表里没有本地文件，放下时仍旧用图片");
     }
@@ -857,15 +857,7 @@ static DropPrefetch *drop_prefetch_take(void)
 // 临时附件文件夹里的一个文件交给置物架：文件夹由置物架持有，项目移除后连同文件一起清理。拿走 path。
 static void receive_cached_file(ShelfWindow *shelf, const wchar_t *directory, wchar_t *path, float x, float y)
 {
-    DropReadResult *result = xcalloc(1, sizeof(DropReadResult));
-    result->with_facts = true;
-    result->entries = xcalloc(1, sizeof(DroppedEntry));
-    result->entries[0].kind = ITEM_FILE;
-    result->entries[0].value = path;
-    result->entries[0].has_facts = file_facts_read(path, &result->entries[0].facts);
-    result->entries[0].type_name = file_type_name(path);
-    result->count = 1;
-    strlist_add(&result->caches, directory);
+    DropReadResult *result = drop_read_cached_file(directory, path);
     Receive *receive = xcalloc(1, sizeof(Receive));
     receive->shelf = shelf_window_retain(shelf);
     receive->x = x;
@@ -1042,7 +1034,7 @@ static void remote_image_work(void *data)
     if (!job->path)
     {
         remove(temporary_utf8);
-        log_info(L"拖入：下载网页图片失败（%hs，HTTP %ld，%lld 字节，%hs）", job->uri, status, sink.written,
+        log_info(L"拖入：下载网页图片失败（HTTP %ld，%lld 字节，%hs）", status, sink.written,
             curl_easy_strerror(result));
     }
     free(temporary_utf8);
@@ -1055,7 +1047,7 @@ static void remote_image_finished(void *data)
     job->shelf = NULL;
     if (shelf && !shelf->closed && !shelf->closing && job->path)
     {
-        log_info(L"拖入：已下载网页图片 %ls", job->path);
+        log_info(L"拖入：已下载网页图片");
         // 开始下载时已经记过一次“正在接收”，这里交还，receive_cached_file 会重新记。
         shelf->receiving--;
         receive_cached_file(shelf, job->directory, job->path, job->x, job->y);
@@ -1164,7 +1156,7 @@ static bool drop_use_source_info(ShelfWindow *shelf, GdkTexture *texture, float 
     }
     else if (prefetch->uri)
     {
-        log_info(L"拖入：用网址下载原图代替图片：%hs", prefetch->uri);
+        log_info(L"拖入：用网址下载原图代替图片");
         remote_image_start(shelf, texture, prefetch->uri, x, y);
         used = true;
     }

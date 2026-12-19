@@ -82,7 +82,7 @@ static void log_write(const wchar_t *level, const wchar_t *message)
     char *path_bytes = utf8_from_wide(path, NULL);
 
     pthread_mutex_lock(&log_lock);
-    int file = open(path_bytes, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0644);
+    int file = open(path_bytes, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     if (file >= 0)
     {
         write_all(file, bytes, length);

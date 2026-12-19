@@ -627,7 +627,7 @@ static void paste_image_finish(PasteImage *job)
     {
         if (url)
         {
-            log_info(L"粘贴：从剪贴板 HTML 里找到图片地址 %hs，下载原图", url);
+            log_info(L"粘贴：从剪贴板 HTML 里找到图片地址，下载原图");
             shelf_receive_remote_image_at(shelf, job->texture, url, job->x, job->y);
         }
         else shelf_receive_texture_at(shelf, job->texture, job->x, job->y);
