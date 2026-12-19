@@ -72,6 +72,7 @@ add_library(dropshelf_core STATIC
     "${DROPSHELF_LINUX_DIR}/app_linux.c"
     "${DROPSHELF_LINUX_DIR}/clipboard_linux.c"
     "${DROPSHELF_LINUX_DIR}/drop_read_linux.c"
+    "${DROPSHELF_LINUX_DIR}/drop_image_linux.c"
     "${DROPSHELF_LINUX_DIR}/thumbnail_linux.c"
     "${DROPSHELF_LINUX_DIR}/services_linux.c"
     "${DROPSHELF_LINUX_DIR}/file_dialog_linux.c"

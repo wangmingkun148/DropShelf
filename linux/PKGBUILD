@@ -1,6 +1,6 @@
 # Arch Linux 打包脚本，在当前目录执行 makepkg -si 编译安装。
 pkgname=dropshelf
-pkgver=3.2.7
+pkgver=3.2.8
 pkgrel=1
 pkgdesc="Temporary shelf for files, text, and links on Wayland"
 arch=('x86_64' 'aarch64')

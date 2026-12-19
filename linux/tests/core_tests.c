@@ -449,8 +449,19 @@ static void test_attachment_cache(void)
     wchar_t *found = attachment_cache_directory_of(file);
     CHECK(found && wcs_is(found, directory));
     free(found);
-    free(file);
-    attachment_cache_release(directory);
+
+    ShelfModel *source = shelf_model_new(NULL);
+    ShelfModel *target = shelf_model_new(NULL);
+    DropReadResult *result = drop_read_cached_file(wcs_dup(directory), file);
+    CHECK(drop_result_has_temporary(result));
+    CHECK(shelf_model_add(source, result).added == 1);
+    drop_result_free(result);
+    CHECK(shelf_model_adopt(target, source->items, source->count, source) == 1);
+    shelf_model_release(source);
+    while (g_main_context_iteration(NULL, FALSE)) {}
+    CHECK(target->count == 1 && target->items[0]->temporary && path_exists(target->items[0]->value));
+    CHECK(target->caches.count == 1);
+    shelf_model_release(target);
     // 删除排在后面（消息处理完、线程池删完），转一会儿主循环等它做完。
     pump_until_gone(directory);
     CHECK(!path_exists(directory));

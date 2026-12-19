@@ -61,11 +61,11 @@ typedef struct PathJob
     void *context;
 } PathJob;
 
-static void read_one(DropReadResult *result, const wchar_t *path)
+static void read_one(DropReadResult *result, wchar_t *path)
 {
     DroppedEntry entry = {0};
     entry.kind = ITEM_FILE;
-    entry.value = wcs_dup(path);
+    entry.value = path;
     entry.has_facts = file_facts_read(path, &entry.facts);
     if (entry.has_facts)
     {
@@ -74,6 +74,17 @@ static void read_one(DropReadResult *result, const wchar_t *path)
     }
     else result->failed++;
     result->entries[result->count++] = entry;
+}
+
+DropReadResult *drop_read_cached_file(wchar_t *directory, wchar_t *path)
+{
+    DropReadResult *result = xcalloc(1, sizeof(*result));
+    result->with_facts = true;
+    result->entries = xcalloc(1, sizeof(DroppedEntry));
+    read_one(result, path);
+    result->entries[0].temporary = true;
+    strlist_add_owned(&result->caches, directory);
+    return result;
 }
 
 static void work(void *data)
@@ -86,6 +97,7 @@ static void work(void *data)
     {
         if (wcs_is_blank(job->paths.items[index])) continue;
         read_one(result, job->paths.items[index]);
+        job->paths.items[index] = NULL;
     }
     if (result->count == 0) result->error = wcs_dup(S(STR_NoFilesRead));
     job->result = result;
